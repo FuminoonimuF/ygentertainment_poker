@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 与看板深色主题同系的深色底:窗口/状态栏/图标背景统一 -->
+    <color name="window_bg">#17191D</color>
+    <color name="icon_bg">#17191D</color>
+</resources>

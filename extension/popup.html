@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    width: 320px; margin: 0; padding: 14px;
+    font: 13px/1.6 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: #1a1a19; background: #fff;
+  }
+  @media (prefers-color-scheme: dark) {
+    body { color: #f0efec; background: #1a1a19; }
+    input, button { background: #262624; color: #f0efec; border-color: #3a3a37; }
+  }
+  h1 { font-size: 14px; margin: 0 0 10px; }
+  label { display: block; margin: 8px 0 3px; color: #5c5c57; font-size: 12px; }
+  @media (prefers-color-scheme: dark) { label { color: #c3c2b7; } }
+  input {
+    width: 100%; box-sizing: border-box; padding: 6px 8px;
+    border: 1px solid #d8d7d0; border-radius: 6px; font-size: 12px;
+  }
+  button {
+    margin-top: 10px; width: 100%; padding: 8px; border: none;
+    border-radius: 8px; background: #2a78d6; color: #fff;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  button.ghost { background: transparent; color: #2a78d6; border: 1px solid #2a78d6; }
+  .msg { margin-top: 8px; font-size: 12px; color: #5c5c57; min-height: 16px; }
+  @media (prefers-color-scheme: dark) { .msg { color: #c3c2b7; } }
+  .upd {
+    margin-top: 10px; padding: 8px 10px; border: 1px dashed #d8d7d0;
+    border-radius: 8px; font-size: 12px; color: #5c5c57;
+  }
+  @media (prefers-color-scheme: dark) { .upd { border-color: #3a3a37; color: #c3c2b7; } }
+</style>
+</head>
+<body>
+  <h1>📊 PokerNow 数据复盘看板</h1>
+  <label for="svc">分析服务地址</label>
+  <input id="svc" placeholder="http://101.34.67.45:8787">
+  <label for="target">对局 URL 或游戏 ID(可选)</label>
+  <input id="target" placeholder="pglXXXX 或 https://www.pokernow.com/games/...">
+  <button id="open">打开看板</button>
+  <button id="openAuto" class="ghost">打开看板并运行分析</button>
+  <div class="upd" id="upd">扩展版本: …</div>
+  <button id="updBtn" class="ghost" hidden>下载更新</button>
+  <div class="msg" id="msg"></div>
+  <script src="popup.js"></script>
+</body>
+</html>

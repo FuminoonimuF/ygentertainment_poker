@@ -1,0 +1,44 @@
+{
+  "manifest_version": 3,
+  "name": "PokerNow 数据复盘看板",
+  "version": "1.1.0",
+  "description": "在 PokerNow 对局页一键打开数据复盘看板(服务端托管,自动更新):单局复盘、玩家形象、当日/长期 HUD 与演进。",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAq4JmUIygVulMb4LO+sisVx1Vh+FSUaOOo8fdzJ45ueYHAWl64mtUug6RpEE8mRBTrZiOp9YucauAJ4shzgyOZ1SeiZsdSPL2HbEeeS+0M/H2LluuLD7gq0VGc5LaydBfnKs9N08RusW+WD6z/p9KtHAXj5K9MjHJncjAQGBzAl+ugBFC4HnGxo79Hbx3FTKYaxD9r7rTi6fVlCf32WQbWu0s78yroNE888+Nttr9zuwOcaQ4IfLaufULE1IvEqIK+3pGjrJuL3XWssTOBctP8oQBSbwh001tW+D1TS2bXuKpT4FiinqBcyh4TkzTs2XfWveCMgWMxRlM6oEhGPJnywIDAQAB",
+  "permissions": [
+    "storage",
+    "tabs",
+    "alarms",
+    "downloads"
+  ],
+  "host_permissions": [
+    "https://www.pokernow.com/*"
+  ],
+  "externally_connectable": {
+    "matches": [
+      "http://101.34.67.45/*",
+      "http://localhost:8787/*",
+      "http://127.0.0.1:8787/*"
+    ]
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "PokerNow 数据复盘看板"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.pokernow.com/games/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "content.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

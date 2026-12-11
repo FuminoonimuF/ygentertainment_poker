@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>PokerNow 数据复盘看板</title>
+<!-- 站点图标:YG monogram(yg-logo png 裁切转换);深色浏览器主题换浅色图形版 -->
+<link rel="icon" type="image/x-icon" href="favicon.ico?v=20261116a">
+<link rel="icon" type="image/png" href="favicon-dark.png?v=20261116a"
+      media="(prefers-color-scheme: dark)">
+<script>
+/* 首屏渲染前应用已保存的主题(浅色/深色)与布局(上下/左右),避免闪屏 */
+(function () {
+  try {
+    var t = localStorage.getItem("pn_theme");
+    if (t !== "light" && t !== "dark") {
+      t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    }
+    document.documentElement.dataset.theme = t;
+    if (localStorage.getItem("pn_layout") === "side") {
+      document.documentElement.dataset.layout = "side";
+      var c = localStorage.getItem("pn_side_collapsed");
+      var collapsed = c === "1" ||
+        (c !== "0" && matchMedia("(max-width: 768px)").matches);
+      document.documentElement.dataset.side =
+        collapsed ? "collapsed" : "expanded";
+    }
+  } catch (e) { /* noop */ }
+})();
+</script>
+<link rel="stylesheet" href="app.css?v=20261210a">
+</head>
+<body>
+<!-- 全局接口加载指示条(Material 线性进度,防闪烁:慢请求才显现) -->
+<div class="load-bar" id="loadBar"><div class="load-bar-inner"></div></div>
+<!-- 吸顶容器:顶栏 + 页签一起 sticky,页面滚动时保持可见,方便随时切换页签。
+     左右布局时整个容器隐藏,内部节点由 app.js 移入左侧侧边栏 -->
+<div class="appbar" id="appbar">
+<!-- 顶栏行的平滑折叠容器:滚动吸顶时 grid-template-rows 1fr→0fr,
+     标题行丝滑收起只留页签;回到顶部再展开 -->
+<div class="top-wrap" id="topWrap">
+<header class="top">
+  <div class="top-row">
+    <div class="brand">
+      <img class="brand-logo logo-light" src="img/yg-logo-light.png" alt="">
+      <img class="brand-logo logo-dark" src="img/yg-logo-dark.png" alt="">
+      <span class="brand-full">PokerNow 数据复盘看板</span>
+      <span class="brand-short">PokerNow 看板</span>
+    </div>
+    <div class="gid" id="gidChip" role="link" tabindex="0" aria-label="当前对局 gid,点击打开 PokerNow 原始对局页">未选择对局</div>
+    <div class="spacer"></div>
+    <div class="top-status">
+      <span class="pill" id="jobPill" hidden></span>
+    </div>
+    <div class="top-tools">
+      <button id="seatsBtn" class="btn outlined" title="今日位次:按最近统计日净盈亏大小分配座次,点击玩家名屏蔽/取消屏蔽并重排"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11V7a5 5 0 0 1 10 0v4"/><rect x="4" y="11" width="16" height="6" rx="2"/><path d="M6 17v3"/><path d="M18 17v3"/></svg><span class="label">今日位次</span></button>
+      <a id="startGameBtn" class="btn primary" href="https://www.pokernow.com/start-game"
+         target="_blank" rel="noopener" title="在 PokerNow 开一局新对局"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3C10 6 5.6 8.6 5.6 12.4c0 2.2 1.7 3.8 3.8 3.8.8 0 1.5-.2 2.1-.6-.1 2-.9 3.6-2.5 4.8h6c-1.6-1.2-2.4-2.8-2.5-4.8.6.4 1.3.6 2.1.6 2.1 0 3.8-1.6 3.8-3.8C18.4 8.6 14 6 12 3z"/></svg><span class="label">开一局Poker!</span></a>
+      <button id="adminBtn" class="btn outlined" title="登录后可上传数据/发起 AI 分析;管理员可管理用户"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span class="label">登录</span></button>
+      <div class="user-menu" id="userMenu" hidden>
+        <button id="avatarBtn" class="avatar-btn" title="用户菜单" aria-haspopup="menu" aria-expanded="false">
+          <img id="avatarImg" alt="" hidden><span id="avatarInitial"></span>
+        </button>
+        <div class="user-dropdown" id="userDropdown" role="menu" hidden>
+          <div class="ud-head"><span id="udName">-</span><span class="role-badge player" id="udRole">player</span></div>
+          <button class="ud-item" id="udProfile" role="menuitem"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>个人信息</button>
+          <button class="ud-item" id="udSettings" role="menuitem"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>设置</button>
+          <button class="ud-item danger" id="udLogout" role="menuitem"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>登出</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="top-actions">
+    <select id="gameSelect" class="btn sel" title="切换到其他对局"></select>
+  </div>
+</header>
+</div>
+
+<!-- 页签图标为空心线性 SVG(stroke 描边、单色 currentColor) -->
+<nav class="tabs">
+  <button class="tab active" data-tab="game" title="本局"><span class="tab-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span><span class="tab-txt">本局</span></button>
+  <button class="tab" data-tab="replayer" title="Replayer"><span class="tab-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="10 8.5 16 12 10 15.5 10 8.5"/></svg></span><span class="tab-txt">Replayer</span></button>
+  <button class="tab" data-tab="players" title="玩家档案"><span class="tab-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M21 21v-2a4 4 0 0 0-3-3.87"/><path d="M15 3.13a4 4 0 0 1 0 7.75"/></svg></span><span class="tab-txt">玩家档案</span></button>
+  <button class="tab" data-tab="rank" title="PNPP 水平分"><span class="tab-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4.5a1.5 1.5 0 0 0 0 3H7"/><path d="M17 6h2.5a1.5 1.5 0 0 1 0 3H17"/></svg></span><span class="tab-txt">PNPP</span></button>
+  <button class="tab" data-tab="gto" title="GTO 策略热力图与模拟器"><span class="tab-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span><span class="tab-txt">GTO</span></button>
+  <button class="tab" data-tab="trend" title="长期趋势"><span class="tab-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg></span><span class="tab-txt">长期趋势</span></button>
+  <button class="tab" data-tab="aireview" title="AI复盘文档"><span class="tab-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.7a2 2 0 0 0 1.4 1.4L21 12l-5.7 1.9a2 2 0 0 0-1.4 1.4L12 21l-1.9-5.7a2 2 0 0 0-1.4-1.4L3 12l5.7-1.9a2 2 0 0 0 1.4-1.4z"/></svg></span><span class="tab-txt">AI复盘文档</span></button>
+  <button class="tab" data-tab="changelog" title="更新日志"><span class="tab-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 12a8.8 8.8 0 1 0 2.7-6.4L3 8.4"/><polyline points="3 3.4 3 8.6 8.2 8.1"/><polyline points="12 7.6 12 12.2 15.2 14"/></svg></span><span class="tab-txt">Changelog</span></button>
+  <button class="tab" data-tab="help" title="帮助"><span class="tab-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a3 3 0 0 1 5.8 1c0 2-3 2.6-3 4"/><line x1="12" y1="17.5" x2="12.01" y2="17.5"/></svg></span><span class="tab-txt">帮助</span></button>
+</nav>
+</div>
+
+<!-- 左右布局侧边栏(Navigation Drawer):品牌 / 纵向页签 / 对局选择 /
+     任务状态 / 登录与头像入口。节点由 app.js 按布局在顶栏与此处之间搬移;
+     收起(data-side=collapsed)时只显示图标。上下布局时整体隐藏 -->
+<aside class="sidebar" id="sidebar" aria-label="侧边栏导航">
+  <div class="side-head">
+    <div class="side-brand-slot" id="sideBrand"></div>
+    <button class="icon-btn side-toggle" id="sideToggle" title="收起侧边栏"
+            aria-label="收起侧边栏" aria-expanded="true"
+            aria-controls="sidebar">«</button>
+  </div>
+  <div class="side-nav" id="sideNav"></div>
+  <div class="side-foot" id="sideFoot"></div>
+</aside>
+
+<main>
+  <section id="tab-game" class="pane active">
+    <div class="tiles" id="gameTiles"></div>
+    <h2>本局榜单</h2>
+    <div class="tbl-wrap"><table id="boardTable"></table></div>
+    <div class="charts2">
+      <div class="chart-card">
+        <div class="card-head"><h3>单局累计盈亏曲线</h3>
+          <button class="btn outlined sm" data-export="cumChart" data-name="单局累计盈亏">导出 PNG</button></div>
+        <div class="chart" id="cumChart"></div>
+      </div>
+      <div class="chart-card">
+        <div class="card-head"><h3>风格地图 VPIP × PFR</h3>
+          <button class="btn outlined sm" data-export="styleChart" data-name="风格地图">导出 PNG</button></div>
+        <div class="chart" id="styleChart"></div>
+      </div>
+    </div>
+    <h2>最大底池 Top10</h2>
+    <div class="tbl-wrap"><table id="potsTable"></table></div>
+    <h2>All-in 时刻</h2>
+    <div class="tbl-wrap"><table id="allinTable"></table></div>
+    <h2 id="luckyHead" hidden>狗运局</h2>
+    <div class="lucky-list" id="luckyWrap" hidden></div>
+  </section>
+
+  <section id="tab-replayer" class="pane">
+    <div class="card-head">
+      <h3>PokerNow 手牌回放(Replayer)</h3>
+      <a id="replayerOpen" class="btn outlined sm" target="_blank"
+         rel="noopener" hidden>在新窗口打开 ↗</a>
+    </div>
+    <iframe id="replayerFrame" title="PokerNow Hand Replayer"></iframe>
+    <p class="replayer-note">回放页面由 www.pokernow.com 直接加载(需你的设备
+      能访问该站,与服务端网络无关);懒加载,首次进入本页签或切换对局时才拉取。
+      若下方空白——对方站点限制内嵌或浏览器 Cookie 策略所致——请点右上角
+      「在新窗口打开」观看。</p>
+  </section>
+
+  <section id="tab-players" class="pane">
+    <div class="chips" id="playerChips"></div>
+    <div id="playerBody"></div>
+  </section>
+
+  <section id="tab-rank" class="pane">
+    <div class="card-head">
+      <h3>PNPP 水平分(PokerNow Performance Point)</h3>
+      <span class="up-hint" id="rankMeta"></span>
+    </div>
+    <div class="tbl-wrap"><table id="rankTable"></table></div>
+    <div class="md rank-doc" id="rankDoc"></div>
+  </section>
+
+  <section id="tab-trend" class="pane">
+    <div class="chart-card">
+      <div class="card-head"><h3>当日收益变化曲线</h3>
+        <div class="day-row"><input type="date" id="dayInput"></div>
+        <button class="btn outlined sm" data-export="dayChart" data-name="当日收益变化曲线">导出 PNG</button></div>
+      <div class="chart" id="dayChart"></div>
+    </div>
+    <div class="chart-card" style="margin-top:14px">
+      <div class="card-head"><h3>全局收益变化图(跨场次累计)</h3>
+        <button class="btn outlined sm" data-export="trendChart" data-name="全局收益变化">导出 PNG</button></div>
+      <div class="chart" id="trendChart"></div>
+    </div>
+    <h2>生涯总榜</h2>
+    <div class="tbl-wrap"><table id="careerTable"></table></div>
+  </section>
+
+  <!-- GTO 策略实验室:对手类型工具栏 + 翻前热力图/单牌详情 + 逐街模拟器 + 说明文档
+       内容由 lib/gto.js 挂载填充(首次进入页签时) -->
+  <section id="tab-gto" class="pane">
+    <div class="chart-card gto-top">
+      <div class="card-head">
+        <h3>对手类型(剥削调整)</h3>
+        <select id="gtoType" class="btn sel"
+                title="选择对手形象,热力图与模拟器的行动概率随之调整"></select>
+      </div>
+      <p class="gto-type-note" id="gtoTypeNote"></p>
+    </div>
+    <!-- 位置说明:6 人桌圆桌 SVG 标注 + 各位置含义;座位与热力图场景联动 -->
+    <div class="chart-card gto-poscard">
+      <div class="card-head">
+        <h3>位置说明:6 人桌圆桌与行动顺序</h3>
+        <span class="up-hint">点击圆桌座位或右侧条目,可直接切换热力图场景</span>
+      </div>
+      <div class="gto-poswrap">
+        <div class="gto-table" id="gtoTable"></div>
+        <div class="gto-poslist" id="gtoPosList"></div>
+      </div>
+      <p class="gto-posnote" id="gtoPosNote"></p>
+    </div>
+    <div class="gto-cols">
+      <div class="chart-card">
+        <div class="card-head">
+          <h3>翻前 GTO 热力图</h3>
+          <select id="gtoPos" class="btn sel" title="开局位置 / 场景"></select>
+          <button class="btn outlined sm" id="gtoPctMode"
+                  title="在色块上叠加显示主行动频率">显示频率</button>
+        </div>
+        <div class="gto-legend" id="gtoLegend"></div>
+        <div class="gto-gridwrap">
+          <div class="gto-grid" id="gtoGrid"></div>
+          <div class="gto-tip" id="gtoTip" hidden></div>
+        </div>
+        <div class="gto-summary" id="gtoSummary"></div>
+      </div>
+      <div class="chart-card gto-side">
+        <div class="card-head"><h3>单牌详情</h3></div>
+        <div id="gtoDetail" class="gto-detail"></div>
+      </div>
+    </div>
+    <div class="chart-card gto-sim">
+      <div class="card-head">
+        <h3>GTO 模拟器</h3>
+        <span class="up-hint">翻前 → FLOP → TURN → RIVER,模拟针对各类玩家的行动概率</span>
+      </div>
+      <div class="gto-subtabs" id="gtoSimTabs" role="tablist">
+        <button type="button" data-sim="preflop" class="active">翻前</button>
+        <button type="button" data-sim="flop">FLOP</button>
+        <button type="button" data-sim="turn">TURN</button>
+        <button type="button" data-sim="river">RIVER</button>
+        <button type="button" data-sim="walk">全街模拟</button>
+      </div>
+      <div class="gto-simbody" id="gtoSimBody"></div>
+    </div>
+    <div class="card-head gto-doc-head"><h3>GTO 表怎么看</h3></div>
+    <div class="md gto-doc" id="gtoDoc"></div>
+  </section>
+
+  <section id="tab-help" class="pane">
+    <div class="md" id="helpBody"></div>
+  </section>
+
+  <section id="tab-aireview" class="pane">
+    <div class="ai-rerun">
+      <button id="aiReviewBtn" class="btn ai sm user-only" title="调用 Claude AI 逐手复盘本局(每局仅可分析一次)"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.7a2 2 0 0 0 1.4 1.4L21 12l-5.7 1.9a2 2 0 0 0-1.4 1.4L12 21l-1.9-5.7a2 2 0 0 0-1.4-1.4L3 12l5.7-1.9a2 2 0 0 0 1.4-1.4z"/></svg>AI 分析</button>
+      <span id="aiRerunWrap" hidden>
+        <button class="btn outlined sm" id="aiRerunBtn" title="管理员:重新生成该局 AI 复盘,覆盖旧结果">↻ 重新生成 AI 复盘</button>
+      </span>
+    </div>
+    <div class="ai-meta" id="aiReviewMeta"></div>
+    <div id="aiAdvice"></div>
+    <div class="md" id="aiReviewBody"></div>
+  </section>
+
+  <section id="tab-changelog" class="pane">
+    <div class="md" id="changelogBody"></div>
+  </section>
+</main>
+
+<!-- 管理员登录对话框(Material 风格) -->
+<div class="dlg-mask" id="loginMask" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <h2 id="loginTitle">登录</h2>
+    <p class="dlg-sub">玩家账号:用户名为玩家昵称,初始密码 ygentertainment;<br>
+      登录后可上传数据、发起 AI 分析、设置头像签名。管理员额外可<br>
+      管理用户与清空当日数据。浏览数据无需登录。</p>
+    <label class="fld"><span>用户名</span>
+      <input id="loginUser" autocomplete="username" placeholder="admin"></label>
+    <label class="fld"><span>密码</span>
+      <span class="pass-wrap">
+        <input id="loginPass" type="password" autocomplete="current-password" placeholder="请输入密码">
+        <button type="button" class="pass-eye" data-eye="loginPass"
+                title="显示密码" aria-label="显示密码">👁</button>
+      </span></label>
+    <div class="dlg-err" id="loginErr" hidden></div>
+    <div class="dlg-row">
+      <button class="btn text" id="loginCancel">取消</button>
+      <button class="btn primary" id="loginOk">登录</button>
+    </div>
+  </div>
+</div>
+
+<!-- 手动上传 ledger CSV / Full Log 对话框(Material 风格,双模式复用) -->
+<div class="dlg-mask" id="uploadMask" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="uploadTitle">
+    <h2 id="uploadTitle">上传 ledger CSV</h2>
+    <p class="dlg-sub" id="uploadSub">选择 PokerNow 导出的账本 CSV(表头含 player_id),<br>
+      保存到服务端 ledger/ 目录并自动离线入库分析。<br>
+      文件命名为 ledger_&lt;gid&gt;.csv 时可自动识别对局,也可手动填 gid。</p>
+    <label class="fld"><span id="uploadFileLabel">CSV 文件</span>
+      <input id="uploadFile" type="file" accept=".csv,text/csv"></label>
+    <label class="fld"><span>对局 gid(可选)</span>
+      <input id="uploadGid" placeholder="留空则从文件名识别"></label>
+    <div class="dlg-err" id="uploadErr" hidden></div>
+    <div class="dlg-row">
+      <button class="btn text" id="uploadCancel">取消</button>
+      <button class="btn primary" id="uploadOk">上传并入库</button>
+    </div>
+  </div>
+</div>
+
+<!-- 个人信息页(独立整页):头像/签名/生涯概览/高光Pot/最大牌面;
+     管理员含清空当日数据与用户管理;从头像下拉「个人信息」进入 -->
+<div id="profilePage" hidden>
+  <div class="pp-bar">
+    <button class="btn outlined sm" id="upBack">← 返回看板</button>
+  </div>
+  <div class="pp-hero">
+    <div class="up-avatar" id="upAvatarWrap">
+      <img id="upAvatarImg" alt="" hidden><span id="upAvatarInitial"></span>
+    </div>
+    <div class="pp-hero-main">
+      <div class="pp-hero-id">
+        <h1 id="upName">-</h1>
+        <span class="role-badge player" id="upRole">player</span>
+      </div>
+      <div class="up-row pp-sig">
+        <input id="upSig" maxlength="100" placeholder="写点什么介绍自己(≤100字)">
+        <button class="btn outlined sm" id="upSigSave">保存签名</button>
+        <button class="btn outlined sm" id="upAvatarBtn">上传头像</button>
+        <button class="btn text sm" id="upAvatarAdj" hidden>调整裁剪</button>
+        <input type="file" id="upAvatarFile"
+               accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+      </div>
+      <p class="up-hint">头像支持 png / jpg / gif / webp(≤2MB);上传后可缩放、
+        拖动裁剪,GIF 动画保留</p>
+      <div class="up-result" id="upMsg" hidden></div>
+    </div>
+  </div>
+  <section class="pp-sec">
+    <h3>修改密码</h3>
+    <div class="up-row">
+      <span class="pass-wrap">
+        <input type="password" id="upOldPass" placeholder="当前密码"
+               autocomplete="current-password">
+        <button type="button" class="pass-eye" data-eye="upOldPass"
+                title="显示密码" aria-label="显示密码">👁</button>
+      </span>
+      <span class="pass-wrap">
+        <input type="password" id="upNewPass" placeholder="新密码(≥6位)"
+               autocomplete="new-password">
+        <button type="button" class="pass-eye" data-eye="upNewPass"
+                title="显示密码" aria-label="显示密码">👁</button>
+      </span>
+      <span class="pass-wrap">
+        <input type="password" id="upNewPass2" placeholder="确认新密码"
+               autocomplete="new-password">
+        <button type="button" class="pass-eye" data-eye="upNewPass2"
+                title="显示密码" aria-label="显示密码">👁</button>
+      </span>
+      <button class="btn outlined sm" id="upPassSave">修改密码</button>
+    </div>
+  </section>
+  <section class="pp-sec">
+    <h3>生涯概览</h3>
+    <div class="up-career" id="upCareer">-</div>
+  </section>
+  <div class="pp-grid">
+    <section class="pp-sec">
+      <h3>✨ 生涯高光 Pot</h3>
+      <div class="up-hl" id="upHlPot"></div>
+    </section>
+    <section class="pp-sec">
+      <h3>🏆 生涯最大牌面</h3>
+      <div class="up-hl" id="upBestHand"></div>
+    </section>
+  </div>
+  <section class="pp-sec" id="upAdminSec" hidden>
+    <h3>管理员 · 清空当日数据</h3>
+    <div class="up-row">
+      <input type="date" id="upClearDate">
+      <input id="upClearConfirm" placeholder="再输入日期确认,如 2026-11-10">
+      <button class="btn outlined sm danger" id="upClearBtn">清空</button>
+    </div>
+    <p class="up-hint">删除该日全部对局(含缓存/ledger/复盘文件),不可恢复</p>
+    <h3 style="margin-top:16px">管理员 · 用户管理</h3>
+    <div class="up-row">
+      <input id="upNewUser" placeholder="用户名(=玩家昵称则自动关联)" maxlength="32">
+      <select id="upNewRole" class="sel">
+        <option value="player">玩家</option>
+        <option value="admin">管理员</option>
+      </select>
+      <span class="pass-wrap">
+        <input id="upNewUserPass" type="password" placeholder="密码(留空=预置)">
+        <button type="button" class="pass-eye" data-eye="upNewUserPass"
+                title="显示密码" aria-label="显示密码">👁</button>
+      </span>
+      <button class="btn primary sm" id="upAddUser">添加</button>
+    </div>
+    <div class="up-users tbl-wrap"><table id="upUserTable"></table></div>
+  </section>
+</div>
+
+<!-- 设置面板(抽屉):服务状态/外观主题/数据操作 -->
+<div class="drawer-mask" id="settingsMask" hidden>
+  <aside class="drawer" role="dialog" aria-modal="true" aria-label="设置">
+    <div class="drawer-head">
+      <h2>设置</h2>
+      <span class="spacer"></span>
+      <button class="icon-btn" id="setClose" title="关闭">✕</button>
+    </div>
+    <div class="drawer-body">
+      <section class="up-sec">
+        <h3>服务状态</h3>
+        <span class="pill" id="svcPill">服务: 检测中…</span>
+      </section>
+      <section class="up-sec">
+        <h3>外观</h3>
+        <div class="set-actions">
+          <button id="themeBtn" class="btn outlined" title="切换深色/浅色主题"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>切换深色/浅色主题</button>
+        </div>
+      </section>
+      <section class="up-sec">
+        <h3>布局</h3>
+        <div class="switch-row">
+          <div class="sw-text">
+            <span class="sw-label">左右布局(侧边栏)</span>
+            <span class="up-hint" id="layoutHint">当前:上下布局(菜单在顶部)</span>
+          </div>
+          <button id="layoutSwitch" class="switch" role="switch"
+                  aria-checked="false" aria-label="左右布局(侧边栏)"
+                  title="切换上下/左右布局"><span class="knob"></span></button>
+        </div>
+      </section>
+      <section class="up-sec">
+        <h3>数据操作</h3>
+        <div class="set-actions">
+          <button id="analyzeBtn" class="btn primary" title="在浏览器抓取 ledger+每手日志,推送服务端分析">运行分析</button>
+          <button id="fetchLogsBtn" class="btn outlined" title="在浏览器抓取每手日志推送服务端(ledger 复用服务端缓存)">抓取详细日志</button>
+          <button id="uploadLedgerBtn" class="btn outlined" title="手动上传 ledger CSV 到服务端 ledger/ 目录并离线入库">上传 ledger</button>
+          <button id="uploadLogsBtn" class="btn outlined" title="手动上传 PokerNow Full Log(CSV/JSON);服务端抓不到详细日志时兜底离线入库">上传 Full Log</button>
+        </div>
+      </section>
+    </div>
+  </aside>
+</div>
+
+<!-- 今日位次模态框:按最近统计日净盈亏大小分配座次(1~N);
+     点击玩家名屏蔽该玩家,其余按原顺序从 1 重新编号;屏蔽状态按日记忆 -->
+<div class="dlg-mask" id="seatsMask" hidden>
+  <div class="dlg dlg-sm" role="dialog" aria-modal="true" aria-labelledby="seatsTitle">
+    <h2 id="seatsTitle">今日位次</h2>
+    <p class="dlg-sub" id="seatsSub">-</p>
+    <div class="seats-list" id="seatsList"></div>
+    <div class="dlg-row">
+      <button class="btn text" id="seatsReset">重置屏蔽</button>
+      <span class="spacer"></span>
+      <button class="btn primary" id="seatsClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 通用确认对话框(Material 风格,替代原生 confirm) -->
+<div class="dlg-mask" id="confirmMask" hidden>
+  <div class="dlg dlg-sm" role="alertdialog" aria-modal="true"
+       aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle">确认操作</h2>
+    <p class="dlg-sub" id="confirmText"></p>
+    <div class="dlg-row">
+      <button class="btn text" id="confirmCancel">取消</button>
+      <button class="btn primary" id="confirmOk">确认</button>
+    </div>
+  </div>
+</div>
+
+<!-- 玩家个人信息 modal(玩家档案页「查看个人信息」):名/头像/签名/最大底池/最大牌面 -->
+<div class="dlg-mask" id="playerInfoMask" hidden>
+  <div class="dlg dlg-wide" role="dialog" aria-modal="true" aria-labelledby="piName">
+    <div class="pi-head">
+      <span class="pi-avatar" id="piAvatar"></span>
+      <div class="pi-id">
+        <h2 id="piName">-</h2>
+        <p class="sig-quote empty" id="piSig"></p>
+      </div>
+    </div>
+    <div id="piBody"></div>
+    <div class="dlg-row">
+      <button class="btn text" id="piClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- Rank 详情 modal:分数构成精确分解 + 六维能力多边形 + 该玩家生效的权重 -->
+<div class="dlg-mask" id="rankDetailMask" hidden>
+  <div class="dlg dlg-xl" role="dialog" aria-modal="true" aria-labelledby="rdName">
+    <div class="pi-head">
+      <span class="pi-avatar" id="rdAvatar"></span>
+      <div class="pi-id">
+        <h2 id="rdName">-</h2>
+        <p class="rd-scoreline" id="rdScoreLine"></p>
+      </div>
+    </div>
+    <div id="rdBody"></div>
+    <div class="dlg-row">
+      <button class="btn text" id="rdClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 管理员:修改玩家密码 -->
+<div class="dlg-mask" id="setPassMask" hidden>
+  <div class="dlg dlg-sm" role="dialog" aria-modal="true" aria-labelledby="spTitle">
+    <h2 id="spTitle">修改密码</h2>
+    <p class="dlg-sub">为用户「<span id="spName"></span>」设置新密码(至少 6 位)。</p>
+    <label class="fld"><span>新密码</span>
+      <span class="pass-wrap">
+        <input id="spNewPass" type="password" autocomplete="new-password"
+               placeholder="至少 6 位">
+        <button type="button" class="pass-eye" data-eye="spNewPass"
+                title="显示密码" aria-label="显示密码">👁</button>
+      </span></label>
+    <div class="dlg-err" id="spErr" hidden></div>
+    <div class="dlg-row">
+      <button class="btn text" id="spCancel">取消</button>
+      <button class="btn primary" id="spOk">确认修改</button>
+    </div>
+  </div>
+</div>
+
+<!-- 头像裁剪编辑器:滚轮/滑杆缩放,拖动定位;GIF 不重编码、动画保留 -->
+<div class="dlg-mask" id="avatarEditMask" hidden>
+  <div class="dlg dlg-wide" role="dialog" aria-modal="true"
+       aria-labelledby="avEditTitle">
+    <h2 id="avEditTitle">编辑头像</h2>
+    <p class="dlg-sub">打开时为<b>原图全貌</b>:滚轮或滑杆放大,按住拖动调整位置;
+      圆形亮区即最终头像,圆外压暗部分将被裁掉。</p>
+    <div class="av-edit">
+      <div class="av-viewport" id="avViewport">
+        <img id="avEditImg" class="av-img" alt="" draggable="false">
+        <div class="av-circle"></div>
+      </div>
+      <div class="av-controls">
+        <span class="up-hint">原图</span>
+        <input type="range" id="avZoom" min="100" max="600" value="100"
+               aria-label="缩放">
+        <span class="up-hint">放大</span>
+        <button class="btn text sm" id="avReset">重置</button>
+      </div>
+    </div>
+    <div class="dlg-row">
+      <button class="btn text" id="avEditCancel">取消</button>
+      <button class="btn primary" id="avEditSave">保存头像</button>
+    </div>
+  </div>
+</div>
+
+<!-- 全局提示条(Material Snackbar) -->
+<div class="snackbar" id="snackbar" hidden><span id="snackText"></span></div>
+
+<script src="lib/charts.js?v=20261021k"></script>
+<script src="lib/helpdoc.js?v=20261021k"></script>
+<script src="lib/gtodoc.js?v=20261207a"></script>
+<script src="lib/gto.js?v=20261207b"></script>
+<script src="lib/changelog.js?v=20261209a"></script>
+<script src="app.js?v=20261210a"></script>
+</body>
+</html>

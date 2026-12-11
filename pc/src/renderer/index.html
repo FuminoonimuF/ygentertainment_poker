@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>YGEPN</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- 启动首屏:与移动端同风格 Material 深色动画 -->
+<div id="splash">
+  <img id="spLogo" src="icon.png" alt="">
+  <div id="spTitle">YGEntertainment PokerNow</div>
+  <div id="spSub">绿色竞技</div>
+  <div class="sp-bar"><i></i></div>
+</div>
+
+<!-- 登录层 -->
+<div id="login" class="overlay hidden">
+  <div class="card login-card">
+    <img src="icon.png" class="login-logo" alt="">
+    <div class="login-title">YGEntertainment PokerNow</div>
+    <div class="login-sub">使用看板账号登录(与网页看板/移动端同一套账号)</div>
+    <input id="lgUser" class="field" placeholder="用户名(玩家昵称)" autocomplete="username">
+    <input id="lgPass" class="field" type="password" placeholder="密码" autocomplete="current-password">
+    <div id="lgErr" class="err hidden"></div>
+    <button id="lgBtn" class="btn primary block">登录</button>
+    <div id="lgProg" class="mini-bar hidden"><i></i></div>
+  </div>
+</div>
+
+<!-- 顶部工具栏:PC 宽屏全部外放 -->
+<header id="toolbar">
+  <div class="brand"><img src="icon.png" alt=""><span>YGEPN</span></div>
+  <span id="urlChip" class="chip">未加载</span>
+  <div class="spacer"></div>
+  <button id="btnNew" class="tbtn" title="打开开局页">新游戏</button>
+  <button id="btnJoin" class="tbtn" title="粘贴链接/gid 加入游戏">加入游戏</button>
+  <button id="btnRefresh" class="tbtn" title="刷新当前页">刷新</button>
+  <button id="btnDash" class="tbtn" title="打开数据复盘看板">看板</button>
+  <button id="btnBack" class="tbtn accent hidden" title="回到进看板前那局游戏">返回游戏</button>
+  <div class="vsep"></div>
+  <button id="btnMic" class="tbtn mic hidden" title="桌内语音:点击加入/静音">
+    <canvas id="wave" width="36" height="36"></canvas>
+    <svg viewBox="0 0 24 24" class="micico"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5-3c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/></svg>
+    <svg viewBox="0 0 24 24" class="micico off hidden"><path d="M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23c.56-.98.9-2.09.9-3.28zM14.98 11.17c0-.06.02-.11.02-.17V5c0-1.66-1.34-3-3-3S9 3.34 9 5v.18l5.98 5.99zM4.88 4.88l-1.42 1.41L9 11.83V13c0 1.66 1.34 3 3 3 .17 0 .32-.02.48-.05l2.02 2.02c-.77.56-1.59.86-2.5.86-2.76 0-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c1.08-.16 2.09-.52 3-1.02l2.7 2.7 1.41-1.41L4.88 4.88z"/></svg>
+  </button>
+  <button id="btnVoicePanel" class="tbtn" title="语音房详情">语音房</button>
+  <button id="btnSettings" class="tbtn" title="设置">设置</button>
+</header>
+<div id="progress" class="hidden"><i></i></div>
+
+<webview id="game" src="about:blank" allowpopups></webview>
+
+<!-- 语音房抽屉 -->
+<aside id="voicePanel" class="drawer hidden">
+  <h3>语音房</h3>
+  <div id="vStatus" class="vstatus">未加入语音房</div>
+  <div class="vrow">
+    <button id="vJoin" class="btn primary grow">加入语音房</button>
+    <button id="vLeave" class="btn danger grow" disabled>退出语音房</button>
+  </div>
+  <div class="vrow">
+    <button id="vMute" class="btn grow" disabled>静音麦</button>
+    <button id="vSpk" class="btn grow" disabled>静音播放</button>
+  </div>
+  <h4>房内成员</h4>
+  <div id="roster" class="roster"><div class="empty">入房后约 10s 显示成员</div></div>
+</aside>
+
+<!-- 设置抽屉 -->
+<aside id="settingsPanel" class="drawer hidden">
+  <h3>设置</h3>
+  <div class="acc">
+    <div id="accName" class="acc-name">-</div>
+    <div id="accRole" class="acc-sub">未登录</div>
+  </div>
+  <button id="sPwd" class="btn block">修改密码</button>
+  <div id="pwdForm" class="hidden">
+    <input id="pwOld" class="field" type="password" placeholder="当前密码">
+    <input id="pwNew" class="field" type="password" placeholder="新密码(≥6位)">
+    <input id="pwNew2" class="field" type="password" placeholder="确认新密码">
+    <button id="pwSave" class="btn primary block">保存</button>
+  </div>
+  <button id="sLogout" class="btn danger block">登出</button>
+  <button id="sUpdate" class="btn block">检查更新</button>
+  <button id="sLog" class="btn block">更新日志</button>
+  <div id="verTxt" class="ver"></div>
+</aside>
+
+<!-- 通用模态 -->
+<div id="modal" class="mask hidden">
+  <div class="dlg">
+    <h3 id="mTitle"></h3>
+    <div id="mBody"></div>
+    <div class="mrow">
+      <button id="mOk" class="btn primary"></button>
+      <button id="mCancel" class="btn">取消</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+
+<script src="config.js"></script>
+<script src="voice.bundle.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 默认禁止明文 http;仅对自建服务器 IP 放行(看板 / 自动升级均为 http 8787)。
+     pokernow.com 仍走 https 不受影响。 -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">101.34.67.45</domain>
+    </domain-config>
+</network-security-config>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 悬浮菜单按钮底:半透明黑圆,按压实心反馈 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <shape android:shape="oval"><solid android:color="#CC000000" /></shape>
+    </item>
+    <item>
+        <shape android:shape="oval"><solid android:color="#59000000" /></shape>
+    </item>
+</selector>

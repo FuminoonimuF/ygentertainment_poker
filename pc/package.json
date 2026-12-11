@@ -1,0 +1,19 @@
+{
+  "name": "ygepn-pc",
+  "productName": "YGEPN-PC",
+  "version": "1.0.0",
+  "description": "YGEPN PC 客户端:Pokernow 对局壳 + 桌内语音 + 看板账号(Electron)",
+  "main": "src/main.js",
+  "scripts": {
+    "build:voice": "esbuild src/renderer/voice-src.js --bundle --outfile=src/renderer/voice.bundle.js --format=iife --minify",
+    "start": "electron .",
+    "dist": "bash tools/build.sh"
+  },
+  "devDependencies": {
+    "electron": "31.7.7",
+    "@electron/packager": "^18.3.6",
+    "esbuild": "^0.24.0",
+    "agora-rtc-sdk-ng": "^4.23.0"
+  },
+  "dependencies": {}
+}

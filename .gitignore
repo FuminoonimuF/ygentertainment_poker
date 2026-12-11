@@ -1,0 +1,43 @@
+# ===== 敏感信息:绝不入库 =====
+# Agora AppID + App Certificate
+service/voice.env
+# AI 复盘 API 凭证
+service/ai.env
+# 管理员哈希 / 密码 / 会话密钥
+service/admin.json
+service/passwd
+service/.secret
+# APK 签名库(泄露=签名身份被冒用)
+apk/keystore/
+*.keystore
+*.jks
+
+# ===== 数据与隐私 =====
+*.db
+*.sqlite
+ledger/
+reports/
+logs/
+data/
+operation.log
+# 玩家头像(个人图片)
+webui/avatars/
+
+# ===== 构建产物与二进制 =====
+apk/build/
+apk/dist/
+# Agora SDK(72MB,用 apk/tools/fetch-sdk.sh 获取)
+apk/libs/*.aar
+pc/node_modules/
+pc/dist/
+pc/build/
+# esbuild 产物(npm run build:voice 重新生成)
+pc/src/renderer/voice.bundle.js
+__pycache__/
+*.pyc
+images/
+poker_stats_info.png
+
+# ===== 系统杂项 =====
+.DS_Store
+*.log
