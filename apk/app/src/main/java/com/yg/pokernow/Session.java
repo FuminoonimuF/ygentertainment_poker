@@ -183,6 +183,73 @@ public final class Session {
         }
     }
 
+    /* ---------------- 资料(头像/签名) ---------------- */
+
+    /** 拉取 /api/me 资料(阻塞,后台线程调用) */
+    public static JSONObject profile() {
+        String pair = cookiePair();
+        if (pair == null) return null;
+        try {
+            HttpURLConnection c = open(MainActivity.SERVER + "/api/me", "GET");
+            c.setRequestProperty("Cookie", pair);
+            if (c.getResponseCode() != 200) return null;
+            JSONObject o = new JSONObject(readBody(c));
+            return o.optBoolean("logged_in") ? o : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** 更新签名(≤100 字);成功返回 null */
+    public static String updateSignature(String sig) {
+        String pair = cookiePair();
+        if (pair == null) return "未登录";
+        try {
+            HttpURLConnection c = open(MainActivity.SERVER + "/api/profile", "POST");
+            c.setRequestProperty("Cookie", pair);
+            c.setRequestProperty("Content-Type",
+                    "application/x-www-form-urlencoded; charset=utf-8");
+            writeJson(c, "signature=" + java.net.URLEncoder.encode(sig, "UTF-8"));
+            int code = c.getResponseCode();
+            String body = readBody(c);
+            return code == 200 ? null : errOf(body, code);
+        } catch (Exception e) {
+            return "网络错误:" + e.getMessage();
+        }
+    }
+
+    /** 上传已裁剪的方形头像(PNG)+ 归一化裁剪参数;成功返回 null */
+    public static String uploadAvatar(android.graphics.Bitmap bmp, String cropJson) {
+        String pair = cookiePair();
+        if (pair == null) return "未登录";
+        try {
+            String boundary = "----ygepn" + System.currentTimeMillis();
+            HttpURLConnection c = open(MainActivity.SERVER + "/api/profile", "POST");
+            c.setRequestProperty("Cookie", pair);
+            c.setRequestProperty("Content-Type",
+                    "multipart/form-data; boundary=" + boundary);
+            c.setDoOutput(true);
+            java.io.ByteArrayOutputStream img = new java.io.ByteArrayOutputStream();
+            bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, img);
+
+            java.io.OutputStream os = c.getOutputStream();
+            os.write(("--" + boundary + "\r\nContent-Disposition: form-data; "
+                    + "name=\"avatar_crop\"\r\n\r\n" + cropJson + "\r\n")
+                    .getBytes("UTF-8"));
+            os.write(("--" + boundary + "\r\nContent-Disposition: form-data; "
+                    + "name=\"file\"; filename=\"avatar.png\"\r\n"
+                    + "Content-Type: image/png\r\n\r\n").getBytes("UTF-8"));
+            os.write(img.toByteArray());
+            os.write(("\r\n--" + boundary + "--\r\n").getBytes("UTF-8"));
+            os.close();
+            int code = c.getResponseCode();
+            String body = readBody(c);
+            return code == 200 ? null : errOf(body, code);
+        } catch (Exception e) {
+            return "上传失败:" + e.getMessage();
+        }
+    }
+
     /* ---------------- 工具 ---------------- */
 
     private static HttpURLConnection open(String url, String method)

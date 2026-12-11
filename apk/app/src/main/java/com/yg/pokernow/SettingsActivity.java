@@ -3,6 +3,9 @@ package com.yg.pokernow;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -11,6 +14,7 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -22,6 +26,9 @@ import android.widget.Toast;
 public class SettingsActivity extends Activity {
 
     private final Handler main = new Handler(Looper.getMainLooper());
+    private static final int REQ_PICK = 2001;
+    private ImageView avatarView;
+    private EditText sigEt;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -41,6 +48,15 @@ public class SettingsActivity extends Activity {
         role.setText(getString(R.string.set_role,
                 "admin".equals(Session.role()) ? "管理员" : "玩家",
                 logged ? getString(R.string.set_logged) : getString(R.string.set_logged_out)));
+        avatarView = findViewById(R.id.setAvatar);
+        sigEt = findViewById(R.id.setSig);
+        avatarView.setEnabled(logged);
+        sigEt.setEnabled(logged);
+        findViewById(R.id.setSigSave).setEnabled(logged);
+        avatarView.setOnClickListener(v -> pickAvatar());
+        findViewById(R.id.setSigSave).setOnClickListener(v -> saveSignature());
+        if (logged) loadProfile();
+
         change.setEnabled(logged);
         logout.setVisibility(logged ? View.VISIBLE : View.GONE);
         login.setVisibility(logged ? View.GONE : View.VISIBLE);
@@ -138,6 +154,140 @@ public class SettingsActivity extends Activity {
         p.bottomMargin = dp(10);
         et.setLayoutParams(p);
         return et;
+    }
+
+    /* ---------------- 头像 / 签名 ---------------- */
+
+    private void loadProfile() {
+        new Thread(() -> {
+            final org.json.JSONObject me = Session.profile();
+            if (me == null) return;
+            final String sig = me.optString("signature", "");
+            final String av = me.optString("avatar_url", "");
+            main.post(() -> {
+                sigEt.setText(sig);
+                String url = av.isEmpty() ? null : MainActivity.SERVER + av;
+                AvatarLoader.load(url, Session.username(), bmp ->
+                        main.post(() -> avatarView.setImageBitmap(bmp)));
+            });
+        }).start();
+    }
+
+    private void pickAvatar() {
+        if (!Session.hasSession()) {
+            toast("请先登录");
+            return;
+        }
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+        i.setType("image/*");
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        startActivityForResult(Intent.createChooser(i, "选择头像图片"), REQ_PICK);
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != REQ_PICK || res != RESULT_OK || data == null || data.getData() == null) {
+            return;
+        }
+        final Uri uri = data.getData();
+        new Thread(() -> {
+            final Bitmap bmp = decodeUri(uri, 1440);
+            main.post(() -> {
+                if (bmp == null) {
+                    toast("无法读取图片");
+                } else {
+                    showCropDialog(bmp);
+                }
+            });
+        }).start();
+    }
+
+    private Bitmap decodeUri(Uri uri, int maxDim) {
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            java.io.InputStream in = getContentResolver().openInputStream(uri);
+            BitmapFactory.decodeStream(in, null, o);
+            if (in != null) in.close();
+            int sample = 1;
+            while (Math.max(o.outWidth, o.outHeight) / (sample * 2) >= maxDim) sample *= 2;
+            BitmapFactory.Options o2 = new BitmapFactory.Options();
+            o2.inSampleSize = sample;
+            java.io.InputStream in2 = getContentResolver().openInputStream(uri);
+            Bitmap bmp = BitmapFactory.decodeStream(in2, null, o2);
+            if (in2 != null) in2.close();
+            return bmp;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void showCropDialog(final Bitmap bmp) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(16), dp(8), dp(16), 0);
+
+        final AvatarCropView cv = new AvatarCropView(this);
+        box.addView(cv, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(300)));
+
+        final android.widget.SeekBar sb = new android.widget.SeekBar(this);
+        sb.setMax(500);
+        sb.setProgress(0);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.topMargin = dp(10);
+        box.addView(sb, slp);
+        sb.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(android.widget.SeekBar bar, int p, boolean fromUser) {
+                cv.setZoom(1f + p / 100f);
+            }
+
+            @Override public void onStartTrackingTouch(android.widget.SeekBar bar) { }
+
+            @Override public void onStopTrackingTouch(android.widget.SeekBar bar) { }
+        });
+        cv.post(() -> cv.setBitmap(bmp));
+
+        new AlertDialog.Builder(this, R.style.DlgTheme)
+                .setTitle(R.string.set_avatar_title)
+                .setView(box)
+                .setPositiveButton(R.string.set_avatar_save, (d, w) -> {
+                    final Bitmap out = cv.crop(256);
+                    if (out == null) {
+                        toast("裁剪失败");
+                        return;
+                    }
+                    toast(getString(R.string.set_avatar_uploading));
+                    new Thread(() -> {
+                        String err = Session.uploadAvatar(out,
+                                "{\"zoom\":1,\"dx\":0,\"dy\":0}");
+                        main.post(() -> {
+                            if (err == null) {
+                                toast("头像已更新");
+                                loadProfile();
+                            } else {
+                                toast(err);
+                            }
+                        });
+                    }).start();
+                })
+                .setNegativeButton(R.string.clip_cancel, null)
+                .show();
+    }
+
+    private void saveSignature() {
+        final String sig = sigEt.getText().toString().trim();
+        new Thread(() -> {
+            final String err = Session.updateSignature(sig);
+            main.post(() -> toast(err == null ? getString(R.string.set_sig_ok) : err));
+        }).start();
+    }
+
+    private void toast(String msg) {
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
     }
 
     private int dp(float v) {
