@@ -14,12 +14,17 @@ npm run --silent build:voice
 
 echo "==> [2/4] electron-packager(win32-x64)"
 rm -rf dist/pkg
+# --app-version 只改 exe 资源版本,不会写入 asar 内 package.json(app.getVersion 读后者),
+# 因此在打包前把源 package.json 的 version 临时改为发布版本,打包后还原
+ORIG_VER=$(python3 -c "import json;print(json.load(open('package.json'))['version'])")
+npm pkg set version="$VER" >/dev/null
 npx --yes electron-packager . YGEPN-PC \
   --platform=win32 --arch=x64 --out=dist/pkg --overwrite --asar \
   --icon=assets/icon.ico --app-version="$VER" \
   --extra-resource=assets/icon.ico \
   --ignore='^/dist' --ignore='^/tools' --ignore='^/node_modules' \
   --app-copyright="YG Entertainment" > /dev/null
+npm pkg set version="$ORIG_VER" >/dev/null
 
 echo "==> [3/4] 瘦身 + tar.xz 打包(目标 <100MB,兼容 Gitee Releases)"
 PKG="dist/pkg/YGEPN-PC-win32-x64"
