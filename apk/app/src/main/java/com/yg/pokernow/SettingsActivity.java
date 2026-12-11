@@ -56,13 +56,13 @@ public class SettingsActivity extends Activity {
             tv.setPadding(dp(22), dp(10), dp(22), dp(6));
             android.widget.ScrollView sv = new android.widget.ScrollView(this);
             sv.addView(tv);
-            new AlertDialog.Builder(this)
+            new AlertDialog.Builder(this, R.style.DlgTheme)
                     .setTitle(R.string.changelog_title)
                     .setView(sv)
                     .setPositiveButton(R.string.clip_cancel, null)
                     .show();
         });
-        logout.setOnClickListener(v -> new AlertDialog.Builder(this)
+        logout.setOnClickListener(v -> new AlertDialog.Builder(this, R.style.DlgTheme)
                 .setTitle(R.string.set_logout)
                 .setMessage(R.string.set_logout_confirm)
                 .setPositiveButton(R.string.set_logout, (d, w) -> doLogout())
@@ -96,7 +96,7 @@ public class SettingsActivity extends Activity {
         lay.addView(oldEt);
         lay.addView(newEt);
         lay.addView(new2Et);
-        new AlertDialog.Builder(this)
+        new AlertDialog.Builder(this, R.style.DlgTheme)
                 .setTitle(R.string.set_change)
                 .setView(lay)
                 .setPositiveButton(R.string.join_ok, (d, w) -> {

@@ -50,6 +50,28 @@ public final class Session {
         return sp().getString("role", "");
     }
 
+    /** 玩家身份(users.identity,通常为小写昵称);登录校验时自动缓存 */
+    public static String identity() {
+        return sp().getString("identity", "");
+    }
+
+    /** 主动拉取 /api/me 的身份(阻塞,后台线程调用) */
+    public static String fetchIdentity() {
+        String pair = cookiePair();
+        if (pair == null) return null;
+        try {
+            HttpURLConnection c = open(MainActivity.SERVER + "/api/me", "GET");
+            c.setRequestProperty("Cookie", pair);
+            if (c.getResponseCode() != 200) return null;
+            JSONObject o = new JSONObject(readBody(c));
+            String id = o.optString("identity", "");
+            if (!id.isEmpty()) sp().edit().putString("identity", id).apply();
+            return id;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     public static String cookiePair() {
         return sp().getString("cookie", null);
     }
@@ -120,7 +142,8 @@ public final class Session {
             JSONObject o = new JSONObject(readBody(c));
             if (!o.optBoolean("logged_in")) return 0;
             sp().edit().putString("username", o.optString("username", ""))
-                    .putString("role", o.optString("role", "")).apply();
+                    .putString("role", o.optString("role", ""))
+                    .putString("identity", o.optString("identity", "")).apply();
             return 1;
         } catch (Exception e) {
             return -1;

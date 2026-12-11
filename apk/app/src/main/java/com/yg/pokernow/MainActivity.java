@@ -74,6 +74,7 @@ public class MainActivity extends Activity {
     private VoiceClient voice;
     private AlertDialog voiceDlg;               /* 语音房详情对话框 */
     private TextView voiceDlgStatus;
+    private WaveformView voiceWaveView;
     private android.widget.LinearLayout rosterCont;   /* 花名册容器 */
     private android.widget.Button dlgJoin, dlgLeave, dlgSpk;
     private final java.util.List<RosterUser> roster = new java.util.ArrayList<>();
@@ -194,6 +195,9 @@ public class MainActivity extends Activity {
                 lastLocalVol = localVol;
                 voiceWave.setLevel(max / 255f);             /* 远端声波 */
                 voiceWave.setLocalLevel(localVol / 255f);   /* 自己说话外圈提示 */
+                if (voiceWaveView != null) {
+                    voiceWaveView.setLevels(localVol, max); /* 详情面板大波形 */
+                }
                 updateSpeaking();                           /* 花名册"谁在说话" */
             }
         });
@@ -238,6 +242,7 @@ public class MainActivity extends Activity {
             web.restoreState(savedInstanceState);
         }
         Updater.check(this, false);   /* 启动时静默检查自动升级 */
+        maybeShowSeatPush();          /* 首次启动推送今日座次(每统计日一次) */
     }
 
     @Override
@@ -441,44 +446,92 @@ public class MainActivity extends Activity {
 
     /* ---------------- 自定义菜单 ---------------- */
 
+    /** 底部菜单(Material 面板):图标+文字行,圆角、拖拽条、涟漪反馈 */
     private void showMenu(View anchor) {
-        PopupMenu p = new PopupMenu(this, anchor);
-        p.inflate(R.menu.web_menu);
-        p.setOnMenuItemClickListener(item -> {
-            int id = item.getItemId();
-            if (id == R.id.menu_newgame) {
-                allowStartGame = true;      /* 用户主动开新局:允许停在 start-game */
-                web.loadUrl(HOME);
-                return true;
-            }
-            if (id == R.id.menu_join) {
-                showJoinDialog();
-                return true;
-            }
-            if (id == R.id.menu_refresh) {
-                web.reload();
-                return true;
-            }
-            if (id == R.id.menu_dashboard) {
-                web.loadUrl(DASHBOARD_URL);
-                return true;
-            }
-            if (id == R.id.menu_voiceinfo) {
-                showVoiceInfo();
-                return true;
-            }
-            if (id == R.id.menu_settings) {
-                startActivity(new Intent(MainActivity.this, SettingsActivity.class));
-                return true;
-            }
-            if (id == R.id.menu_exit) {
-                finish();
-                return true;
-            }
-            return false;
+        final android.app.Dialog d = new android.app.Dialog(this, R.style.SheetTheme);
+        android.widget.LinearLayout box = new android.widget.LinearLayout(this);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        box.setBackground(getDrawable(R.drawable.bg_sheet));
+        int pad = dp(18);
+        box.setPadding(pad, dp(10), pad, dp(16));
+
+        View grip = new View(this);
+        android.graphics.drawable.GradientDrawable gd =
+                new android.graphics.drawable.GradientDrawable();
+        gd.setCornerRadius(dp(2));
+        gd.setColor(0xFF4A5060);
+        grip.setBackground(gd);
+        android.widget.LinearLayout.LayoutParams gp =
+                new android.widget.LinearLayout.LayoutParams(dp(44), dp(4));
+        gp.gravity = Gravity.CENTER_HORIZONTAL;
+        gp.bottomMargin = dp(12);
+        box.addView(grip, gp);
+
+        TextView title = new TextView(this);
+        title.setText("菜单");
+        title.setTextSize(13);
+        title.setTextColor(0xFF8A919E);
+        title.setPadding(dp(10), 0, 0, dp(6));
+        box.addView(title);
+
+        addSheetItem(box, d, R.drawable.ic_newgame, "新游戏", () -> {
+            allowStartGame = true;
+            web.loadUrl(HOME);
         });
-        p.show();
+        addSheetItem(box, d, R.drawable.ic_join, "加入游戏", this::showJoinDialog);
+        addSheetItem(box, d, R.drawable.ic_refresh, "刷新", () -> web.reload());
+        addSheetItem(box, d, R.drawable.ic_dashboard, "打开看板",
+                () -> web.loadUrl(DASHBOARD_URL));
+        addSheetItem(box, d, R.drawable.ic_people, "语音房详情", this::showVoiceInfo);
+        addSheetItem(box, d, R.drawable.ic_gear, "设置",
+                () -> startActivity(new Intent(this, SettingsActivity.class)));
+        addSheetItem(box, d, R.drawable.ic_power, "退出", this::finish);
+
+        d.setContentView(box);
+        android.view.Window w = d.getWindow();
+        if (w != null) {
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setGravity(Gravity.BOTTOM);
+            w.setDimAmount(0.5f);
+            w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        }
+        d.show();
     }
+
+    private void addSheetItem(android.widget.LinearLayout parent, final android.app.Dialog d,
+                              int icon, String label, final Runnable action) {
+        android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+        row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(10), dp(11), dp(10), dp(11));
+
+        android.graphics.drawable.GradientDrawable rg =
+                new android.graphics.drawable.GradientDrawable();
+        rg.setColor(0x00000000);
+        rg.setCornerRadius(dp(14));
+        row.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x33FFFFFF), rg, null));
+
+        android.widget.ImageView iv = new android.widget.ImageView(this);
+        iv.setImageResource(icon);
+        row.addView(iv, new android.widget.LinearLayout.LayoutParams(dp(22), dp(22)));
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        tv.setTextSize(15);
+        tv.setTextColor(0xFFE4E6EB);
+        android.widget.LinearLayout.LayoutParams tp = new android.widget.LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        tp.leftMargin = dp(14);
+        tv.setLayoutParams(tp);
+        row.addView(tv);
+        row.setOnClickListener(v -> {
+            d.dismiss();
+            action.run();
+        });
+        parent.addView(row);
+    }
+
 
     /* ---------------- SPA 路由监听:pushState 换 URL 也触发 trackUrl --------
        pokernow 建局后是 history.pushState 换址(无整页加载),onPageStarted 不触发,
@@ -541,7 +594,7 @@ public class MainActivity extends Activity {
         box.setPadding(pad, dp(6), pad, 0);
         box.addView(input, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        new AlertDialog.Builder(this)
+        new AlertDialog.Builder(this, R.style.DlgTheme)
                 .setTitle(R.string.join_title)
                 .setView(box)
                 .setPositiveButton(R.string.join_ok, (d, w) -> {
@@ -577,7 +630,7 @@ public class MainActivity extends Activity {
         String url = readGameUrlFromClipboard();
         if (url == null || url.equals(lastClipAsked)) return;  /* 同一条内容只问一次 */
         lastClipAsked = url;
-        new AlertDialog.Builder(this)
+        new AlertDialog.Builder(this, R.style.DlgTheme)
                 .setTitle(R.string.clip_title)
                 .setMessage("剪贴板检测到以下游戏链接,是否直接打开本局?\n" + url)
                 .setPositiveButton(R.string.clip_open, (d, w) -> web.loadUrl(url))
@@ -610,6 +663,92 @@ public class MainActivity extends Activity {
 
     private void toast(String msg) {
         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+    }
+
+    /* ---------------- 今日座次推送(首次启动,每统计日一次) ---------------- */
+
+    private void maybeShowSeatPush() {
+        if (!Session.hasSession()) return;
+        new Thread(() -> {
+            try {
+                String identity = Session.identity();
+                String username = Session.username();
+                if (identity == null || identity.isEmpty()) identity = Session.fetchIdentity();
+                if (identity == null) identity = "";
+                JSONObject seats = getJson(SERVER + "/api/seats");
+                JSONObject rank = getJson(SERVER + "/api/rank");
+                if (seats == null || rank == null) return;
+                final String date = seats.optString("date", "");
+                if (date.isEmpty()) return;
+                final String shown = getSharedPreferences("ygepn", MODE_PRIVATE)
+                        .getString("seat_push_date", "");
+                if (date.equals(shown)) return;      /* 本统计日已推送过 */
+
+                int seat = 0;
+                org.json.JSONArray sp = seats.optJSONArray("players");
+                if (sp != null) {
+                    for (int i = 0; i < sp.length(); i++) {
+                        JSONObject p = sp.optJSONObject(i);
+                        if (p != null && matchUser(p, identity, username)) {
+                            seat = i + 1;
+                            break;
+                        }
+                    }
+                }
+                int rk = 0;
+                org.json.JSONArray rp = rank.optJSONArray("players");
+                if (rp != null) {
+                    for (int i = 0; i < rp.length(); i++) {
+                        JSONObject p = rp.optJSONObject(i);
+                        if (p != null && matchUser(p, identity, username)) {
+                            rk = i + 1;
+                            break;
+                        }
+                    }
+                }
+                if (seat == 0) return;               /* 今日未分配座次则不打扰 */
+                final int fSeat = seat;
+                final int fRank = rk;
+                main.post(() -> {
+                    if (isFinishing()) return;
+                    new AlertDialog.Builder(this, R.style.DlgTheme)
+                            .setTitle("今日座次")
+                            .setMessage("你上次德州竞技排名是:" +
+                                    (fRank > 0 ? fRank : "-") + "\n今日座次号是:" + fSeat)
+                            .setPositiveButton("我知道了", (d, w) ->
+                                    getSharedPreferences("ygepn", MODE_PRIVATE).edit()
+                                            .putString("seat_push_date", date).apply())
+                            .setCancelable(false)
+                            .show();
+                });
+            } catch (Exception ignored) { /* 推送失败静默,下次启动再试 */ }
+        }).start();
+    }
+
+    private static boolean matchUser(JSONObject p, String identity, String username) {
+        String pid = p.optString("identity", "");
+        String nick = p.optString("nick", "");
+        if (!identity.isEmpty() && pid.equalsIgnoreCase(identity)) return true;
+        if (username != null && !username.isEmpty()) {
+            if (pid.equalsIgnoreCase(username)) return true;
+            if (nick.equalsIgnoreCase(username)) return true;
+        }
+        return false;
+    }
+
+    /** 无 Cookie 的公开 JSON 请求(座次/榜单接口公开读) */
+    private static JSONObject getJson(String url) {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(5000);
+            c.setReadTimeout(6000);
+            if (c.getResponseCode() != 200) return null;
+            JSONObject o = new JSONObject(Updater.readAll(c.getInputStream()));
+            c.disconnect();
+            return o;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /* ---------------- 杂项 ---------------- */
@@ -709,6 +848,10 @@ public class MainActivity extends Activity {
         android.widget.LinearLayout lay = new android.widget.LinearLayout(this);
         lay.setOrientation(android.widget.LinearLayout.VERTICAL);
         lay.setPadding(dp(20), dp(6), dp(20), 0);
+        voiceWaveView = new WaveformView(this);
+        lay.addView(voiceWaveView, new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(46)));
+
         voiceDlgStatus = new TextView(this);
         voiceDlgStatus.setTextSize(13);
         voiceDlgStatus.setLineSpacing(0, 1.45f);
@@ -735,18 +878,26 @@ public class MainActivity extends Activity {
         }
         lay.addView(row);
 
-        voiceDlg = new AlertDialog.Builder(this)
+        voiceDlg = new AlertDialog.Builder(this, R.style.DlgTheme)
                 .setTitle("语音房详情")
                 .setView(lay)
                 .setPositiveButton(R.string.clip_cancel, (d, w) -> {
                     voiceDlg = null;
                     voiceDlgStatus = null;
                     rosterCont = null;
+                    if (voiceWaveView != null) {
+                        voiceWaveView.stop();
+                        voiceWaveView = null;
+                    }
                 })
                 .setOnDismissListener(d -> {
                     voiceDlg = null;
                     voiceDlgStatus = null;
                     rosterCont = null;
+                    if (voiceWaveView != null) {
+                        voiceWaveView.stop();
+                        voiceWaveView = null;
+                    }
                     stopRoomPoll();
                 })
                 .show();

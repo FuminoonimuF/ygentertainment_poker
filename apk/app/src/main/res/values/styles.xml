@@ -8,4 +8,18 @@
         <!-- 全屏:不显示状态栏等顶部内容(导航栏由沉浸式 sticky 收起) -->
         <item name="android:windowFullscreen">true</item>
     </style>
+
+    <!-- 通用对话框:圆角悬浮卡片(所有 AlertDialog 使用) -->
+    <style name="DlgTheme" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_dialog</item>
+        <item name="android:colorAccent">#4DA3FF</item>
+    </style>
+
+    <!-- 底部菜单面板:透明底,内容自带圆角 -->
+    <style name="SheetTheme" parent="@android:style/Theme.Material.Dialog">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">true</item>
+    </style>
 </resources>

@@ -73,7 +73,7 @@ public final class Updater {
         final String sha = jo.optString("sha256", "");
         /* 清单 url 为绝对地址时走外部二进制托管,否则走自建服务器 */
         final String dlUrl = jo.optString("url", "");
-        new AlertDialog.Builder(act)
+        new AlertDialog.Builder(act, R.style.DlgTheme)
                 .setTitle(act.getString(R.string.upd_title) + " v" + name)
                 .setMessage("当前 v" + versionName(act) + " → v" + name
                         + (notes.isEmpty() ? "" : "\n\n" + notes))
@@ -91,7 +91,7 @@ public final class Updater {
         FrameLayout box = new FrameLayout(act);
         box.setPadding(dp(act, 20), dp(act, 10), dp(act, 20), 0);
         box.addView(bar);
-        final AlertDialog dlg = new AlertDialog.Builder(act)
+        final AlertDialog dlg = new AlertDialog.Builder(act, R.style.DlgTheme)
                 .setTitle(R.string.upd_dl)
                 .setView(box)
                 .setCancelable(false)
@@ -147,7 +147,7 @@ public final class Updater {
     private static void installApk(Activity act, File apk) {
         if (Build.VERSION.SDK_INT >= 26
                 && !act.getPackageManager().canRequestPackageInstalls()) {
-            new AlertDialog.Builder(act)
+            new AlertDialog.Builder(act, R.style.DlgTheme)
                     .setTitle(R.string.inst_title)
                     .setMessage(R.string.inst_msg)
                     .setPositiveButton(R.string.inst_go, (d, w) -> {
