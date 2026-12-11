@@ -480,9 +480,9 @@ public class MainActivity extends Activity {
         });
         addSheetItem(box, d, R.drawable.ic_join, "加入游戏", this::showJoinDialog);
         addSheetItem(box, d, R.drawable.ic_refresh, "刷新", () -> web.reload());
-        addSheetItem(box, d, R.drawable.ic_dashboard, "打开看板",
+        addSheetItem(box, d, R.drawable.ic_dashboard, "看板",
                 () -> web.loadUrl(DASHBOARD_URL));
-        addSheetItem(box, d, R.drawable.ic_people, "语音房详情", this::showVoiceInfo);
+        addSheetItem(box, d, R.drawable.ic_people, "语音", this::showVoiceInfo);
         addSheetItem(box, d, R.drawable.ic_gear, "设置",
                 () -> startActivity(new Intent(this, SettingsActivity.class)));
         addSheetItem(box, d, R.drawable.ic_power, "退出", this::finish);
@@ -675,46 +675,37 @@ public class MainActivity extends Activity {
                 String username = Session.username();
                 if (identity == null || identity.isEmpty()) identity = Session.fetchIdentity();
                 if (identity == null) identity = "";
+                /* 口径:看板「今日座次」弹窗的数据 —— 最近统计日(通常前一日)
+                   按当日净盈亏排序的盈利排行;座次即该顺序的编号 */
                 JSONObject seats = getJson(SERVER + "/api/seats");
-                JSONObject rank = getJson(SERVER + "/api/rank");
-                if (seats == null || rank == null) return;
+                if (seats == null) return;
                 final String date = seats.optString("date", "");
                 if (date.isEmpty()) return;
                 final String shown = getSharedPreferences("ygepn", MODE_PRIVATE)
                         .getString("seat_push_date", "");
                 if (date.equals(shown)) return;      /* 本统计日已推送过 */
 
-                int seat = 0;
                 org.json.JSONArray sp = seats.optJSONArray("players");
-                if (sp != null) {
-                    for (int i = 0; i < sp.length(); i++) {
-                        JSONObject p = sp.optJSONObject(i);
-                        if (p != null && matchUser(p, identity, username)) {
-                            seat = i + 1;
-                            break;
-                        }
+                if (sp == null) return;
+                int pos = 0;
+                double net = Double.NaN;
+                for (int i = 0; i < sp.length(); i++) {
+                    JSONObject p = sp.optJSONObject(i);
+                    if (p != null && matchUser(p, identity, username)) {
+                        pos = i + 1;
+                        if (!p.isNull("net")) net = p.optDouble("net");
+                        break;
                     }
                 }
-                int rk = 0;
-                org.json.JSONArray rp = rank.optJSONArray("players");
-                if (rp != null) {
-                    for (int i = 0; i < rp.length(); i++) {
-                        JSONObject p = rp.optJSONObject(i);
-                        if (p != null && matchUser(p, identity, username)) {
-                            rk = i + 1;
-                            break;
-                        }
-                    }
-                }
-                if (seat == 0) return;               /* 今日未分配座次则不打扰 */
-                final int fSeat = seat;
-                final int fRank = rk;
+                if (pos == 0) return;                /* 无座次不打扰 */
+                final double fNet = net;
+                final int fRank = pos;               /* 盈利排行(前一日) */
+                final int fSeat = pos;               /* 今日座次号 */
                 main.post(() -> {
                     if (isFinishing()) return;
                     new AlertDialog.Builder(this, R.style.DlgTheme)
                             .setTitle("今日座次")
-                            .setMessage("你上次德州竞技排名是:" +
-                                    (fRank > 0 ? fRank : "-") + "\n今日座次号是:" + fSeat)
+                            .setView(buildSeatView(fNet, fRank, fSeat, date))
                             .setPositiveButton("我知道了", (d, w) ->
                                     getSharedPreferences("ygepn", MODE_PRIVATE).edit()
                                             .putString("seat_push_date", date).apply())
@@ -723,6 +714,96 @@ public class MainActivity extends Activity {
                 });
             } catch (Exception ignored) { /* 推送失败静默,下次启动再试 */ }
         }).start();
+    }
+
+    /** 座次推送卡片:突出「盈利 / 排行 / 今日座次」三块 */
+    private View buildSeatView(double net, int rank, int seat, String date) {
+        android.widget.LinearLayout col = new android.widget.LinearLayout(this);
+        col.setOrientation(android.widget.LinearLayout.VERTICAL);
+        col.setPadding(dp(20), dp(4), dp(20), 0);
+
+        TextView sub = new TextView(this);
+        sub.setText("统计日 " + date + " · 净盈亏排行");
+        sub.setTextSize(12);
+        sub.setTextColor(0xFF8A919E);
+        android.widget.LinearLayout.LayoutParams slp =
+                new android.widget.LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.bottomMargin = dp(12);
+        sub.setLayoutParams(slp);
+        col.addView(sub);
+
+        android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+        row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        row.addView(seatTile("盈利", netText(net),
+                net >= 0 ? 0xFF7FD185 : 0xFFF2847F), weighted());
+        row.addView(seatTile("排行", String.valueOf(rank), 0xFFA8C7FA), weighted());
+        row.addView(seatTile("今日座次", String.valueOf(seat), 0xFF4DA3FF), weighted());
+        col.addView(row);
+
+        TextView hint = new TextView(this);
+        hint.setText("请按座次入座,祝手气长虹");
+        hint.setTextSize(12);
+        hint.setTextColor(0xFFB6BCC8);
+        android.widget.LinearLayout.LayoutParams hlp =
+                new android.widget.LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT);
+        hlp.topMargin = dp(14);
+        hint.setLayoutParams(hlp);
+        col.addView(hint);
+        return col;
+    }
+
+    private View seatTile(String label, String value, int valueColor) {
+        android.widget.LinearLayout tile = new android.widget.LinearLayout(this);
+        tile.setOrientation(android.widget.LinearLayout.VERTICAL);
+        tile.setGravity(Gravity.CENTER);
+        tile.setPadding(dp(6), dp(12), dp(6), dp(12));
+        android.graphics.drawable.GradientDrawable bg =
+                new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0xFF262931);
+        bg.setCornerRadius(dp(14));
+        bg.setStroke(dp(1), 0xFF363A43);
+        tile.setBackground(bg);
+
+        TextView lab = new TextView(this);
+        lab.setText(label);
+        lab.setTextSize(12);
+        lab.setTextColor(0xFF8A919E);
+        lab.setGravity(Gravity.CENTER);
+        tile.addView(lab);
+
+        TextView val = new TextView(this);
+        val.setText(value);
+        val.setTextSize(21);
+        val.setTextColor(valueColor);
+        val.setTypeface(null, android.graphics.Typeface.BOLD);
+        val.setGravity(Gravity.CENTER);
+        android.widget.LinearLayout.LayoutParams vlp =
+                new android.widget.LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT);
+        vlp.topMargin = dp(4);
+        val.setLayoutParams(vlp);
+        tile.addView(val);
+        return tile;
+    }
+
+    private android.widget.LinearLayout.LayoutParams weighted() {
+        android.widget.LinearLayout.LayoutParams lp =
+                new android.widget.LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        lp.leftMargin = dp(4);
+        lp.rightMargin = dp(4);
+        return lp;
+    }
+
+    private static String netText(double n) {
+        if (Double.isNaN(n)) return "-";
+        String abs = String.format(java.util.Locale.CHINA, "%,.0f", Math.abs(n));
+        return (n > 0 ? "+" : n < 0 ? "-" : "") + abs;
     }
 
     private static boolean matchUser(JSONObject p, String identity, String username) {
@@ -842,7 +923,7 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    /** 菜单「语音房详情」:实时状态 + 加入/退出/听筒开关 按钮 */
+    /** 菜单「语音」:实时状态 + 加入/退出/听筒开关 按钮 */
     private void showVoiceInfo() {
         if (voiceDlg != null) voiceDlg.dismiss();
         android.widget.LinearLayout lay = new android.widget.LinearLayout(this);
@@ -879,7 +960,7 @@ public class MainActivity extends Activity {
         lay.addView(row);
 
         voiceDlg = new AlertDialog.Builder(this, R.style.DlgTheme)
-                .setTitle("语音房详情")
+                .setTitle("语音")
                 .setView(lay)
                 .setPositiveButton(R.string.clip_cancel, (d, w) -> {
                     voiceDlg = null;
@@ -922,26 +1003,26 @@ public class MainActivity extends Activity {
         if (voiceDlgStatus == null || voiceDlg == null) return;
         String appId = BuildConfig.AGORA_APP_ID;
         StringBuilder sb = new StringBuilder();
-        sb.append("配置:").append(VoiceClient.configured()
+        sb.append("配置 ").append(VoiceClient.configured()
                 ? "Agora AppID " + appId.substring(0, Math.min(6, appId.length())) + "…"
                 : "未配置 AppID(语音不可用)").append('\n');
-        sb.append("麦克风权限:").append(
+        sb.append("麦克风权限 ").append(
                 checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
                         == android.content.pm.PackageManager.PERMISSION_GRANTED
                         ? "已授权" : "未授权(轻点麦按钮时申请)").append('\n');
-        sb.append("连接:").append(connStateName(voice.connState()));
+        sb.append("连接 ").append(connStateName(voice.connState()));
         if (voice.lastError() >= 0) sb.append("(最近错误 ").append(voice.lastError()).append(')');
         sb.append('\n');
         if (voice.joined()) {
-            sb.append("房号:pn-").append(currentGid).append('\n')
-              .append("麦克风:").append(voice.muted() ? "已静音" : "开启").append('\n')
-              .append("房内人数:").append(voice.users())
-              .append(" · 发言者 uid:").append(voice.activeUid() < 0 ? "-" : voice.activeUid())
+            sb.append("麦克风 ").append(voice.muted() ? "已静音" : "开启").append('\n')
+              .append("路由 ").append(voice.speakerOn() ? "扬声器外放" : "听筒").append('\n')
+              .append("房内人数 ").append(voice.users())
+              .append(" · 发言者 uid ").append(voice.activeUid() < 0 ? "-" : voice.activeUid())
               .append('\n')
-              .append("路由:").append(voice.speakerOn() ? "扬声器外放" : "听筒");
+              .append("接收 远端 ").append(voice.users() > 1 ? voice.users() - 1 : 0)
+              .append(" 路");
         } else {
-            sb.append("房号:进入对局后为 pn-<gid>\n")
-              .append("操作:轻点麦按钮加入/静音,长按离开");
+            sb.append("操作 轻点麦按钮加入/静音,长按离开");
         }
         voiceDlgStatus.setText(sb.toString());
         if (dlgJoin != null) {
@@ -1017,12 +1098,17 @@ public class MainActivity extends Activity {
             name.setLayoutParams(np);
             row.addView(name);
 
-            TextView spk = new TextView(this);
-            spk.setText(R.string.vinfo_speaking);
-            spk.setTextSize(12);
-            spk.setTextColor(0xFF7FD185);
-            spk.setVisibility(View.GONE);
-            row.addView(spk);
+            View dot = new View(this);
+            android.graphics.drawable.GradientDrawable dgd =
+                    new android.graphics.drawable.GradientDrawable();
+            dgd.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            dgd.setColor(0xFF7FD185);
+            dot.setBackground(dgd);
+            android.widget.LinearLayout.LayoutParams dlp =
+                    new android.widget.LinearLayout.LayoutParams(dp(9), dp(9));
+            dlp.leftMargin = dp(8);
+            dot.setVisibility(View.GONE);
+            row.addView(dot, dlp);
             rosterCont.addView(row);
         }
     }

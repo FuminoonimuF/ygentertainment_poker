@@ -112,7 +112,7 @@ if [ ! -f "$KS" ]; then
   echo "    已生成签名 keystore: $KS(密码见 README,正式分发请自行更换)"
 fi
 if [ "$LOCAL" = "1" ]; then
-  OUT="$DIST/local/YGEPN-v$VER_NAME-local.apk"
+  OUT="$DIST/local/YGEPN_${VER_NAME}_Beta.apk"
   mkdir -p "$DIST/local"
 else
   OUT="$DIST/YGEPN.apk"
