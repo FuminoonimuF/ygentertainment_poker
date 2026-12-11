@@ -164,11 +164,17 @@ public class SettingsActivity extends Activity {
             if (me == null) return;
             final String sig = me.optString("signature", "");
             final String av = me.optString("avatar_url", "");
+            final String crop = me.optString("avatar_crop", "");
             main.post(() -> {
                 sigEt.setText(sig);
                 String url = av.isEmpty() ? null : MainActivity.SERVER + av;
-                AvatarLoader.load(url, Session.username(), bmp ->
-                        main.post(() -> avatarView.setImageBitmap(bmp)));
+                AvatarLoader.loadDrawable(url, Session.username(), crop, d ->
+                        main.post(() -> {
+                            avatarView.setImageDrawable(d);
+                            if (d instanceof CircleMaskDrawable) {
+                                ((CircleMaskDrawable) d).start();
+                            }
+                        }));
             });
         }).start();
     }
@@ -191,39 +197,84 @@ public class SettingsActivity extends Activity {
             return;
         }
         final Uri uri = data.getData();
+        final String mime = (getContentResolver().getType(uri) == null
+                ? "" : getContentResolver().getType(uri)).toLowerCase();
         new Thread(() -> {
-            final Bitmap bmp = decodeUri(uri, 1440);
+            final byte[] raw = readBytes(uri, 2 * 1024 * 1024 + 1);
+            if (raw == null) {
+                main.post(() -> toast("无法读取图片"));
+                return;
+            }
+            if (raw.length > 2 * 1024 * 1024) {
+                main.post(() -> toast("图片过大(需 ≤2MB)"));
+                return;
+            }
+            final String ext = detectExt(mime, raw);
+            final Bitmap preview = decodePreview(raw, 1440);
             main.post(() -> {
-                if (bmp == null) {
-                    toast("无法读取图片");
+                if (ext == null) {
+                    toast("仅支持 png/jpg/gif/webp");
+                } else if (preview == null) {
+                    toast("无法解析图片");
                 } else {
-                    showCropDialog(bmp);
+                    showCropDialog(raw, ext, preview);
                 }
             });
         }).start();
     }
 
-    private Bitmap decodeUri(Uri uri, int maxDim) {
+    /** 读取 Uri 全部字节(上限 limit,超出即返回超长数据由调用方判断) */
+    private byte[] readBytes(Uri uri, int limit) {
         try {
-            BitmapFactory.Options o = new BitmapFactory.Options();
-            o.inJustDecodeBounds = true;
             java.io.InputStream in = getContentResolver().openInputStream(uri);
-            BitmapFactory.decodeStream(in, null, o);
-            if (in != null) in.close();
-            int sample = 1;
-            while (Math.max(o.outWidth, o.outHeight) / (sample * 2) >= maxDim) sample *= 2;
-            BitmapFactory.Options o2 = new BitmapFactory.Options();
-            o2.inSampleSize = sample;
-            java.io.InputStream in2 = getContentResolver().openInputStream(uri);
-            Bitmap bmp = BitmapFactory.decodeStream(in2, null, o2);
-            if (in2 != null) in2.close();
-            return bmp;
+            if (in == null) return null;
+            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n, total = 0;
+            while ((n = in.read(buf)) > 0) {
+                bos.write(buf, 0, n);
+                total += n;
+                if (total > limit) break;
+            }
+            in.close();
+            return bos.toByteArray();
         } catch (Exception e) {
             return null;
         }
     }
 
-    private void showCropDialog(final Bitmap bmp) {
+    /** MIME 优先,兜底按文件头识别 */
+    private static String detectExt(String mime, byte[] d) {
+        if (mime != null) {
+            if (mime.contains("gif")) return ".gif";
+            if (mime.contains("png")) return ".png";
+            if (mime.contains("webp")) return ".webp";
+            if (mime.contains("jpeg") || mime.contains("jpg")) return ".jpg";
+        }
+        if (d.length > 6 && d[0] == 'G' && d[1] == 'I' && d[2] == 'F') return ".gif";
+        if (d.length > 8 && (d[0] & 0xFF) == 0x89 && d[1] == 'P') return ".png";
+        if (d.length > 3 && (d[0] & 0xFF) == 0xFF && (d[1] & 0xFF) == 0xD8) return ".jpg";
+        if (d.length > 12 && d[0] == 'R' && d[1] == 'I' && d[8] == 'W') return ".webp";
+        return null;
+    }
+
+    /** 解码预览位图(带降采样;GIF 取第一帧) */
+    private static Bitmap decodePreview(byte[] data, int maxDim) {
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(data, 0, data.length, o);
+            int sample = 1;
+            while (Math.max(o.outWidth, o.outHeight) / (sample * 2) >= maxDim) sample *= 2;
+            BitmapFactory.Options o2 = new BitmapFactory.Options();
+            o2.inSampleSize = sample;
+            return BitmapFactory.decodeByteArray(data, 0, data.length, o2);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void showCropDialog(final byte[] raw, final String ext, final Bitmap bmp) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(16), dp(8), dp(16), 0);
@@ -255,15 +306,10 @@ public class SettingsActivity extends Activity {
                 .setTitle(R.string.set_avatar_title)
                 .setView(box)
                 .setPositiveButton(R.string.set_avatar_save, (d, w) -> {
-                    final Bitmap out = cv.crop(256);
-                    if (out == null) {
-                        toast("裁剪失败");
-                        return;
-                    }
+                    final String cropJson = cv.cropJson();
                     toast(getString(R.string.set_avatar_uploading));
                     new Thread(() -> {
-                        String err = Session.uploadAvatar(out,
-                                "{\"zoom\":1,\"dx\":0,\"dy\":0}");
+                        String err = Session.uploadAvatarRaw(raw, ext, cropJson);
                         main.post(() -> {
                             if (err == null) {
                                 toast("头像已更新");

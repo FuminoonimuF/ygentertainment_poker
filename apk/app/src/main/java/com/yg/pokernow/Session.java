@@ -218,8 +218,8 @@ public final class Session {
         }
     }
 
-    /** 上传已裁剪的方形头像(PNG)+ 归一化裁剪参数;成功返回 null */
-    public static String uploadAvatar(android.graphics.Bitmap bmp, String cropJson) {
+    /** 上传原始图片字节(png/jpg/gif/webp,服务端校验 magic 与 ≤2MB)+ 裁剪参数;成功返回 null */
+    public static String uploadAvatarRaw(byte[] data, String ext, String cropJson) {
         String pair = cookiePair();
         if (pair == null) return "未登录";
         try {
@@ -229,17 +229,17 @@ public final class Session {
             c.setRequestProperty("Content-Type",
                     "multipart/form-data; boundary=" + boundary);
             c.setDoOutput(true);
-            java.io.ByteArrayOutputStream img = new java.io.ByteArrayOutputStream();
-            bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, img);
-
+            String mime = ext.equals(".gif") ? "image/gif"
+                    : ext.equals(".png") ? "image/png"
+                    : ext.equals(".webp") ? "image/webp" : "image/jpeg";
             java.io.OutputStream os = c.getOutputStream();
             os.write(("--" + boundary + "\r\nContent-Disposition: form-data; "
                     + "name=\"avatar_crop\"\r\n\r\n" + cropJson + "\r\n")
                     .getBytes("UTF-8"));
             os.write(("--" + boundary + "\r\nContent-Disposition: form-data; "
-                    + "name=\"file\"; filename=\"avatar.png\"\r\n"
-                    + "Content-Type: image/png\r\n\r\n").getBytes("UTF-8"));
-            os.write(img.toByteArray());
+                    + "name=\"file\"; filename=\"avatar" + ext + "\"\r\n"
+                    + "Content-Type: " + mime + "\r\n\r\n").getBytes("UTF-8"));
+            os.write(data);
             os.write(("\r\n--" + boundary + "--\r\n").getBytes("UTF-8"));
             os.close();
             int code = c.getResponseCode();

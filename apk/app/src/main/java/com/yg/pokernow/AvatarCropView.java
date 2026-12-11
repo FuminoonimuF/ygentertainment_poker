@@ -141,6 +141,23 @@ public class AvatarCropView extends View {
         }
     }
 
+    /** 换算为看板同款裁剪参数:zoom 以 contain 为基准,dx/dy 为取景框百分比 */
+    public String cropJson() {
+        try {
+            if (bmp == null) return "{\"zoom\":1,\"dx\":0,\"dy\":0}";
+            float S = Math.max(1f, side());
+            float w = bmp.getWidth(), h = bmp.getHeight();
+            float ratio = Math.max(w, h) / Math.min(w, h);
+            double wz = Math.min(8.0, Math.max(0.5, zoom * ratio));
+            double dx = Math.max(-300f, Math.min(300f, offX / S * 100f));
+            double dy = Math.max(-300f, Math.min(300f, offY / S * 100f));
+            return String.format(java.util.Locale.US,
+                    "{\"zoom\":%.3f,\"dx\":%.2f,\"dy\":%.2f}", wz, dx, dy);
+        } catch (Exception e) {
+            return "{\"zoom\":1,\"dx\":0,\"dy\":0}";
+        }
+    }
+
     /** 输出取景圆内的方形位图(默认 256px) */
     public Bitmap crop(int size) {
         if (bmp == null) return null;
