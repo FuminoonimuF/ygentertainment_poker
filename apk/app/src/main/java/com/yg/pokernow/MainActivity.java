@@ -482,6 +482,8 @@ public class MainActivity extends Activity {
         addSheetItem(box, d, R.drawable.ic_refresh, "刷新", () -> web.reload());
         addSheetItem(box, d, R.drawable.ic_dashboard, "看板",
                 () -> web.loadUrl(DASHBOARD_URL));
+        addSheetItem(box, d, R.drawable.ic_seat, "座次",
+                () -> showSeatReminder(true));
         addSheetItem(box, d, R.drawable.ic_people, "语音", this::showVoiceInfo);
         addSheetItem(box, d, R.drawable.ic_gear, "设置",
                 () -> startActivity(new Intent(this, SettingsActivity.class)));
@@ -668,7 +670,15 @@ public class MainActivity extends Activity {
     /* ---------------- 今日座次推送(首次启动,每统计日一次) ---------------- */
 
     private void maybeShowSeatPush() {
-        if (!Session.hasSession()) return;
+        showSeatReminder(false);
+    }
+
+    /** 座次提醒:manual=true 时忽略"每统计日一次"限制(菜单「座次」重复触发) */
+    private void showSeatReminder(final boolean manual) {
+        if (!Session.hasSession()) {
+            if (manual) toast("请先登录");
+            return;
+        }
         new Thread(() -> {
             try {
                 String identity = Session.identity();
@@ -683,7 +693,7 @@ public class MainActivity extends Activity {
                 if (date.isEmpty()) return;
                 final String shown = getSharedPreferences("ygepn", MODE_PRIVATE)
                         .getString("seat_push_date", "");
-                if (date.equals(shown)) return;      /* 本统计日已推送过 */
+                if (!manual && date.equals(shown)) return;   /* 本统计日已推送过 */
 
                 org.json.JSONArray sp = seats.optJSONArray("players");
                 if (sp == null) return;
@@ -697,7 +707,10 @@ public class MainActivity extends Activity {
                         break;
                     }
                 }
-                if (pos == 0) return;                /* 无座次不打扰 */
+                if (pos == 0) {                      /* 无座次不打扰 */
+                    if (manual) main.post(() -> toast("暂无今日座次"));
+                    return;
+                }
                 final double fNet = net;
                 final int fRank = pos;               /* 盈利排行(前一日) */
                 final int fSeat = pos;               /* 今日座次号 */
@@ -712,7 +725,9 @@ public class MainActivity extends Activity {
                             .setCancelable(false)
                             .show();
                 });
-            } catch (Exception ignored) { /* 推送失败静默,下次启动再试 */ }
+            } catch (Exception ignored) {
+                if (manual) main.post(() -> toast("座次加载失败,请检查网络"));
+            }
         }).start();
     }
 
@@ -1002,29 +1017,26 @@ public class MainActivity extends Activity {
     private void updateVoiceDlgStatus() {
         if (voiceDlgStatus == null || voiceDlg == null) return;
         String appId = BuildConfig.AGORA_APP_ID;
-        StringBuilder sb = new StringBuilder();
-        sb.append("配置 ").append(VoiceClient.configured()
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
+        statusLine(sb, "配置", VoiceClient.configured()
                 ? "Agora AppID " + appId.substring(0, Math.min(6, appId.length())) + "…"
-                : "未配置 AppID(语音不可用)").append('\n');
-        sb.append("麦克风权限 ").append(
+                : "未配置 AppID(语音不可用)");
+        statusLine(sb, "麦克风权限",
                 checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
                         == android.content.pm.PackageManager.PERMISSION_GRANTED
-                        ? "已授权" : "未授权(轻点麦按钮时申请)").append('\n');
-        sb.append("连接 ").append(connStateName(voice.connState()));
-        if (voice.lastError() >= 0) sb.append("(最近错误 ").append(voice.lastError()).append(')');
-        sb.append('\n');
+                        ? "已授权" : "未授权(轻点麦按钮时申请)");
+        String conn = connStateName(voice.connState());
+        if (voice.lastError() >= 0) conn += "(最近错误 " + voice.lastError() + ")";
+        statusLine(sb, "连接", conn);
         if (voice.joined()) {
-            sb.append("麦克风 ").append(voice.muted() ? "已静音" : "开启").append('\n')
-              .append("路由 ").append(voice.speakerOn() ? "扬声器外放" : "听筒").append('\n')
-              .append("房内人数 ").append(voice.users())
-              .append(" · 发言者 uid ").append(voice.activeUid() < 0 ? "-" : voice.activeUid())
-              .append('\n')
-              .append("接收 远端 ").append(voice.users() > 1 ? voice.users() - 1 : 0)
-              .append(" 路");
+            statusLine(sb, "麦克风", voice.muted() ? "已静音" : "开启");
+            statusLine(sb, "路由", voice.speakerOn() ? "扬声器外放" : "听筒");
+            statusLine(sb, "房内人数", String.valueOf(voice.users()));
+            statusLine(sb, "接收", "远端 " + (voice.users() > 1 ? voice.users() - 1 : 0) + " 路");
         } else {
-            sb.append("操作 轻点麦按钮加入/静音,长按离开");
+            statusLine(sb, "操作", "轻点麦按钮加入/静音,长按离开");
         }
-        voiceDlgStatus.setText(sb.toString());
+        voiceDlgStatus.setText(sb);
         if (dlgJoin != null) {
             dlgJoin.setEnabled(!voice.joined() && currentGid != null && VoiceClient.configured());
             dlgLeave.setEnabled(voice.joined());
@@ -1033,6 +1045,17 @@ public class MainActivity extends Activity {
                     ? R.string.vinfo_speaker_on : R.string.vinfo_speaker_off));
         }
         syncRosterRows();
+    }
+
+    /** 语音状态行:冒号前的标签加粗 */
+    private static void statusLine(android.text.SpannableStringBuilder sb,
+                                   String label, String value) {
+        int st = sb.length();
+        sb.append(label);
+        sb.setSpan(new android.text.style.StyleSpan(
+                        android.graphics.Typeface.BOLD), st, sb.length(),
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.append(' ').append(value).append('\n');
     }
 
     /** 花名册:uid 集合变化才重建行,音量只刷"说话中"标记,避免头像闪烁 */
