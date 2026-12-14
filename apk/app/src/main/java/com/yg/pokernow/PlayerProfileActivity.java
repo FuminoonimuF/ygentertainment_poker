@@ -88,6 +88,10 @@ public class PlayerProfileActivity extends Activity {
         tp.leftMargin = dp(14);
         title.setLayoutParams(tp);
         row.addView(title);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rlp.bottomMargin = dp(12);
+        row.setLayoutParams(rlp);
         return row;
     }
 
@@ -97,6 +101,8 @@ public class PlayerProfileActivity extends Activity {
         new Thread(() -> {
             JSONObject p = getJson(MainActivity.SERVER + "/api/player/" + identity);
             JSONObject rank = getJson(MainActivity.SERVER + "/api/rank");
+            JSONObject rankDetail = getJson(MainActivity.SERVER + "/api/rank/" + identity);
+            JSONObject hl = getJson(MainActivity.SERVER + "/api/highlights/" + identity);
             main.post(() -> {
                 content.removeAllViews();
                 content.addView(buildTopBar());
@@ -123,12 +129,12 @@ public class PlayerProfileActivity extends Activity {
                     content.addView(retry);
                     return;
                 }
-                render(p, rank);
+                render(p, rank, rankDetail, hl);
             });
         }).start();
     }
 
-    private void render(JSONObject p, JSONObject rank) {
+    private void render(JSONObject p, JSONObject rank, JSONObject rankDetail, JSONObject hl) {
         JSONObject career = p.optJSONObject("career");
         if (career == null) career = new JSONObject();
         String displayName = p.optString("nick", nick);
@@ -146,12 +152,20 @@ public class PlayerProfileActivity extends Activity {
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
 
+        final android.widget.FrameLayout avWrap = new android.widget.FrameLayout(this);
+        avWrap.setLayoutParams(new LinearLayout.LayoutParams(dp(84), dp(84)));
         final ImageView av = new ImageView(this);
-        av.setLayoutParams(new LinearLayout.LayoutParams(dp(84), dp(84)));
+        avWrap.addView(av, new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         av.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        top.addView(av);
+        final ProgressBar avPb = new ProgressBar(this);
+        android.widget.FrameLayout.LayoutParams avPp = new android.widget.FrameLayout.LayoutParams(
+                dp(26), dp(26), Gravity.CENTER);
+        avWrap.addView(avPb, avPp);
+        top.addView(avWrap);
         AvatarLoader.loadDrawable(avatarUrl.isEmpty() ? null : MainActivity.SERVER + avatarUrl,
                 displayName, crop, d -> main.post(() -> {
+                    avPb.setVisibility(View.GONE);
                     av.setImageDrawable(d);
                     if (d instanceof CircleMaskDrawable) ((CircleMaskDrawable) d).start();
                 }));
@@ -244,6 +258,55 @@ public class PlayerProfileActivity extends Activity {
                 tile("总买入", numText(career.optDouble("buyin", 0)), 0xFFE4E6EB),
                 tile("见面", shortDate(career.optString("first_seen", "")), 0xFFB6BCC8)));
 
+        /* ---- 能力雷达(继承看板 Rank 详情六维) ---- */
+        content.addView(sectionTitle("能力雷达"));
+        LinearLayout radarCard = card();
+        JSONArray axes = rankDetail == null ? null : rankDetail.optJSONArray("axes");
+        if (axes != null && axes.length() >= 3) {
+            RadarView rv = new RadarView(this);
+            rv.setAxes(axes);
+            radarCard.addView(rv, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(236)));
+            TextView rHint = new TextView(this);
+            rHint.setText("盈利 / 攻击 / 摊牌 / 选牌 / 稳定 / 经验(0~100,与看板口径一致)");
+            rHint.setTextSize(11);
+            rHint.setTextColor(0xFF6F7683);
+            rHint.setPadding(0, dp(4), 0, 0);
+            radarCard.addView(rHint);
+        } else {
+            TextView t = new TextView(this);
+            t.setText("暂无足够数据生成能力雷达(需计分局数)");
+            t.setTextSize(12.5f);
+            t.setTextColor(0xFF8A919E);
+            radarCard.addView(t);
+        }
+        content.addView(radarCard);
+
+        /* ---- 生涯高光:最大底池 / 最大牌面 ---- */
+        JSONObject pot = hl == null ? null : hl.optJSONObject("highlight_pot");
+        JSONObject best = hl == null ? null : hl.optJSONObject("best_hand");
+        if (pot != null || best != null) {
+            content.addView(sectionTitle("生涯高光"));
+            LinearLayout hcard = card();
+            boolean first = true;
+            if (pot != null) {
+                hcard.addView(highlightBlock("最大底池", pot, true));
+                first = false;
+            }
+            if (best != null) {
+                View vb = highlightBlock("最大牌面", best, false);
+                if (!first) {
+                    LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT);
+                    vp.topMargin = dp(14);
+                    vb.setLayoutParams(vp);
+                }
+                hcard.addView(vb);
+            }
+            content.addView(hcard);
+        }
+
         /* ---- 近期评价 ---- */
         content.addView(sectionTitle("近期评价"));
         LinearLayout adviceCard = card();
@@ -312,6 +375,98 @@ public class PlayerProfileActivity extends Activity {
         foot.setTextColor(0xFF6F7683);
         foot.setPadding(dp(2), dp(14), 0, 0);
         content.addView(foot);
+    }
+
+    /** 高光块:最大底池(isPot)或最大牌面 */
+    private View highlightBlock(String title, JSONObject h, boolean isPot) {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+
+        TextView t = new TextView(this);
+        t.setText("• " + title);
+        t.setTextSize(12.5f);
+        t.setTextColor(0xFF8A919E);
+        col.addView(t);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rp.topMargin = dp(4);
+        row.setLayoutParams(rp);
+
+        TextView main = new TextView(this);
+        main.setText(isPot ? netText(h.optDouble("pot", 0))
+                : h.optString("cat", "-"));
+        main.setTextSize(19);
+        main.setTextColor(0xFFA8C7FA);
+        main.setTypeface(null, Typeface.BOLD);
+        row.addView(main);
+
+        String cat = h.optString("cat", "");
+        String date = h.optString("date", "");
+        TextView sub = new TextView(this);
+        sub.setText(isPot
+                ? (cat.isEmpty() ? "" : " · " + cat) + " · " + date
+                : " · 底池 " + netText(h.optDouble("pot", 0)) + " · " + date);
+        sub.setTextSize(12);
+        sub.setTextColor(0xFFB6BCC8);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sp.leftMargin = dp(8);
+        sub.setLayoutParams(sp);
+        row.addView(sub);
+        col.addView(row);
+
+        JSONArray c5 = h.optJSONArray("cards5");
+        if (c5 != null && c5.length() > 0) col.addView(cardsRow(c5));
+
+        String hole = h.optString("hole", "");
+        String board = h.optString("board", "");
+        if (!hole.isEmpty() || !board.isEmpty()) {
+            TextView foot = new TextView(this);
+            foot.setText("手牌 " + hole.replace(",", " ")
+                    + (board.isEmpty() ? "" : " · 公共牌 " + board));
+            foot.setTextSize(11);
+            foot.setTextColor(0xFF6F7683);
+            foot.setPadding(0, dp(6), 0, 0);
+            col.addView(foot);
+        }
+        return col;
+    }
+
+    /** 五张牌小牌面(红色花色高亮) */
+    private View cardsRow(JSONArray c5) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rp.topMargin = dp(8);
+        row.setLayoutParams(rp);
+        for (int i = 0; i < c5.length(); i++) {
+            String c = c5.optString(i, "");
+            if (c.length() < 2) continue;
+            TextView chip = new TextView(this);
+            chip.setText(c);
+            chip.setTextSize(15);
+            chip.setTypeface(null, Typeface.BOLD);
+            char suit = c.charAt(c.length() - 1);
+            chip.setTextColor(suit == '♥' || suit == '♦' ? 0xFFF2847F : 0xFFE4E6EB);
+            chip.setGravity(Gravity.CENTER);
+            chip.setPadding(dp(8), dp(7), dp(8), dp(7));
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(0xFF1C1E23);
+            bg.setCornerRadius(dp(8));
+            bg.setStroke(dp(1), 0xFF363A43);
+            chip.setBackground(bg);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.rightMargin = dp(5);
+            chip.setLayoutParams(lp);
+            row.addView(chip);
+        }
+        return row;
     }
 
     /* ---------------- UI 小件 ---------------- */
