@@ -1881,10 +1881,23 @@ def voice_heartbeat():
         return jsonify({"error": "bad params"}), 400
     room = VOICE_ROOMS.setdefault(channel, {})
     _voice_prune(room)
-    old = room.get(uid)
+    old = room.get(uid) or {}
+    ident = old.get("identity", "")
+    if not ident:
+        try:
+            conn = _conn()
+            try:
+                row = conn.execute("SELECT identity FROM users WHERE username=?",
+                                   (username,)).fetchone()
+            finally:
+                conn.close()
+            ident = (row["identity"] if row else "") or ""
+        except Exception:                          # noqa: BLE001
+            ident = ""
     room[uid] = {
         "name": username,
-        "avatar": (old or {}).get("avatar") or _avatar_of(username),
+        "avatar": old.get("avatar") or _avatar_of(username),
+        "identity": ident,
         "ts": time.time(),
     }
     return jsonify({"ok": True, "users": len(room)})
@@ -1896,7 +1909,8 @@ def voice_room():
     channel = (request.args.get("channel") or "").strip()
     room = VOICE_ROOMS.get(channel, {})
     _voice_prune(room)
-    users = [{"uid": u, "username": v["name"], "avatar_url": v["avatar"]}
+    users = [{"uid": u, "username": v["name"], "avatar_url": v["avatar"],
+              "identity": v.get("identity", "")}
              for u, v in sorted(room.items())]
     return jsonify({"channel": channel, "users": users})
 
