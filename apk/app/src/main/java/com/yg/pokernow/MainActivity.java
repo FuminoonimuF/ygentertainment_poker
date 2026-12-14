@@ -1132,6 +1132,15 @@ public class MainActivity extends Activity {
             dlp.leftMargin = dp(8);
             dot.setVisibility(View.GONE);
             row.addView(dot, dlp);
+
+            final String ident = (u.identity == null || u.identity.isEmpty())
+                    ? u.name.toLowerCase(java.util.Locale.ROOT) : u.identity;
+            row.setOnClickListener(v -> {
+                Intent it = new Intent(MainActivity.this, PlayerProfileActivity.class);
+                it.putExtra("identity", ident);
+                it.putExtra("name", u.name);
+                startActivity(it);
+            });
             rosterCont.addView(row);
         }
     }
@@ -1246,7 +1255,8 @@ public class MainActivity extends Activity {
                                     if (u != null) {
                                         list.add(new RosterUser(u.optInt("uid"),
                                                 u.optString("username"),
-                                                u.optString("avatar_url")));
+                                                u.optString("avatar_url"),
+                                                u.optString("identity")));
                                     }
                                 }
                             }
@@ -1277,11 +1287,13 @@ public class MainActivity extends Activity {
         final int uid;
         final String name;
         final String avatar;
+        final String identity;
 
-        RosterUser(int uid, String name, String avatar) {
+        RosterUser(int uid, String name, String avatar, String identity) {
             this.uid = uid;
             this.name = name;
             this.avatar = avatar;
+            this.identity = identity;
         }
     }
 
