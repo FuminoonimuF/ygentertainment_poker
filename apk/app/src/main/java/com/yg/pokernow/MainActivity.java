@@ -88,6 +88,7 @@ public class MainActivity extends Activity {
     private String lastGameUrl;                 /* 进入看板前最后停留的 pokernow 页面 */
     private String currentGid;                  /* 当前游戏页 gid(语音房号来源) */
     private boolean allowStartGame = true;      /* 仅用户主动「新游戏」时允许停在 start-game */
+    private boolean isGamePage = true;           /* 牌桌页不显示加载进度条,避免闪烁 */
     private String lastClipAsked;               /* 已询问过的剪贴板链接,避免重复弹窗 */
     private final android.os.Handler main =
             new android.os.Handler(android.os.Looper.getMainLooper());
@@ -320,6 +321,13 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onProgressChanged(WebView view, int newProgress) {
+                String u = view.getUrl();
+                boolean game = isGamePage ||
+                        (u != null && u.startsWith(SERVER + "/game"));
+                if (game) {                     /* 牌桌内不显示顶部进度条 */
+                    progress.setVisibility(View.GONE);
+                    return;
+                }
                 if (newProgress >= 100) {
                     progress.setProgress(100);
                     progress.postDelayed(() -> progress.setVisibility(View.GONE), 250);
@@ -856,6 +864,7 @@ public class MainActivity extends Activity {
     private void trackUrl(String url) {
         if (url == null) return;
         boolean isGame = url.startsWith(SERVER + "/game");
+        isGamePage = isGame;
         if (isGame) {
             lastGameUrl = url;
             /* 牌桌 ID 作为语音房号,桌内即可拉起语音 */
