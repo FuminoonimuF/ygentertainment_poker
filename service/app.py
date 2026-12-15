@@ -87,7 +87,7 @@ from itsdangerous import BadSignature, SignatureExpired, \
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from flask import Flask, jsonify, redirect, request, send_file, \
+from flask import Flask, Response, jsonify, redirect, request, send_file, \
     send_from_directory  # noqa: E402
 
 import pokernow_stats as ps  # noqa: E402
@@ -1813,6 +1813,54 @@ try:
     _game_sock = Sock(app)
 except Exception:                                  # noqa: BLE001
     _game_sock = None
+
+
+def _game_require_login():
+    """牌桌与回放均要求看板账号登录。"""
+    if _session_user(request) is None:
+        return jsonify({"error": "需要登录", "need_login": True}), 401
+    return None
+
+
+def _game_replayer_html(asset_base: str):
+    path = os.path.join(GAME_WEB_DIR, "replayer.html")
+    with open(path, encoding="utf-8") as f:
+        html = f.read()
+    return Response(html.replace("__ASSET_BASE__", asset_base),
+                    mimetype="text/html")
+
+
+@app.route("/game/api/hands")
+def game_hands_api():
+    denied = _game_require_login()
+    if denied:
+        return denied
+    from game.handlog import recent_hands
+    table = (request.args.get("table") or "").strip()
+    try:
+        limit = int(request.args.get("limit") or 40)
+    except ValueError:
+        limit = 40
+    return jsonify({"t": "hands", "table": table,
+                    "hands": recent_hands(table, limit)})
+
+
+@app.route("/game/api/hand/<table>/<hand>")
+def game_hand_api(table, hand):
+    denied = _game_require_login()
+    if denied:
+        return denied
+    from game.handlog import find_hand
+    rec = find_hand(table, hand)
+    if rec is None:
+        return jsonify({"error": "手牌不存在或已清理"}), 404
+    return jsonify({"t": "hand", "record": rec})
+
+
+@app.route("/game/hand-replayer/game/<table>/hand/<hand>")
+@app.route("/game/replayer")
+def game_replayer(table=None, hand=None):
+    return _game_replayer_html("/game/")
 
 
 @app.route("/game")

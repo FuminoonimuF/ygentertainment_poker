@@ -58,6 +58,7 @@
     <div class="spacer"></div>
     <button class="tbtn host-only" id="sessionBtn" hidden>开始</button>
     <button class="tbtn danger-line host-only" id="endGameBtn" hidden>结束</button>
+    <button class="tbtn" id="historyBtn">历史</button>
     <button class="tbtn" id="chipBtn">筹码</button>
     <button class="tbtn" id="adminBtn" hidden>设置</button>
     <button class="tbtn" id="leaveBtn">离开</button>
@@ -90,6 +91,18 @@
     </div>
     <div class="raise-hint" id="raiseHint" hidden></div>
     <div class="wait" id="waitLabel"></div>
+  </div>
+</div>
+
+<!-- 手牌历史 -->
+<div class="dlg-mask" id="historyMask" hidden>
+  <div class="dlg">
+    <h2>手牌历史</h2>
+    <div id="historyList" class="history-list"></div>
+    <div class="dlg-row">
+      <button class="btn text" id="historyClose">关闭</button>
+    </div>
+    <p class="up-hint">点击任意一手进入回放;回放链接可分享给已登录的牌友。</p>
   </div>
 </div>
 

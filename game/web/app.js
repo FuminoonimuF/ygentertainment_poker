@@ -10,6 +10,7 @@
 
   const IN_GAME_PATH = location.pathname.startsWith("/game");
   const BASE_PATH = IN_GAME_PATH ? "/game/" : "/";
+  const API_BASE = IN_GAME_PATH ? "/game" : "";
 
   let ws = null;
   let STATE = null;
@@ -41,13 +42,20 @@
     t._h = setTimeout(() => (t.hidden = true), ms || 2400);
   }
   const cardLabel = (v) => RANK[v] || String(v);
+  function parseCard(str) {
+    const m = /^(10|[2-9AKQJT]|\d{1,2})([shdc])$/i.exec(String(str || ""));
+    if (!m) return null;
+    const rs = m[1].toUpperCase();
+    const v = { A: 14, K: 13, Q: 12, J: 11, T: 10 }[rs] || Number(rs);
+    if (!v || v < 2 || v > 14) return null;
+    return { v: v, s: m[2].toLowerCase() };
+  }
   function cardHtml(str, mini, flip) {
-    const m = /^(\d+)([shdc])$/.exec(str || "");
-    if (!m) return "";
-    const v = Number(m[1]);
-    const red = m[2] === "h" || m[2] === "d";
+    const c = parseCard(str);
+    if (!c) return "";
+    const red = c.s === "h" || c.s === "d";
     return `<div class="card${mini ? " mini" : ""}${red ? " red" : ""}${flip ? " flip" : ""}">` +
-      `<span class="cr">${cardLabel(v)}</span><span class="cs">${SUIT[m[2]]}</span></div>`;
+      `<span class="cr">${cardLabel(c.v)}</span><span class="cs">${SUIT[c.s]}</span></div>`;
   }
   const backCards = (n, mini) => Array.from({ length: n },
     () => `<div class="card back${mini ? " mini" : ""}"></div>`).join("");
@@ -58,6 +66,17 @@
   }
 
   /* ---------------- 身份/入口 ---------------- */
+  function safeNext() {
+    const next = new URLSearchParams(location.search).get("next");
+    if (!next) return null;
+    try {
+      const u = new URL(next, location.origin);
+      if (u.origin === location.origin &&
+          (u.pathname.startsWith("/game/hand-replayer/") ||
+           u.pathname === "/game/replayer")) return u.href;
+    } catch (e) { /* ignore */ }
+    return null;
+  }
   async function boot() {
     try {
       ME = await (await fetch(IN_GAME_PATH ? "/api/me" : "/me")).json();
@@ -122,6 +141,8 @@
         return;
       }
       $("#loginPass").value = "";
+      const next = safeNext();
+      if (next) { location.replace(next); return; }
       applySession();
     } catch (e) {
       err.textContent = "网络错误,请重试";
@@ -332,12 +353,18 @@
       (st.hand_state === "betting" && cards.length === 0);
     if (isNewHand) lastBoard = -1;
     let html = "";
-    cards.forEach((c, i) => { html += cardHtml(c, false, i >= lastBoard); });
     if (st.board2 && st.board2.length) {
-      html += '<span class="board-sep">|</span>';
+      box.classList.add("two-runs");
+      html += '<div class="run-row"><span class="run-tag">1</span>';
+      cards.forEach((c, i) => { html += cardHtml(c, false, i >= lastBoard); });
+      html += '</div><div class="run-row"><span class="run-tag">2</span>';
       st.board2.forEach((c) => {
         html += cardHtml(c, false, lastResultKey !== (st.result && st.result.hand_id));
       });
+      html += '</div>';
+    } else {
+      box.classList.remove("two-runs");
+      cards.forEach((c, i) => { html += cardHtml(c, false, i >= lastBoard); });
     }
     box.innerHTML = html;
     lastBoard = cards.length;
@@ -374,7 +401,7 @@
           el.innerHTML =
             `<span class="seat-no">${seat}</span>` +
             `<div class="av empty">+</div>` +
-            `<div class="nm">空位</div>`;
+            `<div class="plate"><div class="nm">空位</div></div>`;
         }
         continue;
       }
@@ -399,9 +426,10 @@
           `${s.all_in ? '<span class="badge">ALL IN</span>' : ""}` +
           (st.button === seat ? '<span class="dealer">D</span>' : "") +
           `<div class="av">${av}</div>` +
+          `<div class="plate">` +
           `<div class="nm">${escapeHtml(s.name)}${s.is_bot ? " · 机器人" : ""}` +
           `${s.online ? "" : '<i class="off">离线</i>'}</div>` +
-          `<div class="st">${fmtChips(s.stack)}</div>` +
+          `<div class="st">${fmtChips(s.stack)}</div></div>` +
           hole;
       } else {
         const stEl = el.querySelector(".st");
@@ -596,7 +624,8 @@
         }).join("/");
         parts.push(`${p.run > 1 ? "第2轮 " : ""}${names} 赢 ${fmtChips(p.amount)}(${p.name || ""})`);
       });
-      box.textContent = "本手结束:" + (parts.join(" · ") || "-");
+      box.innerHTML = escapeHtml("本手结束:" + (parts.join(" · ") || "-")) +
+        ` <span class="replay-link" data-hand="${escapeHtml(key)}">回放 ›</span>`;
       box.hidden = false;
     }
   }
@@ -640,6 +669,55 @@
     $("#chipHint").textContent =
       `单次买入 ≥ ${fmtChips(st.settings.min_buy)};补齐/卖出均受房主设置约束;` +
       "对局进行中不可操作筹码。";
+  }
+
+  /* ---------------- 手牌历史 / 回放 ---------------- */
+  function replayUrl(handId) {
+    const tid = (STATE && STATE.table) || currentTable || "";
+    return API_BASE + "/hand-replayer/game/" + encodeURIComponent(tid) +
+      "/hand/" + encodeURIComponent(handId);
+  }
+  function openReplay(handId) {
+    if (!handId) return;
+    location.href = replayUrl(handId);
+  }
+  async function openHistory() {
+    if (!STATE) return;
+    $("#historyMask").hidden = false;
+    $("#historyList").innerHTML = '<p class="up-hint">加载中…</p>';
+    try {
+      const r = await fetch(API_BASE + "/api/hands?table=" +
+        encodeURIComponent(STATE.table) + "&limit=30", { credentials: "same-origin" });
+      if (r.status === 401) {
+        $("#historyList").innerHTML = '<p class="up-hint">登录已失效,请刷新页面重新登录。</p>';
+        return;
+      }
+      const d = await r.json();
+      const rows = d.hands || [];
+      if (!rows.length) {
+        $("#historyList").innerHTML = '<p class="up-hint">本桌暂无已结束的手牌。</p>';
+        return;
+      }
+      $("#historyList").innerHTML = rows.map((h) => `
+        <button class="history-row" data-hand="${escapeHtml(h.hand_id)}">
+          <span class="hr-top"><b>${escapeHtml((h.winners || []).join("/") || "-")}</b>
+            <span class="hr-pot">底池 ${fmtChips(h.pot)}</span></span>
+          <span class="hr-mid">${cardsInline(h.board)}${h.two_runs ? ' <i>跑马两次</i>' : ""}</span>
+          <span class="hr-sub">${escapeHtml(h.at || "")} · ${h.players} 人 · 回放 ›</span>
+        </button>`).join("");
+    } catch (e) {
+      $("#historyList").innerHTML = '<p class="up-hint">加载失败,请重试。</p>';
+    }
+  }
+  function cardsInline(str) {
+    if (!str) return '<span class="up-hint">翻牌前结束</span>';
+    return str.split(/\s+/).map((c) => {
+      const card = parseCard(c);
+      if (!card) return escapeHtml(c);
+      const red = card.s === "h" || card.s === "d";
+      return `<span class="mini-card${red ? " red" : ""}">` +
+        `${cardLabel(card.v)}${SUIT[card.s]}</span>`;
+    }).join(" ");
   }
 
   /* ---------------- 房主设置 ---------------- */
@@ -730,6 +808,20 @@
     $("#endConfirm").onclick = () => {
       $("#endMask").hidden = true;
       send({ t: "end_game" });
+    };
+    $("#historyBtn").onclick = openHistory;
+    $("#historyClose").onclick = () => ($("#historyMask").hidden = true);
+    $("#historyMask").onclick = (e) => {
+      if (e.target === e.currentTarget) $("#historyMask").hidden = true;
+    };
+    $("#historyList").onclick = (e) => {
+      const row = e.target.closest(".history-row");
+      if (!row) return;
+      openReplay(row.dataset.hand);
+    };
+    $("#resultBanner").onclick = (e) => {
+      const link = e.target.closest(".replay-link");
+      if (link) openReplay(link.dataset.hand);
     };
     $("#chipBtn").onclick = () => {
       $("#chipMask").hidden = false;

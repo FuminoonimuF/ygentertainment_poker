@@ -24,7 +24,7 @@ import time
 import urllib.request
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from game.engine.hand import HandError
@@ -98,6 +98,55 @@ def style_css():
 @app.get("/app.js")
 def client_js():
     return FileResponse(os.path.join(WEB_DIR, "app.js"))
+
+
+def _replayer_html(asset_base: str) -> HTMLResponse:
+    path = os.path.join(WEB_DIR, "replayer.html")
+    with open(path, encoding="utf-8") as f:
+        html = f.read()
+    return HTMLResponse(html.replace("__ASSET_BASE__", asset_base))
+
+
+async def _api_login_ok(request: Request) -> bool:
+    cookie = request.headers.get("cookie", "")
+    info = await asyncio.to_thread(_fetch_me, cookie) if cookie else {}
+    return bool(info.get("logged_in"))
+
+
+@app.get("/api/hands")
+async def api_hands(request: Request, table: str = "", limit: int = 40):
+    if not await _api_login_ok(request):
+        raise HTTPException(status_code=401, detail="需要登录")
+    from game.handlog import recent_hands
+    return {"t": "hands", "table": table,
+            "hands": recent_hands(table, limit)}
+
+
+@app.get("/api/hand/{table}/{hand}")
+async def api_hand(request: Request, table: str, hand: str):
+    if not await _api_login_ok(request):
+        raise HTTPException(status_code=401, detail="需要登录")
+    from game.handlog import find_hand
+    rec = find_hand(table, hand)
+    if rec is None:
+        raise HTTPException(status_code=404, detail="手牌不存在或已清理")
+    return {"t": "hand", "record": rec}
+
+
+@app.get("/hand-replayer/game/{table}/hand/{hand}")
+@app.get("/replayer")
+def replayer_page(table: str | None = None, hand: str | None = None):
+    return _replayer_html("/")
+
+
+@app.get("/replayer.css")
+def replayer_css():
+    return FileResponse(os.path.join(WEB_DIR, "replayer.css"))
+
+
+@app.get("/replayer.js")
+def replayer_js():
+    return FileResponse(os.path.join(WEB_DIR, "replayer.js"))
 
 
 @app.get("/me")

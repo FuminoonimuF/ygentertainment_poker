@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<base href="__ASSET_BASE__">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>YGEPN 手牌回放</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="replayer.css">
+</head>
+<body>
+<div class="rp-app">
+  <header class="topbar rp-top">
+    <button class="tbtn" id="backBtn">← 牌桌</button>
+    <div class="rp-title">
+      <b id="rpHandId">手牌回放</b>
+      <small id="rpMeta"></small>
+    </div>
+    <div class="spacer"></div>
+    <button class="tbtn" id="showCardsBtn">显示底牌</button>
+    <button class="tbtn" id="shareBtn">分享</button>
+  </header>
+
+  <div class="table-stage rp-stage" id="tableStage">
+    <div class="felt">
+      <div class="pot" id="rpPot"></div>
+      <div class="board" id="rpBoard"></div>
+      <div class="board-note" id="rpNote"></div>
+      <div class="result" id="rpResult" hidden></div>
+    </div>
+    <div class="bets" id="rpBets"></div>
+    <div class="seats" id="rpSeats"></div>
+  </div>
+
+  <div class="rp-log" id="rpLog"></div>
+
+  <div class="rp-controls">
+    <div class="rp-progress">
+      <input type="range" id="rpSlider" min="0" max="0" value="0">
+      <span id="rpStep">0 / 0</span>
+    </div>
+    <div class="rp-buttons">
+      <button class="btn" id="prevHand">上一手</button>
+      <button class="btn" id="prevStep">上一步</button>
+      <button class="btn primary" id="playBtn">播放</button>
+      <button class="btn" id="nextStep">下一步</button>
+      <button class="btn" id="nextHand">下一手</button>
+    </div>
+  </div>
+</div>
+
+<div class="dlg-mask" id="loginMask" hidden>
+  <div class="dlg dlg-sm">
+    <h2>请先登录</h2>
+    <p class="dlg-sub">手牌回放需要 YGEPN 看板账号。登录后会自动回到这手回放。</p>
+    <div class="dlg-row">
+      <button class="btn primary" id="loginBtn">去登录</button>
+    </div>
+  </div>
+</div>
+
+<div class="dlg-mask" id="errorMask" hidden>
+  <div class="dlg dlg-sm">
+    <h2>无法打开回放</h2>
+    <p class="dlg-sub" id="errorText"></p>
+    <div class="dlg-row">
+      <button class="btn primary" id="errorBack">返回牌桌</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<script src="replayer.js"></script>
+</body>
+</html>
