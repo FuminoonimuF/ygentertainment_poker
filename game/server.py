@@ -37,10 +37,11 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.path.join(ROOT, "web")
 BETA_DIR = os.path.join(ROOT, "data", "beta")
 FLASK = "http://127.0.0.1:8787"
-BETA_VERSION = "2.0.0-betaI"
+BETA_VERSION = "2.0.0-betaJ"
 TURN_SECONDS = 30
 SHOW_SECONDS = 5
 AUTO_NEXT_SECONDS = 5.5
+AUTO_NEXT_RIT_SECONDS = 8.0
 
 os.makedirs(BETA_DIR, exist_ok=True)
 
@@ -264,6 +265,8 @@ class Room:
         self.pending_leave: set[int] = set()
         self.last_show_button = 0
         self.show_deadline = 0.0
+        self.last_was_rit = False
+        self.auto_delay = AUTO_NEXT_SECONDS
         self.created_at = time.time()
         beta_event("table_create", table=tid, host=host_name,
                    host_key=host_key, settings=self._settings_dict())
@@ -273,6 +276,7 @@ class Room:
         return {"bb": self.settings.bb, "sb": self.settings.sb,
                 "buy_cap": self.settings.buy_cap, "min_buy": self.settings.min_buy,
                 "rit_mode": self.settings.rit_mode,
+                "turn_seconds": self.settings.turn_seconds,
                 "max_seats": self.settings.max_seats}
 
     async def refresh_prev_day(self):
@@ -481,7 +485,7 @@ class Room:
     # ---------- 计时/推进 ----------
     def _start_turn_timer(self):
         self._cancel_turn_timer()
-        self.turn_deadline = time.time() + TURN_SECONDS
+        self.turn_deadline = time.time() + max(5, int(self.settings.turn_seconds))
         self.turn_task = asyncio.create_task(self._turn_loop())
 
     def _cancel_turn_timer(self):
@@ -521,11 +525,13 @@ class Room:
                   if p.seat is not None and p.stack > 0 and not p.sitting_out]
         if len(active) < 2:
             return
+        self.auto_delay = (AUTO_NEXT_RIT_SECONDS if self.last_was_rit
+                           else AUTO_NEXT_SECONDS)
         self.auto_task = asyncio.create_task(self._auto_next())
 
     async def _auto_next(self):
         try:
-            await asyncio.sleep(AUTO_NEXT_SECONDS)
+            await asyncio.sleep(self.auto_delay)
             if self.session == "running" and self.hand is None:
                 try:
                     self.start_hand()
@@ -549,6 +555,7 @@ class Room:
         self.last_result = None
         self.last_action = None
         self.action_seq = 0
+        self.last_was_rit = False
         self.last_text_log = []
         self.last_hole = {}
         self.last_folded = {}
@@ -590,6 +597,7 @@ class Room:
         hand = self.hand
         hist = self.table.commit_hand(hand)
         names = {p.pid: p.name for p in self.table.players.values()}
+        self.last_was_rit = bool(hand.board2)
         self.last_board = [f"{r}{s}" for r, s in hand.board]
         self.last_board2 = [f"{r}{s}" for r, s in (hand.board2 or [])]
         self.last_hole = {p.pid: [f"{r}{s}" for r, s in p.hole]
@@ -732,7 +740,7 @@ class Room:
 
     # ---------- 房主操作 ----------
     def apply_config(self, bb: int | None, buy_cap: int | None,
-                     rit_mode: str | None) -> None:
+                     rit_mode: str | None, turn_seconds: int | None = None) -> None:
         if self.hand and self.hand.state in ("betting", "rit"):
             raise HandError("对局进行中不可改设置")
         if bb:
@@ -744,6 +752,8 @@ class Room:
                 raise HandError("跑马设置非法")
             self.settings.rit_mode = rit_mode
             self.settings.rit_enabled = rit_mode != "once"
+        if turn_seconds:
+            self.settings.turn_seconds = max(10, min(180, int(turn_seconds)))
         beta_event("config", table=self.id, settings=self._settings_dict())
 
     def pause(self):
@@ -979,7 +989,7 @@ class Room:
                 if not is_host:
                     raise HandError("仅房主可改设置")
                 self.apply_config(msg.get("bb"), msg.get("buy_cap"),
-                                  msg.get("rit_mode"))
+                                  msg.get("rit_mode"), msg.get("turn_seconds"))
             elif kind == "seating":
                 if not is_host:
                     raise HandError("仅房主可排座")

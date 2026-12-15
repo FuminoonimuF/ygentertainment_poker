@@ -72,9 +72,13 @@
     deal: "card-place.mp3", fold: "fold.mp3", chips: "chips.mp3",
     winner: "winner.mp3", tap: "two-taps.mp3",
   };
-  const SFX_VOL = { deal: 0.5, fold: 0.6, chips: 0.55, winner: 0.6, tap: 0.45 };
+  const SFX_VOL = { deal: 0.5, fold: 0.6, chips: 0.45, winner: 0.6, tap: 0.4 };
+  let lastSfx = { name: "", t: 0 };
   function playSfx(name) {
     if (!name) return;
+    const now = performance.now();
+    if (name === lastSfx.name && now - lastSfx.t < 80) return;
+    lastSfx = { name, t: now };
     try {
       const a = new Audio("sfx/" + (SFX_FILES[name] || SFX_FILES.deal));
       a.volume = SFX_VOL[name] || 0.5;
@@ -416,11 +420,11 @@
         const sx = pos.left / 100 * sw, sy = pos.top / 100 * sh;
         const dx = sx - sw / 2, dy = sy - sh / 2;
         const len = Math.hypot(dx, dy) || 1;
-        left = (sx - dx / len * 115) / sw * 100;
-        top = (sy - dy / len * 115) / sh * 100;
+        left = (sx - dx / len * 125) / sw * 100;
+        top = (sy - dy / len * 125) / sh * 100;
       } else {
-        left = 50 + (pos.left - 50) * 0.72;
-        top = 50 + (pos.top - 50) * 0.72;
+        left = 50 + (pos.left - 50) * 0.62;
+        top = 50 + (pos.top - 50) * 0.62;
       }
       return `<span class="bet-chip" style="left:${left.toFixed(2)}%;top:${top.toFixed(2)}%">` +
         `${fmt(p.bet)}</span>`;

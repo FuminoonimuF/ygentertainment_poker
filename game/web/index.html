@@ -51,7 +51,15 @@
 <div id="tableView" class="hidden">
   <header class="topbar">
     <div class="brand">♠ <span>YGEPN</span><em class="beta-tag">Beta</em></div>
-    <div class="table-left-actions">
+    <div class="spacer"></div>
+    <button class="tbtn" id="historyBtn">历史</button>
+    <button class="tbtn" id="ledgerBtn">账本</button>
+    <button class="tbtn" id="chipBtn">筹码</button>
+    <button class="tbtn" id="adminBtn" hidden>设置</button>
+  </header>
+
+  <div class="table-controls">
+    <div class="tc-left">
       <button class="tbtn" id="awayBtn">暂离</button>
       <button class="tbtn" id="leaveGameBtn">离开</button>
     </div>
@@ -59,14 +67,11 @@
       <span id="tableId" class="tid"></span>
       <span id="sessionPill" class="pill"></span>
     </div>
-    <div class="spacer"></div>
-    <button class="tbtn host-only" id="sessionBtn" hidden>开始</button>
-    <button class="tbtn danger-line host-only" id="endGameBtn" hidden>结束</button>
-    <button class="tbtn" id="historyBtn">历史</button>
-    <button class="tbtn" id="ledgerBtn">账本</button>
-    <button class="tbtn" id="chipBtn">筹码</button>
-    <button class="tbtn" id="adminBtn" hidden>设置</button>
-  </header>
+    <div class="tc-right">
+      <button class="tbtn icon-btn host-only" id="sessionBtn" title="开始" hidden>▶</button>
+      <button class="tbtn icon-btn danger-line host-only" id="endGameBtn" title="结束" hidden>⏹</button>
+    </div>
+  </div>
 
 
   <div class="table-stage" id="tableStage">
@@ -97,6 +102,7 @@
         <input type="range" id="raiseSlider" min="0" max="100" value="0">
         <input type="number" id="raiseInput" class="raise-input" inputmode="numeric" step="1">
         <button class="btn primary" id="raiseConfirm">加注</button>
+        <button class="btn danger" id="raiseAllIn">ALL IN</button>
       </div>
       <div class="raise-hint" id="raiseHint" hidden></div>
       <div class="wait" id="waitLabel"></div>
@@ -130,10 +136,17 @@
   <div class="dlg ledger-dlg">
     <h2>本桌账本</h2>
     <div class="ledger-scroll">
-      <div class="ledger-head">
-        <span>玩家</span><span>买入</span><span>卖出</span><span>码量</span><span>总盈利</span>
-      </div>
-      <div class="ledger-list" id="ledgerList"></div>
+      <table class="ledger-table">
+        <colgroup>
+          <col style="width:28%"><col style="width:18%"><col style="width:18%">
+          <col style="width:18%"><col style="width:18%">
+        </colgroup>
+        <thead>
+          <tr><th>玩家</th><th class="num">买入</th><th class="num">卖出</th>
+            <th class="num">码量</th><th class="num">总盈利</th></tr>
+        </thead>
+        <tbody id="ledgerList"></tbody>
+      </table>
     </div>
     <div class="dlg-row">
       <button class="btn text" id="ledgerClose">关闭</button>
@@ -236,6 +249,9 @@
           <option value="twice">发两次</option>
           <option value="ask" selected>询问玩家</option>
         </select>
+      </label>
+      <label class="fld"><span>行动倒计时(秒)</span>
+        <input id="cfgTurn" class="field" type="number" min="10" max="180" step="5">
       </label>
       <div class="dlg-row">
         <button class="btn outlined" id="adminPause">暂停游戏</button>

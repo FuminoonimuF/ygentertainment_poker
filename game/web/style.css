@@ -190,15 +190,15 @@ body {
   font-weight: 400; font-size: 20px; letter-spacing: -.03em;
 }
 .card .cs {
-  position: absolute; right: 3px; bottom: 1px; left: auto; top: auto;
+  position: absolute; right: 4px; bottom: 4px; left: auto; top: auto;
   transform: none; line-height: 1;
   font-family: "Abril Fatface", "Segoe UI Symbol", "Noto Sans Symbols", serif;
-  font-weight: 400; font-size: 21px;
+  font-weight: 400; font-size: 16px;
 }
 .card.red { color: #cf2f2f; }
 .card.mini { width: 28px; height: 40px; border-radius: 5px; }
 .card.mini .cr { font-size: 14px; left: 2px; top: 0; }
-.card.mini .cs { font-size: 15px; right: 2px; bottom: 0; }
+.card.mini .cs { font-size: 11px; right: 3px; bottom: 2px; }
 .card.back {
   background:
     repeating-linear-gradient(45deg, rgba(255,255,255,.16) 0 2px, transparent 2px 8px),
@@ -406,7 +406,7 @@ body {
   .seat .st { font-size: 13px; }
   .card { width: 48px; height: 68px; }
   .card .cr { font-size: 23px; }
-  .card .cs { font-size: 24px; }
+  .card .cs { font-size: 18px; }
   .card.mini { width: 30px; height: 42px; }
   .card.mini .cr { font-size: 13px; }
   .card.mini .cs { font-size: 19px; }
@@ -422,7 +422,7 @@ body {
   .seat .hole { gap: 1px; }
   .card { width: 38px; height: 54px; border-radius: 5px; }
   .card .cr { font-size: 19px; left: 3px; top: 1px; }
-  .card .cs { font-size: 20px; }
+  .card .cs { font-size: 15px; }
   .card.mini { width: 20px; height: 28px; border-radius: 4px; }
   .card.mini .cr { font-size: 9px; left: 2px; top: 0; }
   .card.mini .cs { font-size: 13px; }
@@ -470,7 +470,7 @@ body {
 .board.two-runs { flex-direction: column; gap: 4px; }
 .board.two-runs .card { width: 36px; height: 52px; border-radius: 5px; }
 .board.two-runs .card .cr { font-size: 18px; left: 3px; top: 1px; }
-.board.two-runs .card .cs { font-size: 19px; }
+.board.two-runs .card .cs { font-size: 14px; }
 .run-tag {
   width: 15px; height: 15px; border-radius: 50%;
   background: rgba(0,0,0,.35); color: rgba(255,255,255,.85);
@@ -678,31 +678,8 @@ body {
 
 /* ---------- 本桌账本 ---------- */
 .ledger-dlg { width: min(560px, 100%); }
-.ledger-head, .ledger-row {
-  display: grid;
-  grid-template-columns: minmax(76px, 1.6fr) repeat(4, minmax(52px, 1fr));
-  gap: 4px; align-items: center;
-}
 .ledger-scroll { max-height: 54vh; overflow-y: auto; margin-top: 2px; }
-.ledger-head {
-  font-size: 10.5px; color: var(--ink2); padding: 6px 4px;
-  border-bottom: 1px solid var(--line); position: sticky; top: 0;
-  background: var(--surface); z-index: 1;
-}
 .ledger-list { margin-top: 0; }
-.ledger-row {
-  font-size: 11.5px; padding: 6px 4px;
-  border-bottom: 1px solid rgba(255,255,255,.05);
-}
-.ledger-row.offline { opacity: .55; }
-.ledger-row .lg-name {
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  color: #fff; font-weight: 600;
-}
-.ledger-row .num { text-align: right; color: #dcdce2; font-variant-numeric: tabular-nums; }
-.ledger-row .net.pos { color: var(--good); font-weight: 700; }
-.ledger-row .net.neg { color: var(--bad); font-weight: 700; }
-.ledger-row .net.zero { color: var(--gold); }
 
 /* 顶栏按钮不换行;手机端收紧,容纳 开始/结束/历史/账本/筹码/设置/离开 */
 .tbtn { white-space: nowrap; }
@@ -755,3 +732,80 @@ body {
 
 /* 9+ 人:头像在外的径向排布,手牌/下注向内收 */
 .seat .hole-wrap { transform: translate(var(--hx, 0px), var(--hy, 0px)); }
+
+/* 账本:真正的表格布局,表头/内容共用列宽 */
+.ledger-table {
+  width: 100%; table-layout: fixed; border-collapse: collapse;
+}
+.ledger-table th, .ledger-table td {
+  padding: 6px 4px; font-size: 11.5px; text-align: left;
+  border-bottom: 1px solid rgba(255,255,255,.05);
+}
+.ledger-table thead th {
+  position: sticky; top: 0; z-index: 1;
+  background: var(--surface); color: var(--ink2);
+  font-size: 10.5px; font-weight: 500;
+  border-bottom: 1px solid var(--line);
+}
+.ledger-table th.num, .ledger-table td.num { text-align: right; }
+.ledger-table td.lg-name {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: #fff; font-weight: 600;
+}
+.ledger-table td.net.pos { color: var(--good); font-weight: 700; }
+.ledger-table td.net.neg { color: var(--bad); font-weight: 700; }
+.ledger-table td.net.zero { color: var(--gold); }
+.ledger-table tr.offline { opacity: .55; }
+
+/* 牌桌控制条:在桌布外,左上暂离/离开,右上房主开始/暂停/结束图标 */
+.table-controls {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 6px;
+  min-height: 32px; padding: 3px 8px;
+  background: #1d1d1f; border-bottom: 1px solid #2e2e32;
+}
+.tc-left, .tc-right { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+.table-controls .tbtn { padding: 4px 7px; font-size: 11px; }
+.table-controls .table-meta {
+  position: static; transform: none; margin: 0; padding: 0;
+  background: none; border-radius: 0; pointer-events: auto; z-index: auto;
+  flex: 1; min-width: 0; max-width: none;
+  display: flex; flex-direction: row; align-items: center;
+  justify-content: center; gap: 6px;
+}
+.table-controls .tid { max-width: 150px; }
+.icon-btn {
+  width: 30px; height: 27px; padding: 0 !important;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 14px; line-height: 1;
+}
+
+/* 行动玩家:只让圆角矩形信息条外发光,并沿其边缘显示倒计时进度 */
+.seat.actor .av { box-shadow: none !important; }
+.seat.actor .av::after { display: none !important; }
+.seat.actor .pbox {
+  position: relative; border-color: var(--primary);
+  box-shadow: 0 0 12px rgba(47,174,102,.6);
+}
+.seat.actor .pbox::after {
+  content: ""; position: absolute; inset: -3px; border-radius: 11px;
+  padding: 3px; box-sizing: border-box; pointer-events: none; z-index: 4;
+  background: conic-gradient(var(--good) calc(var(--turn, 0) * 1turn),
+              rgba(255,255,255,.14) 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+/* 加注面板:一键 ALL IN */
+.raise-wrap .btn { padding: 7px 8px; font-size: 12px; white-space: nowrap; }
+.raise-wrap .raise-input { width: 62px; }
+@media (max-width: 400px) {
+  .raise-wrap { flex-wrap: wrap; }
+  .raise-wrap input[type=range] { flex-basis: 100%; }
+}
+
+.icon-btn svg { width: 15px; height: 15px; fill: currentColor; display: block; }
+.seat.out .pbox, .seat.out .av { opacity: .55; }
+.seat.out { opacity: 1; }
+.seat.out.has-cards .hole { opacity: 1; }
