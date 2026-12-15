@@ -27,6 +27,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
+from game.engine.evaluator import best7, cat_name
 from game.engine.hand import HandError
 from game.engine.table import Table, TableSettings
 from game.textlog import build_text_log
@@ -37,7 +38,8 @@ BETA_DIR = os.path.join(ROOT, "data", "beta")
 FLASK = "http://127.0.0.1:8787"
 BETA_VERSION = "2.0.0-betaC"
 TURN_SECONDS = 30
-AUTO_NEXT_SECONDS = 3.0
+SHOW_SECONDS = 5
+AUTO_NEXT_SECONDS = 5.5
 
 os.makedirs(BETA_DIR, exist_ok=True)
 
@@ -252,6 +254,13 @@ class Room:
         self.last_action: dict | None = None
         self.action_seq = 0
         self.last_text_log: list[dict] = []
+        self.last_hole: dict[int, list[str]] = {}
+        self.last_folded: dict[int, bool] = {}
+        self.last_board: list[str] = []
+        self.last_board2: list[str] = []
+        self.last_shown: dict[int, list[str]] = {}
+        self.last_show_button = 0
+        self.show_deadline = 0.0
         self.created_at = time.time()
         beta_event("table_create", table=tid, host=host_name,
                    host_key=host_key, settings=self._settings_dict())
@@ -341,6 +350,9 @@ class Room:
     def _view(self, pid: int) -> dict:
         t = self.table
         hand = self.hand
+        now = time.time()
+        in_show = bool(hand is None and self.last_hole
+                       and now < self.show_deadline)
         seats = []
         for seat in range(1, t.settings.max_seats + 1):
             owner = t.seat_owner.get(seat)
@@ -354,6 +366,11 @@ class Room:
                 reveal = (hp.pid == pid) or (hand.went_to_showdown and not hp.folded)
                 if reveal:
                     shown_hole = [f"{r}{s}" for r, s in hp.hole]
+            elif p.pid in self.last_hole:
+                # 本手结束后:自己可见完整底牌;其他人只看到已 Show 的牌
+                shown_hole = list(self.last_shown.get(p.pid, []))
+                if p.pid == pid and in_show:
+                    shown_hole = list(self.last_hole[p.pid])
             seats.append({
                 "seat": seat, "pid": p.pid, "name": p.name,
                 "identity": p.identity,
@@ -361,7 +378,7 @@ class Room:
                 "stack": p.stack, "buyin": p.total_buyin,
                 "buyout": p.total_buyout,
                 "bet": hp.bet if hp else 0,
-                "folded": hp.folded if hp else False,
+                "folded": hp.folded if hp else self.last_folded.get(p.pid, False),
                 "all_in": hp.all_in if hp else False,
                 "hole": shown_hole,
                 "in_hand": hp is not None,
@@ -386,6 +403,14 @@ class Room:
                     in_progress=hand.state != "done")
             except Exception:                  # noqa: BLE001
                 text_log = self.last_text_log
+        show_choices = []
+        if in_show and pid in self.last_hole:
+            shown = set(self.last_shown.get(pid, []))
+            show_choices = [c for c in self.last_hole[pid] if c not in shown]
+        board = (hand.board if hand is not None else
+                 [(int(c[:-1]), c[-1]) for c in self.last_board])
+        board2 = ((hand.board2 or []) if hand is not None else
+                  [(int(c[:-1]), c[-1]) for c in self.last_board2])
         return {
             "t": "state",
             "table": self.id,
@@ -398,15 +423,17 @@ class Room:
             "settings": self._settings_dict(),
             "seats": seats,
             "street": hand.street if hand and hand.state != "done" else -1,
-            "board": [f"{r}{s}" for r, s in (hand.board if hand else [])],
-            "board2": [f"{r}{s}" for r, s in (hand.board2 or [])] if hand else [],
+            "board": [f"{r}{s}" for r, s in board],
+            "board2": [f"{r}{s}" for r, s in board2],
             "pot": hand.pot_total() if hand else 0,
-            "button": (hand.button_seat if hand else t.last_button),
+            "button": (hand.button_seat if hand else self.last_show_button),
             "actor": hand.action_on if hand and hand.state == "betting" else None,
             "legal": legal,
             "hand_state": hand.state if hand else "idle",
-            "two_runs": bool(hand and hand.board2),
+            "two_runs": bool(board2),
             "rit_pending": rit_pending,
+            "show_choices": show_choices,
+            "show_remaining": max(0.0, self.show_deadline - now) if in_show else 0,
             "turn_deadline": (self.turn_deadline - time.time())
             if self.turn_deadline else 0,
             "result": self.last_result,
@@ -421,8 +448,9 @@ class Room:
     async def broadcast(self):
         for pid, c in list(self.conns.items()):
             try:
-                await c.ws.send_json(self._view(pid))
-            except Exception:                          # noqa: BLE001
+                v = self._view(pid)
+                await c.ws.send_json(v)
+            except Exception as e:                     # noqa: BLE001
                 self.leave(c)
         await LOBBY.broadcast_lobby()
 
@@ -499,10 +527,19 @@ class Room:
     def start_hand(self):
         if self.hand and self.hand.state in ("betting", "rit"):
             raise HandError("本手尚未结束")
+        left = self.show_deadline - time.time()
+        if self.last_hole and left > 0:
+            raise HandError(f"Show 还可进行 {int(left) + 1} 秒")
         self.last_result = None
         self.last_action = None
         self.action_seq = 0
         self.last_text_log = []
+        self.last_hole = {}
+        self.last_folded = {}
+        self.last_board = []
+        self.last_board2 = []
+        self.last_shown = {}
+        self.show_deadline = 0.0
         self.hand = self.table.start_hand()
         beta_event("hand_start", table=self.id, hand_id=self.hand.hand_id,
                    button=self.hand.button_seat,
@@ -552,9 +589,31 @@ class Room:
                 hist, {p.pid: p.name for p in self.table.players.values()})
         except Exception:                      # noqa: BLE001
             self.last_text_log = []
+        self.last_board = [f"{r}{s}" for r, s in hand.board]
+        self.last_board2 = [f"{r}{s}" for r, s in (hand.board2 or [])]
+        self.last_hole = {p.pid: [f"{r}{s}" for r, s in p.hole]
+                          for p in hand.players.values()}
+        self.last_folded = {p.pid: p.folded for p in hand.players.values()}
+        self.last_shown = {}
+        self.last_show_button = hand.button_seat
+        showdown_hands = []
+        if hand.went_to_showdown:
+            for p in hand.players.values():
+                if p.folded:
+                    continue
+                self.last_shown[p.pid] = [f"{r}{s}" for r, s in p.hole]
+                if len(p.hole + hand.board) >= 5:
+                    best = best7(p.hole + hand.board)
+                    showdown_hands.append({
+                        "pid": p.pid,
+                        "name": self.table.players[p.pid].name,
+                        "cat": cat_name(best),
+                    })
+        self.show_deadline = time.time() + SHOW_SECONDS
         self.last_result = {
             "hand_id": hist["hand_id"], "board": hist["board"],
             "board2": hist["board2"], "pots": hist["pots"],
+            "showdown_hands": showdown_hands,
         }
         self.hand = None
         # 机器人补码(测试用)
@@ -722,6 +781,20 @@ class Room:
         return {"t": "table_closed", "table": self.id,
                 "settlement": settlement}
 
+    def show_card(self, pid: int, card) -> None:
+        now = time.time()
+        if not self.last_hole or now > self.show_deadline:
+            raise HandError("Show 已结束")
+        if pid not in self.last_hole:
+            raise HandError("本手未参与")
+        card = str(card or "")
+        if card not in self.last_hole[pid]:
+            raise HandError("无效的牌")
+        shown = self.last_shown.setdefault(pid, [])
+        if card not in shown:
+            shown.append(card)
+        beta_event("show_card", table=self.id, pid=pid, card=card)
+
     # ---------- 消息 ----------
     async def handle(self, conn: Conn, msg: dict):
         kind = msg.get("t")
@@ -774,6 +847,8 @@ class Room:
                     raise HandError("仅房主可结束游戏")
                 await self.end_game()
                 return
+            elif kind == "show_card":
+                self.show_card(pid, msg.get("card"))
             elif kind == "config":
                 if not is_host:
                     raise HandError("仅房主可改设置")

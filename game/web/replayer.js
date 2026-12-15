@@ -310,42 +310,34 @@
     const h = (stage && stage.clientHeight) || 560;
     const ordered = frame.players.slice().sort((a, b) => a.seat - b.seat);
     const n = Math.max(1, ordered.length);
-    const map = new Map();
-    if (h >= w) {
-      const mx = Math.max(38, w * 0.14);
-      const my = Math.max(76, h * 0.16);
-      const L = mx, R = w - mx, T = my, B = h - my;
-      const pts = [[w / 2, B], [L, B], [L, T], [R, T], [R, B], [w / 2, B]];
-      const segs = [];
-      let total = 0;
-      for (let i = 0; i < pts.length - 1; i++) {
-        const dx = pts[i + 1][0] - pts[i][0];
-        const dy = pts[i + 1][1] - pts[i][1];
-        const d = Math.hypot(dx, dy);
-        segs.push({ x0: pts[i][0], y0: pts[i][1], dx, dy, d });
-        total += d;
-      }
-      ordered.forEach((p, i) => {
-        let dist = total * i / n;
-        let seg = segs[segs.length - 1];
-        for (const sg of segs) {
-          if (dist <= sg.d) { seg = sg; break; }
-          dist -= sg.d;
-        }
-        const f = seg.d ? dist / seg.d : 0;
-        map.set(p.pid, {
-          left: (seg.x0 + seg.dx * f) / w * 100,
-          top: (seg.y0 + seg.dy * f) / h * 100,
-        });
-      });
-    } else {
-      const rx = 42;
-      const ry = h < 420 ? 33 : Math.min(38, ((h - 130) / 2) / h * 100);
-      ordered.forEach((p, i) => {
-        const a = (90 + i * 360 / n) * Math.PI / 180;
-        map.set(p.pid, { left: 50 + rx * Math.cos(a), top: 50 + ry * Math.sin(a) });
-      });
+    const landscape = w > h;
+    const mx = landscape ? Math.max(44, w * 0.055) : Math.max(38, w * 0.14);
+    const my = landscape ? Math.max(52, h * 0.15) : Math.max(76, h * 0.16);
+    const L = mx, R = w - mx, T = my, B = h - my;
+    const pts = [[w / 2, B], [L, B], [L, T], [R, T], [R, B], [w / 2, B]];
+    const segs = [];
+    let total = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const dx = pts[i + 1][0] - pts[i][0];
+      const dy = pts[i + 1][1] - pts[i][1];
+      const d = Math.hypot(dx, dy);
+      segs.push({ x0: pts[i][0], y0: pts[i][1], dx, dy, d });
+      total += d;
     }
+    const map = new Map();
+    ordered.forEach((p, idx) => {
+      let dist = total * idx / n;
+      let seg = segs[segs.length - 1];
+      for (const sg of segs) {
+        if (dist <= sg.d) { seg = sg; break; }
+        dist -= sg.d;
+      }
+      const f = seg.d ? dist / seg.d : 0;
+      map.set(p.pid, {
+        left: (seg.x0 + seg.dx * f) / w * 100,
+        top: (seg.y0 + seg.dy * f) / h * 100,
+      });
+    });
     return map;
   }
 
@@ -390,8 +382,7 @@
         `${p.allin ? '<span class="badge">ALL IN</span>' : ""}` +
         `${f.button === p.seat ? '<span class="dealer">D</span>' : ""}` +
         `<div class="av">${av}</div>` +
-        `<div class="plate"><div class="nm">${escapeHtml(p.name)}</div>` +
-        `<div class="st">${fmt(p.stack)}</div></div>` +
+        `<div class="plate"><div class="st">${fmt(p.stack)}</div></div>` +
         hole;
     });
     seatEls.forEach((el, pid) => {
@@ -413,9 +404,9 @@
     let boardHtml = "";
     if (f.board2 && f.board2.length) {
       boardEl.classList.add("two-runs");
-      boardHtml = '<div class="run-row"><span class="run-tag">1</span>' +
+      boardHtml = '<div class="run-row">' +
         f.board.map((c) => cardHtml(c, false)).join("") +
-        '</div><div class="run-row"><span class="run-tag">2</span>' +
+        '</div><div class="run-row">' +
         f.board2.map((c) => cardHtml(c, false)).join("") + "</div>";
     } else {
       boardEl.classList.remove("two-runs");
@@ -423,7 +414,7 @@
     }
     boardEl.innerHTML = boardHtml;
     $("#rpNote").textContent = f.street ? streetName(f.street) : "";
-    $("#rpPot").textContent = f.pot > 0 ? `底池 ${fmt(f.pot)}` : "";
+    $("#rpPot").textContent = f.pot > 0 ? fmt(f.pot) : "";
 
     const result = $("#rpResult");
     if (f.resultText) {
@@ -431,6 +422,15 @@
       result.hidden = false;
     } else {
       result.hidden = true;
+    }
+    const shBox = $("#rpShowdown");
+    const showdown = (REC && REC.showdown_hands) || [];
+    if (f.resultText && showdown.length) {
+      shBox.innerHTML = showdown.map((h) =>
+        `<span>${escapeHtml(h.name)} <b>${escapeHtml(h.cat)}</b></span>`).join("");
+      shBox.hidden = false;
+    } else {
+      shBox.hidden = true;
     }
 
     $("#rpLog").innerHTML = `<span class="street">${escapeHtml(streetName(f.street))}</span>` +
@@ -551,6 +551,8 @@
       if (!d || !d.value || (d.type !== "color" && d.type !== "image")) return;
       const el = $("#feltCloth");
       if (!el) return;
+      const felt = document.querySelector("#replayPane .felt");
+      if (felt) felt.classList.add("custom-cloth");
       if (d.type === "image") el.style.backgroundImage = `url("${d.value}")`;
       else el.style.backgroundColor = d.value;
       el.style.opacity = String(Math.max(0, Math.min(1, Number(d.opacity) || 0)));

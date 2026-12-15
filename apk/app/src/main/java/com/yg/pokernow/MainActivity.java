@@ -67,6 +67,7 @@ public class MainActivity extends Activity {
             Pattern.compile("https?://[^\\s\"'<>]*?pokernow\\.com/games/[A-Za-z0-9_-]+");
 
     private static final int REQ_MIC = 1001;
+    private static final int REQ_FILE = 1002;
     private static final Pattern GID_PAT =
             Pattern.compile("pokernow\\.com/games/([A-Za-z0-9_-]+)");
 
@@ -89,6 +90,7 @@ public class MainActivity extends Activity {
     private String currentGid;                  /* 当前游戏页 gid(语音房号来源) */
     private boolean allowStartGame = true;      /* 仅用户主动「新游戏」时允许停在 start-game */
     private boolean isGamePage = true;           /* 牌桌页不显示加载进度条,避免闪烁 */
+    private android.webkit.ValueCallback<Uri[]> filePathCallback;  /* 桌布本地图片选择 */
     private String lastClipAsked;               /* 已询问过的剪贴板链接,避免重复弹窗 */
     private final android.os.Handler main =
             new android.os.Handler(android.os.Looper.getMainLooper());
@@ -281,7 +283,7 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(false);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
-        s.setAllowContentAccess(false);
+        s.setAllowContentAccess(true);   /* 桌布上传需要读取 content:// 图片 */
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setUserAgentString(s.getUserAgentString() + " YGEPN/1.1");
 
@@ -334,6 +336,25 @@ public class MainActivity extends Activity {
                 } else {
                     progress.setVisibility(View.VISIBLE);
                     progress.setProgress(newProgress);
+                }
+            }
+
+            @Override
+            public boolean onShowFileChooser(WebView view,
+                                             android.webkit.ValueCallback<Uri[]> callback,
+                                             FileChooserParams params) {
+                if (filePathCallback != null) filePathCallback.onReceiveValue(null);
+                filePathCallback = callback;
+                try {
+                    Intent intent = params.createIntent();
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    if (intent.getType() == null) intent.setType("image/*");
+                    startActivityForResult(intent, REQ_FILE);
+                    return true;
+                } catch (Exception e) {
+                    filePathCallback = null;
+                    toast("无法打开图片选择器");
+                    return false;
                 }
             }
 
@@ -1338,6 +1359,30 @@ public class MainActivity extends Activity {
         main.removeCallbacks(waveTick);
         voiceWave.setLevel(0);
         voiceWave.setLocalLevel(0);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQ_FILE) {
+            if (filePathCallback != null) {
+                Uri[] result = null;
+                if (resultCode == RESULT_OK && data != null) {
+                    android.content.ClipData clip = data.getClipData();
+                    if (clip != null && clip.getItemCount() > 0) {
+                        result = new Uri[clip.getItemCount()];
+                        for (int i = 0; i < clip.getItemCount(); i++) {
+                            result[i] = clip.getItemAt(i).getUri();
+                        }
+                    } else if (data.getData() != null) {
+                        result = new Uri[]{data.getData()};
+                    }
+                }
+                filePathCallback.onReceiveValue(result);
+                filePathCallback = null;
+            }
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
     }
 
     @Override

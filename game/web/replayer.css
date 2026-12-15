@@ -17,11 +17,10 @@
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .rp-stage { flex: 1 1 0; min-height: 0; }
-.rp-stage .seat { width: 64px; }
-.rp-stage .seat .av { width: 29px; height: 29px; font-size: 12px; }
+.rp-stage .seat { width: 68px; }
+.rp-stage .seat .av { width: 40px; height: 40px; font-size: 15px; }
 .rp-stage .seat .plate { padding: 1px 4px 2px; }
-.rp-stage .seat .nm { font-size: 9.5px; }
-.rp-stage .seat .st { font-size: 10.5px; }
+.rp-stage .seat .st { font-size: 12px; }
 .rp-stage .seat .hole { height: 41px; }
 .rp-stage .seat.winner .plate {
   border-color: var(--gold); box-shadow: 0 0 16px rgba(240,194,78,.75);

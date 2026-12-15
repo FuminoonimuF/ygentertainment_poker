@@ -26,6 +26,7 @@
   let reconnectTried = 0;
   let raiseLimits = null;
   let cloth = { type: "none", value: "", opacity: 0 };
+  let showChoices = [];
   let soundsReady = false;
   let soundHand = "";
   let soundAction = "";
@@ -117,7 +118,10 @@
   function applyCloth() {
     const el = $("#feltCloth");
     if (!el) return;
-    if (cloth.type === "none" || !cloth.opacity) {
+    const felt = document.querySelector("#tableView .felt");
+    const custom = cloth.type !== "none";
+    if (felt) felt.classList.toggle("custom-cloth", custom);
+    if (!custom || !cloth.opacity) {
       el.style.backgroundImage = "";
       el.style.backgroundColor = "transparent";
       el.style.opacity = "0";
@@ -143,7 +147,7 @@
       b.classList.toggle("active", active);
     });
     const op = $("#clothOpacity");
-    const pct = Math.round((cloth.opacity || 0) * 100);
+    const pct = Math.round((1 - (cloth.opacity || 0)) * 100);
     op.value = String(pct);
     op.disabled = cloth.type === "none";
     $("#clothOpacityVal").textContent = pct + "%";
@@ -172,12 +176,14 @@
         const canvas = document.createElement("canvas");
         canvas.width = w; canvas.height = h;
         const ctx = canvas.getContext("2d");
-        ctx.fillStyle = "#1f7a45"; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "#202024"; ctx.fillRect(0, 0, w, h);
         ctx.drawImage(img, 0, 0, w, h);
         let data;
         try { data = canvas.toDataURL("image/jpeg", 0.82); }
         catch (e) { toast("图片处理失败"); return; }
-        cloth = { type: "image", value: data, opacity: cloth.opacity || 0.7 };
+        cloth = { type: "image", value: data,
+                  opacity: cloth.type !== "none" && cloth.opacity > 0.01
+                    ? cloth.opacity : 0.7 };
         saveCloth(); applyCloth(); renderClothControls();
       };
       img.src = reader.result;
@@ -366,55 +372,46 @@
   }
 
   /* ---------------- 牌桌渲染 ---------------- */
-  function seatPositions(maxSeats) {
+  function seatPositionsFor(seats) {
     const stage = $("#tableStage");
     const w = (stage && stage.clientWidth) || 390;
     const h = (stage && stage.clientHeight) || 560;
-    const map = new Map();
-    if (h >= w) {
-      /* 竖屏:铺满页面,座位沿矩形边缘一圈(1 号底部中心,顺时针) */
-      const mx = Math.max(34, w * 0.12);
-      const my = Math.max(70, h * 0.15);
-      const L = mx, R = w - mx, T = my, B = h - my;
-      const pts = [[w / 2, B], [L, B], [L, T], [R, T], [R, B], [w / 2, B]];
-      const segs = [];
-      let total = 0;
-      for (let i = 0; i < pts.length - 1; i++) {
-        const dx = pts[i + 1][0] - pts[i][0];
-        const dy = pts[i + 1][1] - pts[i][1];
-        const d = Math.hypot(dx, dy);
-        segs.push({ x0: pts[i][0], y0: pts[i][1], dx, dy, d });
-        total += d;
-      }
-      for (let seat = 1; seat <= maxSeats; seat++) {
-        let dist = total * (seat - 1) / maxSeats;
-        let seg = segs[segs.length - 1];
-        for (const sg of segs) {
-          if (dist <= sg.d) { seg = sg; break; }
-          dist -= sg.d;
-        }
-        const f = seg.d ? dist / seg.d : 0;
-        map.set(seat, {
-          left: (seg.x0 + seg.dx * f) / w * 100,
-          top: (seg.y0 + seg.dy * f) / h * 100,
-        });
-      }
-    } else {
-      /* 横屏:保留圆桌;矮屏压低纵向半径,避免底牌被操作栏裁切 */
-      const rx = 43;
-      const ry = h < 420 ? 33 : Math.min(38, ((h - 120) / 2) / h * 100);
-
-      for (let seat = 1; seat <= maxSeats; seat++) {
-        const a = (90 + (seat - 1) * 360 / maxSeats) * Math.PI / 180;
-        map.set(seat, { left: 50 + rx * Math.cos(a), top: 50 + ry * Math.sin(a) });
-      }
+    const ordered = (seats || []).slice().sort((a, b) => a.seat - b.seat);
+    const n = Math.max(1, ordered.length);
+    const landscape = w > h;
+    const mx = landscape ? Math.max(44, w * 0.055) : Math.max(34, w * 0.12);
+    const my = landscape ? Math.max(52, h * 0.15) : Math.max(70, h * 0.15);
+    const L = mx, R = w - mx, T = my, B = h - my;
+    const pts = [[w / 2, B], [L, B], [L, T], [R, T], [R, B], [w / 2, B]];
+    const segs = [];
+    let total = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const dx = pts[i + 1][0] - pts[i][0];
+      const dy = pts[i + 1][1] - pts[i][1];
+      const d = Math.hypot(dx, dy);
+      segs.push({ x0: pts[i][0], y0: pts[i][1], dx, dy, d });
+      total += d;
     }
+    const map = new Map();
+    ordered.forEach((s, idx) => {
+      let dist = total * idx / n;
+      let seg = segs[segs.length - 1];
+      for (const sg of segs) {
+        if (dist <= sg.d) { seg = sg; break; }
+        dist -= sg.d;
+      }
+      const f = seg.d ? dist / seg.d : 0;
+      map.set(s.seat, {
+        left: (seg.x0 + seg.dx * f) / w * 100,
+        top: (seg.y0 + seg.dy * f) / h * 100,
+      });
+    });
     return map;
   }
 
   /* 下注显示在牌桌内:座位到中心的 60% 处 */
-  function betPositions(maxSeats) {
-    const seats = seatPositions(maxSeats);
+  function betPositions(seatList) {
+    const seats = seatPositionsFor(seatList);
     const map = new Map();
     seats.forEach((p, seat) => {
       map.set(seat, {
@@ -433,7 +430,7 @@
     pill.textContent = sessionLabel(st.session);
     pill.className = "pill s-" + st.session;
     $("#adminBtn").hidden = false;
-    $("#potLabel").textContent = st.pot > 0 ? `底池 ${fmtChips(st.pot)}` : "";
+    $("#potLabel").textContent = st.pot > 0 ? fmtChips(st.pot) : "";
 
     renderBoard(st);
     renderSeats(st);
@@ -441,6 +438,7 @@
     renderActions(st);
     renderRit(st);
     renderResult(st);
+    renderShowdown(st);
     renderLog(st);
     renderSounds(st);
     renderChipPanel(st);
@@ -483,8 +481,7 @@
       boardView.timer = setTimeout(step, 430);
     }
     drawBoard(st);
-    $("#boardNote").textContent = st.two_runs ? "跑马:已发两次(两轮各分一半底池)" :
-      (st.street >= 0 && st.street < 4 ? ["翻牌前", "翻牌", "转牌", "河牌"][st.street] : "");
+    $("#boardNote").textContent = "";
   }
 
   function drawBoard(st) {
@@ -493,9 +490,9 @@
     let html = "";
     if (st.board2 && st.board2.length) {
       box.classList.add("two-runs");
-      html += '<div class="run-row"><span class="run-tag">1</span>';
+      html += '<div class="run-row">';
       shown.forEach((c, i) => { html += cardHtml(c, false, i === boardView.animIdx); });
-      html += '</div><div class="run-row"><span class="run-tag">2</span>';
+      html += '</div><div class="run-row">';
       st.board2.forEach((c) => { html += cardHtml(c, false, false); });
       html += "</div>";
     } else {
@@ -508,13 +505,11 @@
 
   function renderSeats(st) {
     const wrap = $("#seats");
-    const maxSeats = (st.settings && st.settings.max_seats) || 12;
-    const posMap = seatPositions(maxSeats);
-    const bySeat = new Map();
-    (st.seats || []).forEach((s) => bySeat.set(s.seat, s));
+    const list = st.seats || [];
+    const posMap = seatPositionsFor(list);
     const seen = new Set();
-    for (let seat = 1; seat <= maxSeats; seat++) {
-      const s = bySeat.get(seat);
+    for (const s of list) {
+      const seat = s.seat;
       let el = seatEls.get(seat);
       if (!el) {
         el = document.createElement("div");
@@ -527,18 +522,7 @@
       const pos = posMap.get(seat) || { left: 50, top: 50 };
       el.style.left = pos.left + "%";
       el.style.top = pos.top + "%";
-      el.classList.toggle("empty", !s);
-      if (!s) {
-        const key = "empty-" + seat;
-        if (el.dataset.key !== key) {
-          el.dataset.key = key;
-          el.innerHTML =
-            `<span class="seat-no">${seat}</span>` +
-            `<div class="av empty">+</div>` +
-            `<div class="plate"><div class="nm">空位</div></div>`;
-        }
-        continue;
-      }
+      el.classList.remove("empty");
       el.classList.toggle("actor", st.actor === s.pid);
       el.classList.toggle("folded", !!s.folded);
       el.classList.toggle("allin", !!s.all_in);
@@ -551,7 +535,7 @@
         : (s.in_hand && !s.folded
           ? `<div class="hole">${backCards(2, true)}</div>` : "");
       const key = [seat, s.pid, s.name, s.stack, s.folded, s.all_in,
-        s.is_me, s.sitting_out, s.online, s.in_hand, s.hole.join(","),
+        s.is_me, s.sitting_out, s.in_hand, s.hole.join(","),
         st.button === seat].join("|");
       if (el.dataset.key !== key) {
         el.dataset.key = key;
@@ -560,10 +544,7 @@
           `${s.all_in ? '<span class="badge">ALL IN</span>' : ""}` +
           (st.button === seat ? '<span class="dealer">D</span>' : "") +
           `<div class="av">${av}</div>` +
-          `<div class="plate">` +
-          `<div class="nm">${escapeHtml(s.name)}${s.is_bot ? " · 机器人" : ""}` +
-          `${s.online ? "" : '<i class="off">离线</i>'}</div>` +
-          `<div class="st">${fmtChips(s.stack)}</div></div>` +
+          `<div class="plate"><div class="st">${fmtChips(s.stack)}</div></div>` +
           hole;
       } else {
         const stEl = el.querySelector(".st");
@@ -576,8 +557,7 @@
   }
 
   function renderBets(st) {
-    const maxSeats = (st.settings && st.settings.max_seats) || 12;
-    const posMap = betPositions(maxSeats);
+    const posMap = betPositions(st.seats || []);
     const html = (st.seats || []).filter((s) => s.bet > 0).map((s) => {
       const p = posMap.get(s.seat);
       if (!p) return "";
@@ -689,6 +669,14 @@
       }
     }
 
+    const showBtn = $("#actShow");
+    const canShow = st.hand_state === "idle" &&
+      (st.show_remaining || 0) > 0 &&
+      (st.show_choices || []).length > 0;
+    showChoices = canShow ? (st.show_choices || []) : [];
+    showBtn.hidden = !canShow;
+    if (!canShow) $("#showMask").hidden = true;
+
     if (st.hand_state === "betting" && dealing) {
       $("#waitLabel").textContent = "发牌中…";
     } else if (st.hand_state === "betting" && st.actor && st.actor !== st.you) {
@@ -710,6 +698,19 @@
         $("#waitLabel").textContent = "游戏已暂停,点击右上角「继续」恢复";
       }
     }
+    if (st.hand_state === "idle" && (st.show_remaining || 0) > 0 &&
+        (st.show_choices || []).length > 0) {
+      $("#waitLabel").textContent = `本手结束 · 可在 ${Math.ceil(st.show_remaining)}s 内 Show 底牌`;
+    }
+  }
+
+  function renderShowdown(st) {
+    const box = $("#showdownHands");
+    const hands = (st.result && st.result.showdown_hands) || [];
+    if (!hands.length) { box.hidden = true; return; }
+    box.innerHTML = hands.map((h) =>
+      `<span>${escapeHtml(h.name)} <b>${escapeHtml(h.cat)}</b></span>`).join("");
+    box.hidden = false;
   }
 
   function renderRit(st) {
@@ -932,6 +933,22 @@
       $("#endMask").hidden = true;
       send({ t: "end_game" });
     };
+    $("#actShow").onclick = () => {
+      if (!showChoices.length) return;
+      $("#showCards").innerHTML = showChoices.map((c) =>
+        `<button class="show-card" data-card="${escapeHtml(c)}">${cardHtml(c, false)}</button>`).join("");
+      $("#showMask").hidden = false;
+    };
+    $("#showClose").onclick = () => ($("#showMask").hidden = true);
+    $("#showMask").onclick = (e) => {
+      if (e.target === e.currentTarget) $("#showMask").hidden = true;
+    };
+    $("#showCards").onclick = (e) => {
+      const b = e.target.closest(".show-card");
+      if (!b) return;
+      send({ t: "show_card", card: b.dataset.card });
+      $("#showMask").hidden = true;
+    };
     $("#historyBtn").onclick = openHistory;
     $("#historyClose").onclick = () => ($("#historyMask").hidden = true);
     $("#historyMask").onclick = (e) => {
@@ -971,18 +988,19 @@
       if (v === "none") {
         cloth = { type: "none", value: "", opacity: 0 };
       } else {
-        cloth = { type: "color", value: v, opacity: cloth.opacity > 0 ? cloth.opacity : 0.6 };
+        const keep = cloth.type !== "none" && cloth.opacity > 0.01
+          ? cloth.opacity : 0.6;
+        cloth = { type: "color", value: v, opacity: keep };
       }
       saveCloth(); applyCloth(); renderClothControls();
     };
     $("#clothOpacity").oninput = (e) => {
       if (cloth.type === "none") return;
-      cloth.opacity = Number(e.target.value) / 100;
+      cloth.opacity = 1 - Number(e.target.value) / 100;
       $("#clothOpacityVal").textContent = e.target.value + "%";
       applyCloth();
     };
     $("#clothOpacity").onchange = saveCloth;
-    $("#clothPick").onclick = () => $("#clothFile").click();
     $("#clothFile").onchange = (e) => {
       const f = e.target.files && e.target.files[0];
       pickClothImage(f);

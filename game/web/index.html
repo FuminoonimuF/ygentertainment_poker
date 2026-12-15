@@ -71,27 +71,31 @@
       <div class="board" id="board"></div>
       <div class="board-note" id="boardNote"></div>
       <div class="result" id="resultBanner" hidden></div>
+      <div class="showdown-hands" id="showdownHands" hidden></div>
     </div>
     <div class="bets" id="bets"></div>
     <div class="seats" id="seats"></div>
   </div>
 
-  <div class="logbar" id="logBar"></div>
+  <div class="bottom-area">
+    <div class="logbar" id="logBar"></div>
 
-  <div class="actionbar" id="actionBar">
-    <div class="act-buttons">
-      <button class="btn act" id="actFold">弃牌</button>
-      <button class="btn act" id="actCheck">过牌</button>
-      <button class="btn act" id="actCall">跟注</button>
-      <button class="btn act primary" id="actRaise">加注</button>
+    <div class="actionbar" id="actionBar">
+      <div class="act-buttons">
+        <button class="btn act" id="actFold">弃牌</button>
+        <button class="btn act" id="actCheck">过牌</button>
+        <button class="btn act" id="actCall">跟注</button>
+        <button class="btn act primary" id="actRaise">加注</button>
+        <button class="btn act show-act" id="actShow" hidden>Show</button>
+      </div>
+      <div class="raise-wrap" id="raiseWrap" hidden>
+        <input type="range" id="raiseSlider" min="0" max="100" value="0">
+        <input type="number" id="raiseInput" class="raise-input" inputmode="numeric" step="1">
+        <button class="btn primary" id="raiseConfirm">加注</button>
+      </div>
+      <div class="raise-hint" id="raiseHint" hidden></div>
+      <div class="wait" id="waitLabel"></div>
     </div>
-    <div class="raise-wrap" id="raiseWrap" hidden>
-      <input type="range" id="raiseSlider" min="0" max="100" value="0">
-      <input type="number" id="raiseInput" class="raise-input" inputmode="numeric" step="1">
-      <button class="btn primary" id="raiseConfirm">加注</button>
-    </div>
-    <div class="raise-hint" id="raiseHint" hidden></div>
-    <div class="wait" id="waitLabel"></div>
   </div>
 </div>
 
@@ -104,6 +108,18 @@
       <button class="btn text" id="historyClose">关闭</button>
     </div>
     <p class="up-hint">点击一手查看文字日志;在手牌页可切到「回放」页签查看画面。</p>
+  </div>
+</div>
+
+<!-- Show 底牌 -->
+<div class="dlg-mask" id="showMask" hidden>
+  <div class="dlg dlg-sm">
+    <h2>Show 一张底牌</h2>
+    <p class="dlg-sub" id="showHint">选择要亮出的牌(本手结束 5 秒内有效)</p>
+    <div class="show-cards" id="showCards"></div>
+    <div class="dlg-row">
+      <button class="btn text" id="showClose">取消</button>
+    </div>
   </div>
 </div>
 
@@ -140,8 +156,10 @@
         <button class="cloth-sw" data-cloth="#155048" style="background:#155048"></button>
       </div>
       <div class="cloth-row">
-        <button class="btn outlined" id="clothPick">选择本地图片</button>
-        <input type="file" id="clothFile" accept="image/*" hidden>
+        <label class="btn outlined cloth-file-label">
+          选择本地图片
+          <input type="file" id="clothFile" accept="image/*">
+        </label>
         <button class="btn text" id="clothReset">恢复默认</button>
       </div>
       <p class="up-hint" id="clothHint">仅自己可见;图片会压缩后保存在本机。</p>

@@ -339,6 +339,7 @@ class Hand:
         self.results = self._result_dict()
 
     def _begin_showdown(self, two_runs: bool = False):
+        self.went_to_showdown = True
         contrib = {p.pid: p.committed for p in self.players.values()}
         folded = {p.pid for p in self.players.values() if p.folded}
         pots = P.side_pots(contrib, folded)

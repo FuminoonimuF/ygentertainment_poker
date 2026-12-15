@@ -91,8 +91,49 @@ def find_hand(table: str, hand_id: str) -> dict | None:
     return None
 
 
+def _parse_cards(text) -> list[tuple[int, str]]:
+    rank_map = {"A": 14, "K": 13, "Q": 12, "J": 11, "T": 10}
+    out = []
+    for tok in str(text or "").split():
+        if len(tok) < 2:
+            continue
+        rs, suit = tok[:-1].upper(), tok[-1].lower()
+        try:
+            v = rank_map.get(rs) or int(rs)
+        except ValueError:
+            continue
+        if 2 <= v <= 14 and suit in ("s", "h", "d", "c"):
+            out.append((v, suit))
+    return out
+
+
+def showdown_hands(rec: dict) -> list[dict]:
+    """摊牌玩家的牌型(用于回放页结算区)。"""
+    from game.engine.evaluator import best7, cat_name
+    hand = rec.get("hand") or {}
+    board = _parse_cards(hand.get("board"))
+    names = {}
+    for p in rec.get("players", []):
+        try:
+            names[int(p.get("pid"))] = str(p.get("name") or "")
+        except Exception:                          # noqa: BLE001
+            continue
+    out = []
+    for p in hand.get("players") or []:
+        if p.get("folded"):
+            continue
+        hole = _parse_cards(p.get("hole"))
+        if len(hole) + len(board) < 5:
+            continue
+        best = best7(hole + board)
+        out.append({"pid": p.get("pid"),
+                    "name": names.get(p.get("pid"), f"玩家{p.get('pid')}"),
+                    "cat": cat_name(best)})
+    return out
+
+
 def with_text_log(rec: dict) -> dict:
-    """附带结构化文字行动线(回放页文字日志页签使用)。"""
+    """附带结构化文字行动线与摊牌牌型(回放页使用)。"""
     from game.textlog import build_text_log
     names = {}
     for p in rec.get("players", []):
@@ -102,4 +143,8 @@ def with_text_log(rec: dict) -> dict:
             continue
     out = dict(rec)
     out["text_log"] = build_text_log(rec.get("hand") or {}, names)
+    try:
+        out["showdown_hands"] = showdown_hands(rec)
+    except Exception:                              # noqa: BLE001
+        out["showdown_hands"] = []
     return out
