@@ -20,7 +20,7 @@ DIST="$ROOT/dist"
 KS="$ROOT/keystore/pokernow.keystore"
 KS_PASS="${KS_PASS:-pokernow123}"
 VER_NAME="${VER_NAME:-2.0.0}"
-VER_CODE="${VER_CODE:-21}"
+VER_CODE="${VER_CODE:-22}"
 VER_NOTES="${VER_NOTES:-}"
 LOCAL="${LOCAL:-0}"        # 1 = 只出本地产物,不发布
 # 客户端自动升级拉取点;SERVER_HOST 仅用于清单里的绝对地址提示
@@ -82,7 +82,7 @@ echo "==> [4/8] aapt2 link"
 "$BT/aapt2" link -o "$BUILD/base.apk" -I "$AJ" \
   --manifest "$SRC/AndroidManifest.xml" \
   --java "$BUILD/gen" \
-  --version-code "$VER_CODE" --version-name "$VER_NAME" \
+  --version-code "$VER_CODE" --version-name "$VER_NAME" --replace-version \
   "$BUILD/res.zip"
 
 echo "==> [5/8] javac 编译"

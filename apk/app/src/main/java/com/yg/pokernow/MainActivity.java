@@ -40,7 +40,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * YGEPN —— PokerNow 安卓壳:全屏 WebView 直达开局页。
+ * YGEPN —— 自研德州牌桌 App(2.0 Beta):全屏 WebView 直达牌桌主页。
  *
  * 壳内能力(保持最小):
  *  - 右下角悬浮「⋮」按钮唤出菜单:刷新 / 打开看板 / 退出;
@@ -51,6 +51,8 @@ import java.util.regex.Pattern;
 public class MainActivity extends Activity {
 
     public static final String HOME = "https://www.pokernow.com/start-game";
+    /** 2.0 Beta:停用 PokerNow 外置网页与剪贴板链接引导 */
+    private static final boolean BETA_GAME_ONLY = true;
     /** 自建服务器(看板 + 自动升级发布点);换机器/端口改这一处重编即可 */
     public static final String SERVER = "http://101.34.67.45:8787";
     public static final String DASHBOARD_URL = SERVER + "/ui/";
@@ -144,7 +146,7 @@ public class MainActivity extends Activity {
         backBtn.setOnClickListener(v -> {
             if (lastGameUrl != null) web.loadUrl(lastGameUrl);
             else if (web.canGoBack()) web.goBack();
-            else web.loadUrl(HOME);
+            else web.loadUrl(TABLE_URL);
         });
         FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -235,11 +237,13 @@ public class MainActivity extends Activity {
         main.post(urlPoll);
 
         /* 进程被杀重建时,恢复上次停留的游戏页作为兜底跳转目标 */
-        lastGameUrl = getSharedPreferences("ygepn", MODE_PRIVATE)
+        String savedGame = getSharedPreferences("ygepn", MODE_PRIVATE)
                 .getString("last_game_url", null);
+        lastGameUrl = (savedGame != null && savedGame.startsWith(SERVER + "/game"))
+                ? savedGame : TABLE_URL;
 
         if (savedInstanceState == null) {
-            web.loadUrl(HOME);
+            web.loadUrl(TABLE_URL);
         } else {
             web.restoreState(savedInstanceState);
         }
@@ -258,12 +262,11 @@ public class MainActivity extends Activity {
         super.onResume();
         if (web != null) web.onResume();
         enableImmersive();
-        /* 回前台自愈:若页面掉回 start-game 而我们有游戏页记录,直接回游戏 */
+        /* 回前台自愈:Beta 不再允许停留在 PokerNow 外置页 */
         String cur = web == null ? null : web.getUrl();
-        if (cur != null && cur.startsWith(HOME) && lastGameUrl != null && !allowStartGame) {
-            web.loadUrl(lastGameUrl);
+        if (cur != null && cur.startsWith(HOME)) {
+            web.loadUrl(TABLE_URL);
         }
-        maybeOfferClipboardGame();
     }
 
     private void setupWeb() {
@@ -476,16 +479,11 @@ public class MainActivity extends Activity {
         title.setPadding(dp(10), 0, 0, dp(6));
         box.addView(title);
 
-        addSheetItem(box, d, R.drawable.ic_newgame, "新游戏", () -> {
-            allowStartGame = true;
-            web.loadUrl(HOME);
-        });
-        addSheetItem(box, d, R.drawable.ic_join, "加入游戏", this::showJoinDialog);
+        addSheetItem(box, d, R.drawable.ic_cards, "牌桌",
+                () -> web.loadUrl(TABLE_URL));
         addSheetItem(box, d, R.drawable.ic_refresh, "刷新", () -> web.reload());
         addSheetItem(box, d, R.drawable.ic_dashboard, "看板",
                 () -> web.loadUrl(DASHBOARD_URL));
-        addSheetItem(box, d, R.drawable.ic_cards, "自研牌桌 Beta",
-                () -> web.loadUrl(TABLE_URL));
         addSheetItem(box, d, R.drawable.ic_seat, "座次",
                 () -> showSeatReminder(true));
         addSheetItem(box, d, R.drawable.ic_people, "语音", this::showVoiceInfo);
@@ -633,6 +631,7 @@ public class MainActivity extends Activity {
     /* ---------------- 剪贴板游戏链接检测 ---------------- */
 
     private void maybeOfferClipboardGame() {
+        if (BETA_GAME_ONLY) return;   /* Beta 只用自研牌桌,不再引导打开 PokerNow */
         String url = readGameUrlFromClipboard();
         if (url == null || url.equals(lastClipAsked)) return;  /* 同一条内容只问一次 */
         lastClipAsked = url;
@@ -856,21 +855,32 @@ public class MainActivity extends Activity {
     /** 记录最后停留的 pokernow 页面;看板页显示「返回游戏」胶囊;游戏页显示语音按钮 */
     private void trackUrl(String url) {
         if (url == null) return;
-        if (url.startsWith(SERVER)) {
-            backBtn.setVisibility(lastGameUrl != null ? View.VISIBLE : View.GONE);
-        } else {
-            if (url.startsWith(PN_HOST)) lastGameUrl = url;
-            backBtn.setVisibility(View.GONE);
-        }
-        lastTrackedUrl = url;
-        Matcher gm = GID_PAT.matcher(url);
-        currentGid = gm.find() ? gm.group(1) : null;
-        if (currentGid != null) {
-            /* 进入游戏页:锁定「不得回 start-game」,并持久化供进程重建后自愈 */
+        boolean isGame = url.startsWith(SERVER + "/game");
+        if (isGame) {
+            lastGameUrl = url;
+            /* 牌桌 ID 作为语音房号,桌内即可拉起语音 */
+            String tableId = Uri.parse(url).getQueryParameter("table");
+            if (tableId != null && tableId.matches("[A-Za-z0-9_-]{6,}")) {
+                currentGid = tableId;
+            } else {
+                Matcher gm = GID_PAT.matcher(url);
+                currentGid = gm.find() ? gm.group(1) : null;
+            }
             allowStartGame = false;
             getSharedPreferences("ygepn", MODE_PRIVATE).edit()
                     .putString("last_game_url", url).apply();
+        } else if (url.startsWith(PN_HOST)) {
+            lastGameUrl = url;
+            Matcher gm = GID_PAT.matcher(url);
+            currentGid = gm.find() ? gm.group(1) : null;
+        } else {
+            Matcher gm = GID_PAT.matcher(url);
+            currentGid = gm.find() ? gm.group(1) : null;
         }
+        boolean isDashboard = url.startsWith(DASHBOARD_URL);
+        backBtn.setVisibility(isDashboard && lastGameUrl != null
+                ? View.VISIBLE : View.GONE);
+        lastTrackedUrl = url;
         syncVoiceVisibility();
     }
 
