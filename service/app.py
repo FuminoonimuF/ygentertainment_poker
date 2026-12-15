@@ -1802,6 +1802,82 @@ def ext_manifest():
 APK_DIR = os.path.join(ROOT, "apk", "dist")
 
 
+# --------------------------------------------------------------------------- #
+# 自研牌桌(2.0 Beta):静态页 + WebSocket 桥接(公网仅 8787 放行)
+# --------------------------------------------------------------------------- #
+GAME_WEB_DIR = os.path.join(ROOT, "game", "web")
+GAME_WS_UPSTREAM = "ws://127.0.0.1:8001/ws"
+
+try:
+    from flask_sock import Sock
+    _game_sock = Sock(app)
+except Exception:                                  # noqa: BLE001
+    _game_sock = None
+
+
+@app.route("/game")
+def game_root():
+    return redirect("/game/", code=302)
+
+
+@app.route("/game/")
+@app.route("/game/<path:p>")
+def game_static(p="index.html"):
+    return send_from_directory(GAME_WEB_DIR, p)
+
+
+if _game_sock is not None:
+    @ _game_sock.route("/game/ws")
+    def game_ws_bridge(ws):
+        from websockets.sync.client import connect as ws_connect
+        qs = request.query_string.decode("utf-8")
+        url = GAME_WS_UPSTREAM + ("?" + qs if qs else "")
+        headers = {}
+        cookie = request.headers.get("Cookie")
+        if cookie:
+            headers["Cookie"] = cookie
+        try:
+            upstream = ws_connect(url, additional_headers=headers or None,
+                                  open_timeout=5)
+        except Exception as e:                      # noqa: BLE001
+            log.warning("game ws upstream connect failed: %s", e)
+            try:
+                ws.close()
+            except Exception:                       # noqa: BLE001
+                pass
+            return
+        stop = threading.Event()
+
+        def _reader():
+            try:
+                for msg in upstream:
+                    if stop.is_set():
+                        break
+                    ws.send(msg)
+            except Exception:                       # noqa: BLE001
+                pass
+            finally:
+                try:
+                    ws.close()
+                except Exception:                   # noqa: BLE001
+                    pass
+        threading.Thread(target=_reader, daemon=True).start()
+        try:
+            while True:
+                data = ws.receive()
+                if data is None:
+                    break
+                upstream.send(data)
+        except Exception:                           # noqa: BLE001
+            pass
+        finally:
+            stop.set()
+            try:
+                upstream.close()
+            except Exception:                       # noqa: BLE001
+                pass
+
+
 @app.route("/api/app/manifest")
 def app_manifest():
     """安卓壳(YGEPN)更新清单(公开):version.json 由 apk/build.sh 构建时生成,
