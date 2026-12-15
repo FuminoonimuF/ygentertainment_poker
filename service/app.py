@@ -87,7 +87,7 @@ from itsdangerous import BadSignature, SignatureExpired, \
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from flask import Flask, Response, jsonify, redirect, request, send_file, \
+from flask import Flask, Response, abort, jsonify, redirect, request, send_file, \
     send_from_directory  # noqa: E402
 
 import pokernow_stats as ps  # noqa: E402
@@ -1800,6 +1800,20 @@ def ext_manifest():
 
 
 APK_DIR = os.path.join(ROOT, "apk", "dist")
+BETA_APK_DIR = os.path.join(APK_DIR, "local")
+
+
+@app.route("/beta/<name>")
+def beta_apk(name):
+    """Beta 安装包临时直链(Gitee 写入异常时备用)。"""
+    base = os.path.basename(name)
+    if not (base.startswith("YGEPN_2.0.0_Beta") and base.endswith(".apk")):
+        abort(404)
+    path = os.path.join(BETA_APK_DIR, base)
+    if not os.path.isfile(path):
+        abort(404)
+    return send_file(path, as_attachment=True, download_name=base,
+                     mimetype="application/vnd.android.package-archive")
 
 
 # --------------------------------------------------------------------------- #
