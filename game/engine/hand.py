@@ -296,6 +296,26 @@ class Hand:
                 return
         self._runout_and_showdown(False)
 
+    def force_fold(self, pid: int) -> bool:
+        """离桌/暂离时强制弃牌(可在非行动顺位使用)。"""
+        if self.state != "betting":
+            return False
+        p = self.players.get(pid)
+        if p is None or p.folded or p.all_in:
+            return False
+        p.folded = True
+        p.acted = True
+        self._log("action", pid=pid, action="fold", amount=None, to=p.bet,
+                  street=STREETS[self.street] if 0 <= self.street < 4 else "preflop",
+                  all_in=False)
+        alive = self.active()
+        if len(alive) == 1:
+            self._end_single(alive[0])
+            return True
+        if self.action_on == pid:
+            self._advance()
+        return True
+
     def set_rit(self, pid: int, agree: bool):
         if self.state != "rit":
             raise HandError("当前无需跑马确认")

@@ -260,6 +260,8 @@ class Room:
         self.last_board: list[str] = []
         self.last_board2: list[str] = []
         self.last_shown: dict[int, list[str]] = {}
+        self.away: set[int] = set()
+        self.pending_leave: set[int] = set()
         self.last_show_button = 0
         self.show_deadline = 0.0
         self.created_at = time.time()
@@ -386,6 +388,7 @@ class Room:
                 "is_me": p.pid == pid,
                 "online": p.pid in self.conns,
                 "sitting_out": bool(p.sitting_out),
+                "away": (p.pid in self.away or p.pid in self.pending_leave),
                 "is_bot": p.pid in self.bots,
             })
         legal = (hand.legal(pid)
@@ -643,6 +646,9 @@ class Room:
         except Exception:                      # noqa: BLE001
             pass
         self.hand = None
+        # 离桌玩家在本手结算后自动卖码并移除
+        for pid in list(self.pending_leave):
+            self._remove_player(pid)
         # 机器人补码(测试用)
         for pid in list(self.bots):
             p = self.table.players.get(pid)
@@ -808,6 +814,87 @@ class Room:
         return {"t": "table_closed", "table": self.id,
                 "settlement": settlement}
 
+    async def set_away(self, pid: int, away: bool) -> None:
+        p = self.table.players.get(pid)
+        if p is None:
+            raise HandError("玩家不存在")
+        if away:
+            self.away.add(pid)
+            p.sitting_out = True
+            if (self.hand is not None and pid in self.hand.players):
+                hp = self.hand.players[pid]
+                if (self.hand.state == "rit" and hp.rit_choice is None):
+                    self.hand.set_rit(pid, False)
+                elif not hp.folded:
+                    self.hand.force_fold(pid)
+                if self.hand is not None and self.hand.state == "done":
+                    await self._finish_hand()
+                elif self.hand is not None:
+                    await self.after_action()
+            beta_event("away", table=self.id, pid=pid, on=True)
+        else:
+            self.away.discard(pid)
+            if p.stack > 0:
+                p.sitting_out = False
+            beta_event("away", table=self.id, pid=pid, on=False)
+
+    def _remove_player(self, pid: int) -> None:
+        p = self.table.players.get(pid)
+        name = p.name if p else ""
+        if p is not None:
+            try:
+                if p.stack > 0:
+                    self.table.buyout(pid)       # 离桌自动卖出剩余筹码
+            except HandError:
+                pass
+            if p.seat is not None:
+                self.table.seat_owner.pop(p.seat, None)
+            self.table.players.pop(pid, None)
+        self.away.discard(pid)
+        self.pending_leave.discard(pid)
+        self.conns.pop(pid, None)
+        for k, v in list(self.keys.items()):
+            if v == pid:
+                self.keys.pop(k, None)
+        beta_event("leave_room", table=self.id, pid=pid, name=name)
+
+    async def leave_room(self, conn: Conn) -> None:
+        pid = conn.pid
+        if pid is None:
+            return
+        in_hand = self.hand is not None and pid in self.hand.players
+        if in_hand:
+            hp = self.hand.players[pid]
+            if self.hand.state == "rit" and hp.rit_choice is None:
+                self.hand.set_rit(pid, False)
+            elif not hp.folded:
+                self.hand.force_fold(pid)
+        if self.conns.get(pid) is conn:
+            self.conns.pop(pid, None)
+        conn.room = None
+        conn.pid = None
+        for k, v in list(self.keys.items()):
+            if v == pid:
+                self.keys.pop(k, None)
+        p = self.table.players.get(pid)
+        if in_hand:
+            # 本手尚未结算,等本手结束后自动卖码并移除座位
+            self.pending_leave.add(pid)
+            self.away.add(pid)
+            if p is not None:
+                p.sitting_out = True
+            if self.hand is not None and self.hand.state == "done":
+                await self._finish_hand()
+            elif self.hand is not None:
+                await self.after_action()
+            else:
+                await self.broadcast()
+        else:
+            self._remove_player(pid)
+        await self.broadcast()
+        beta_event("leave_room_pending" if in_hand else "leave_room",
+                   table=self.id, pid=pid)
+
     def show_card(self, pid: int, card) -> None:
         now = time.time()
         if not self.last_hole or now > self.show_deadline:
@@ -884,6 +971,8 @@ class Room:
                     raise HandError("仅房主可结束游戏")
                 await self.end_game()
                 return
+            elif kind == "away":
+                await self.set_away(pid, bool(msg.get("on")))
             elif kind == "show_card":
                 self.show_card(pid, msg.get("card"))
             elif kind == "config":
@@ -1014,6 +1103,13 @@ class Lobby:
             await room.refresh_prev_day()
             room.join(conn)
             await room.broadcast()
+            return
+        if kind == "leave_room":
+            room = conn.room
+            if room is None:
+                raise HandError("尚未加入牌桌")
+            await room.leave_room(conn)
+            await self.send_lobby(conn)
             return
         if kind == "leave_table":
             room = conn.room

@@ -51,6 +51,10 @@
 <div id="tableView" class="hidden">
   <header class="topbar">
     <div class="brand">♠ <span>YGEPN</span><em class="beta-tag">Beta</em></div>
+    <div class="table-left-actions">
+      <button class="tbtn" id="awayBtn">暂离</button>
+      <button class="tbtn" id="leaveGameBtn">离开</button>
+    </div>
     <div class="table-meta">
       <span id="tableId" class="tid"></span>
       <span id="sessionPill" class="pill"></span>
@@ -62,8 +66,8 @@
     <button class="tbtn" id="ledgerBtn">账本</button>
     <button class="tbtn" id="chipBtn">筹码</button>
     <button class="tbtn" id="adminBtn" hidden>设置</button>
-    <button class="tbtn" id="leaveBtn">离开</button>
   </header>
+
 
   <div class="table-stage" id="tableStage">
     <div class="felt">
@@ -100,15 +104,37 @@
   </div>
 </div>
 
+<!-- 玩家信息 -->
+<div class="dlg-mask" id="playerMask" hidden>
+  <div class="dlg player-dlg">
+    <div class="player-head">
+      <div class="player-avatar" id="playerAvatar"></div>
+      <div class="player-head-info">
+        <h2 id="playerName" class="no-i18n"></h2>
+        <p class="player-sig no-i18n" id="playerSig"></p>
+      </div>
+    </div>
+    <div class="radar-grid">
+      <div class="radar-box"><h3>数据雷达</h3><div id="dataRadar"></div></div>
+      <div class="radar-box"><h3>PNPP雷达</h3><div id="pnppRadar"></div></div>
+    </div>
+    <p class="up-hint" id="playerHint"></p>
+    <div class="dlg-row">
+      <button class="btn text" id="playerClose">关闭</button>
+    </div>
+  </div>
+</div>
+
 <!-- 本桌账本 -->
 <div class="dlg-mask" id="ledgerMask" hidden>
   <div class="dlg ledger-dlg">
     <h2>本桌账本</h2>
-    <div class="ledger-head">
-      <span>玩家</span><span>买入</span><span>卖出</span><span>码量</span><span>总盈利</span>
+    <div class="ledger-scroll">
+      <div class="ledger-head">
+        <span>玩家</span><span>买入</span><span>卖出</span><span>码量</span><span>总盈利</span>
+      </div>
+      <div class="ledger-list" id="ledgerList"></div>
     </div>
-    <div class="ledger-list" id="ledgerList"></div>
-    <p class="up-hint">盈利 = 卖出 + 码量 - 买入</p>
     <div class="dlg-row">
       <button class="btn text" id="ledgerClose">关闭</button>
     </div>

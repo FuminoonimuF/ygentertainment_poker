@@ -187,18 +187,18 @@ body {
 .card .cr {
   position: absolute; left: 3px; top: 1px; line-height: 1;
   font-family: "Abril Fatface", "Times New Roman", cursive, serif;
-  font-weight: 400; font-size: 14px; letter-spacing: -.03em;
+  font-weight: 400; font-size: 20px; letter-spacing: -.03em;
 }
 .card .cs {
   position: absolute; right: 3px; bottom: 1px; left: auto; top: auto;
   transform: none; line-height: 1;
   font-family: "Abril Fatface", "Segoe UI Symbol", "Noto Sans Symbols", serif;
-  font-weight: 400; font-size: 15px;
+  font-weight: 400; font-size: 21px;
 }
 .card.red { color: #cf2f2f; }
 .card.mini { width: 28px; height: 40px; border-radius: 5px; }
-.card.mini .cr { font-size: 9px; left: 2px; top: 0; }
-.card.mini .cs { font-size: 11px; right: 2px; bottom: 0; }
+.card.mini .cr { font-size: 14px; left: 2px; top: 0; }
+.card.mini .cs { font-size: 15px; right: 2px; bottom: 0; }
 .card.back {
   background:
     repeating-linear-gradient(45deg, rgba(255,255,255,.16) 0 2px, transparent 2px 8px),
@@ -405,8 +405,8 @@ body {
   .seat .av { width: 46px; height: 46px; font-size: 18px; }
   .seat .st { font-size: 13px; }
   .card { width: 48px; height: 68px; }
-  .card .cr { font-size: 17px; }
-  .card .cs { font-size: 19px; }
+  .card .cr { font-size: 23px; }
+  .card .cs { font-size: 24px; }
   .card.mini { width: 30px; height: 42px; }
   .card.mini .cr { font-size: 13px; }
   .card.mini .cs { font-size: 19px; }
@@ -421,8 +421,8 @@ body {
   .seat .st { font-size: 10.5px; }
   .seat .hole { gap: 1px; }
   .card { width: 38px; height: 54px; border-radius: 5px; }
-  .card .cr { font-size: 13px; left: 3px; top: 1px; }
-  .card .cs { font-size: 15px; }
+  .card .cr { font-size: 19px; left: 3px; top: 1px; }
+  .card .cs { font-size: 20px; }
   .card.mini { width: 20px; height: 28px; border-radius: 4px; }
   .card.mini .cr { font-size: 9px; left: 2px; top: 0; }
   .card.mini .cs { font-size: 13px; }
@@ -469,8 +469,8 @@ body {
 }
 .board.two-runs { flex-direction: column; gap: 4px; }
 .board.two-runs .card { width: 36px; height: 52px; border-radius: 5px; }
-.board.two-runs .card .cr { font-size: 12px; left: 3px; top: 1px; }
-.board.two-runs .card .cs { font-size: 14px; }
+.board.two-runs .card .cr { font-size: 18px; left: 3px; top: 1px; }
+.board.two-runs .card .cs { font-size: 19px; }
 .run-tag {
   width: 15px; height: 15px; border-radius: 50%;
   background: rgba(0,0,0,.35); color: rgba(255,255,255,.85);
@@ -683,12 +683,13 @@ body {
   grid-template-columns: minmax(76px, 1.6fr) repeat(4, minmax(52px, 1fr));
   gap: 4px; align-items: center;
 }
+.ledger-scroll { max-height: 54vh; overflow-y: auto; margin-top: 2px; }
 .ledger-head {
-  font-size: 10.5px; color: var(--ink2); padding: 5px 4px;
+  font-size: 10.5px; color: var(--ink2); padding: 6px 4px;
   border-bottom: 1px solid var(--line); position: sticky; top: 0;
   background: var(--surface); z-index: 1;
 }
-.ledger-list { max-height: 54vh; overflow-y: auto; margin-top: 2px; }
+.ledger-list { margin-top: 0; }
 .ledger-row {
   font-size: 11.5px; padding: 6px 4px;
   border-bottom: 1px solid rgba(255,255,255,.05);
@@ -708,6 +709,49 @@ body {
 @media (max-width: 560px) {
   .tbtn { padding: 5px 6px; font-size: 11px; }
 }
-@media (max-width: 380px) {
+@media (max-width: 430px) {
   .brand .beta-tag { display: none; }
 }
+
+/* ---------- 暂离 / 离开 / 玩家信息 / 预输入 ---------- */
+#tableView { position: relative; }
+.table-left-actions { display: flex; gap: 4px; flex: 0 0 auto; }
+.table-left-actions .tbtn { padding: 5px 6px; font-size: 11px; }
+.table-left-actions .tbtn.active { border-color: var(--gold); color: var(--gold); }
+.seat.away .pbox, .seat.away .av { opacity: .5; }
+.away-badge {
+  position: absolute; left: 50%; top: -9px; transform: translateX(-50%);
+  z-index: 6; font-size: 9px; font-weight: 800; border-radius: 999px;
+  padding: 1px 6px; background: #6b7280; color: #fff;
+  box-shadow: 0 0 8px rgba(0,0,0,.4);
+}
+.seat .av { cursor: pointer; }
+.act.pre {
+  outline: 2px solid var(--gold);
+  box-shadow: 0 0 10px rgba(240,194,78,.55);
+}
+.player-dlg { width: min(640px, 100%); }
+.player-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.player-avatar {
+  width: 66px; height: 66px; border-radius: 50%; overflow: hidden;
+  background: #244d7c; color: #d3e3fd; flex: 0 0 auto;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px; font-weight: 700; border: 2px solid var(--line);
+}
+.player-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.player-head-info { min-width: 0; }
+.player-head-info h2 { margin: 0; font-size: 18px; }
+.player-sig {
+  margin: 4px 0 0; font-size: 12px; color: var(--ink2);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.radar-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+.radar-box { background: var(--surface2); border-radius: 10px; padding: 6px 4px; }
+.radar-box h3 { font-size: 12px; color: var(--ink2); margin: 2px 4px 4px; font-weight: 600; }
+.rd-svg { width: 100%; height: auto; display: block; }
+@media (max-width: 520px) {
+  .radar-grid { grid-template-columns: 1fr; }
+}
+
+/* 9+ 人:头像在外的径向排布,手牌/下注向内收 */
+.seat .hole-wrap { transform: translate(var(--hx, 0px), var(--hy, 0px)); }

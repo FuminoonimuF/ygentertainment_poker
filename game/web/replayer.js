@@ -368,6 +368,7 @@
       if (p.hole.length && reveal) {
         hole = `<div class="hole">` + p.hole.map((c) => cardHtml(c, true)).join("") + `</div>`;
       }
+      const holeHtml = hole ? `<div class="hole-wrap">${hole}</div>` : "";
       el.classList.toggle("has-cards", p.hole.length > 0);
       const av = escapeHtml((p.name || "?").slice(0, 1).toUpperCase());
       el.innerHTML =
@@ -379,18 +380,48 @@
         `<div class="info"><div class="nm" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div>` +
         `<div class="st">${fmt(p.stack)}</div></div>` +
         `</div>` +
-        hole;
+        holeHtml;
     });
+    if (f.players.length >= 9) {
+      const stage = $("#tableStage");
+      const w = (stage && stage.clientWidth) || 390;
+      const h = (stage && stage.clientHeight) || 560;
+      f.players.forEach((p) => {
+        if (!p.hole.length || !(f.reveal || f.resultText)) return;
+        const cp = posMap.get(p.pid) || { left: 50, top: 50 };
+        const sx = cp.left / 100 * w, sy = cp.top / 100 * h;
+        const dx = sx - w / 2, dy = sy - h / 2;
+        const len = Math.hypot(dx, dy) || 1;
+        const wrapEl = seatEls.get(p.pid)?.querySelector(".hole-wrap");
+        if (wrapEl) {
+          wrapEl.style.setProperty("--hx", `${(-dx / len * 70).toFixed(1)}px`);
+          wrapEl.style.setProperty("--hy", `${(-dy / len * 70 - 19.5).toFixed(1)}px`);
+        }
+      });
+    }
     seatEls.forEach((el, pid) => {
       if (!seen.has(pid)) { el.remove(); seatEls.delete(pid); }
     });
 
     // 下注(桌内)
+    const stageEl = $("#tableStage");
+    const sw = (stageEl && stageEl.clientWidth) || 390;
+    const sh = (stageEl && stageEl.clientHeight) || 560;
+    const nPlayers = f.players.length;
     $("#rpBets").innerHTML = f.players.filter((p) => p.bet > 0).map((p) => {
       const pos = posMap.get(p.pid);
       if (!pos) return "";
-      const left = 50 + (pos.left - 50) * 0.52;
-      const top = 50 + (pos.top - 50) * 0.52;
+      let left, top;
+      if (nPlayers >= 9) {
+        const sx = pos.left / 100 * sw, sy = pos.top / 100 * sh;
+        const dx = sx - sw / 2, dy = sy - sh / 2;
+        const len = Math.hypot(dx, dy) || 1;
+        left = (sx - dx / len * 115) / sw * 100;
+        top = (sy - dy / len * 115) / sh * 100;
+      } else {
+        left = 50 + (pos.left - 50) * 0.72;
+        top = 50 + (pos.top - 50) * 0.72;
+      }
       return `<span class="bet-chip" style="left:${left.toFixed(2)}%;top:${top.toFixed(2)}%">` +
         `${fmt(p.bet)}</span>`;
     }).join("");

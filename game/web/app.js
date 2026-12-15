@@ -27,6 +27,8 @@
   let raiseLimits = null;
   let cloth = { type: "none", value: "", opacity: 0 };
   let showChoices = [];
+  let preAction = null;
+  let preHand = "";
   let soundsReady = false;
   let soundHand = "";
   let soundAction = "";
@@ -412,12 +414,26 @@
   /* 下注显示在牌桌内:座位到中心的 60% 处 */
   function betPositions(seatList) {
     const seats = seatPositionsFor(seatList);
+    const n = (seatList || []).length;
+    const stage = $("#tableStage");
+    const w = (stage && stage.clientWidth) || 390;
+    const h = (stage && stage.clientHeight) || 560;
     const map = new Map();
     seats.forEach((p, seat) => {
-      map.set(seat, {
-        left: 50 + (p.left - 50) * 0.52,
-        top: 50 + (p.top - 50) * 0.52,
-      });
+      if (n >= 9) {
+        const sx = p.left / 100 * w, sy = p.top / 100 * h;
+        const dx = sx - w / 2, dy = sy - h / 2;
+        const len = Math.hypot(dx, dy) || 1;
+        map.set(seat, {
+          left: (sx - (dx / len) * 115) / w * 100,
+          top: (sy - (dy / len) * 115) / h * 100,
+        });
+      } else {
+        map.set(seat, {
+          left: 50 + (p.left - 50) * 0.72,
+          top: 50 + (p.top - 50) * 0.72,
+        });
+      }
     });
     return map;
   }
@@ -536,14 +552,19 @@
       el.classList.toggle("out", !!s.sitting_out && !s.in_hand);
       el.classList.toggle("has-cards", !!s.hole.length);
       el.classList.toggle("winner", winPids.has(s.pid));
+      el.classList.toggle("away", !!s.away);
+      el.dataset.identity = s.identity || "";
+      el.dataset.name = s.name || "";
+      el.dataset.avatar = s.avatar || "";
       const av = s.avatar ? `<img src="${absFlask(s.avatar)}">` :
         escapeHtml((s.name || "?").slice(0, 1).toUpperCase());
       const hole = s.hole && s.hole.length
         ? `<div class="hole">${s.hole.map((c) => cardHtml(c, true, false)).join("")}</div>`
         : (s.in_hand && !s.folded
           ? `<div class="hole">${backCards(2, true)}</div>` : "");
+      const holeHtml = hole ? `<div class="hole-wrap">${hole}</div>` : "";
       const key = [seat, s.pid, s.name, s.stack, s.folded, s.all_in,
-        s.is_me, s.sitting_out, s.in_hand, s.hole.join(","),
+        s.is_me, s.sitting_out, s.in_hand, s.hole.join(","), s.away,
         st.button === seat].join("|");
       if (el.dataset.key !== key) {
         el.dataset.key = key;
@@ -551,15 +572,31 @@
           `<span class="seat-no">${seat}</span>` +
           `${s.all_in ? '<span class="badge">ALL IN</span>' : ""}` +
           (st.button === seat ? '<span class="dealer">D</span>' : "") +
+          `${s.away ? '<span class="away-badge">AWAY</span>' : ""}` +
           `<div class="pbox">` +
           `<div class="av">${av}</div>` +
           `<div class="info"><div class="nm" title="${escapeHtml(s.name)}">${escapeHtml(s.name)}</div>` +
           `<div class="st">${fmtChips(s.stack)}</div></div>` +
           `</div>` +
-          hole;
+          holeHtml;
       } else {
         const stEl = el.querySelector(".st");
         if (stEl) stEl.textContent = fmtChips(s.stack);
+      }
+      if (list.length >= 9 && holeHtml) {
+        const stageEl = $("#tableStage");
+        const w = (stageEl && stageEl.clientWidth) || 390;
+        const h = (stageEl && stageEl.clientHeight) || 560;
+        const cp = posMap.get(seat) || { left: 50, top: 50 };
+        const sx = cp.left / 100 * w, sy = cp.top / 100 * h;
+        const dx = sx - w / 2, dy = sy - h / 2;
+        const len = Math.hypot(dx, dy) || 1;
+        const ux = dx / len, uy = dy / len;
+        const wrapEl = el.querySelector(".hole-wrap");
+        if (wrapEl) {
+          wrapEl.style.setProperty("--hx", `${(-ux * 70).toFixed(1)}px`);
+          wrapEl.style.setProperty("--hy", `${(-uy * 70 - 19.5).toFixed(1)}px`);
+        }
       }
     }
     seatEls.forEach((el, seat) => {
@@ -629,36 +666,100 @@
     }
   }
 
+  function actionClick(action) {
+    const st = STATE;
+    if (!st) return;
+    const me = st.seats.find((s) => s.pid === st.you);
+    if (!me || me.away || me.folded || me.all_in) return;
+    const dealing = boardView.shown < (st.board || []).length;
+    const myTurn = st.actor === st.you && st.hand_state === "betting" &&
+      st.legal && Object.keys(st.legal).length && !dealing;
+    if (myTurn) {
+      if (action === "check" && !st.legal.check) return;
+      if (action === "call" && !st.legal.call) return;
+      send({ t: "action", action });
+      preAction = null;
+      renderActions(st);
+      return;
+    }
+    if (st.hand_state === "betting" && me.in_hand) {
+      preAction = preAction === action ? null : action;
+      renderActions(st);
+    }
+  }
+
   function renderActions(st) {
     const dealing = boardView.shown < (st.board || []).length;
+    const me = st.seats.find((s) => s.pid === st.you);
+    const meAway = !!(me && me.away);
+    const inHand = !!(me && me.in_hand && !me.folded && !me.all_in);
     const mine = st.actor === st.you && st.hand_state === "betting" &&
       st.legal && Object.keys(st.legal).length;
+    if (st.hand_id !== preHand) { preHand = st.hand_id || ""; preAction = null; }
+    if (!inHand || meAway || st.hand_state !== "betting") preAction = null;
     const bFold = $("#actFold"), bCheck = $("#actCheck"),
       bCall = $("#actCall"), bRaise = $("#actRaise");
     [bFold, bCheck, bCall, bRaise].forEach((b) => (b.disabled = true));
     $("#raiseWrap").hidden = true;
     $("#waitLabel").textContent = "";
+    let preSent = false, preFailed = false;
     if (mine && !dealing) {
       const legal = st.legal;
-      bFold.disabled = false;
-      bCheck.disabled = !legal.check;
-      bCall.disabled = !legal.call;
-      bCall.textContent = legal.call ? `跟注 ${fmtChips(legal.call)}` : "跟注";
-      bRaise.disabled = !legal.raise;
-      if (legal.raise) {
-        bRaise.onclick = () => {
-          raiseLimits = { min: legal.raise.min_to, max: legal.raise.max_to };
-          const sl = $("#raiseSlider");
-          const inp = $("#raiseInput");
-          sl.min = inp.min = raiseLimits.min;
-          sl.max = inp.max = raiseLimits.max;
-          sl.value = inp.value = raiseLimits.min;
-          $("#raiseWrap").hidden = false;
-          $("#raiseHint").hidden = false;
-          $("#raiseHint").textContent =
-            `最小加注至 ${fmtChips(raiseLimits.min)} · 最大 ${fmtChips(raiseLimits.max)}(全下)`;
-        };
+      if (preAction) {
+        let act = preAction, ok = false;
+        if (act === "fold") ok = true;
+        else if (act === "check" && legal.check) ok = true;
+        else if (act === "call" && legal.call) ok = true;
+        else if (act === "call" && legal.check) { act = "check"; ok = true; }
+        if (ok) {
+          send({ t: "action", action: act });
+          preSent = true;
+        } else {
+          preFailed = true;
+        }
+        preAction = null;
       }
+      if (!preSent) {
+        bFold.disabled = false;
+        bCheck.disabled = !legal.check;
+        bCall.disabled = !legal.call;
+        bCall.textContent = legal.call ? `跟注 ${fmtChips(legal.call)}` : "跟注";
+        bRaise.disabled = !legal.raise;
+        if (legal.raise) {
+          bRaise.onclick = () => {
+            raiseLimits = { min: legal.raise.min_to, max: legal.raise.max_to };
+            const sl = $("#raiseSlider");
+            const inp = $("#raiseInput");
+            sl.min = inp.min = raiseLimits.min;
+            sl.max = inp.max = raiseLimits.max;
+            sl.value = inp.value = raiseLimits.min;
+            $("#raiseWrap").hidden = false;
+            $("#raiseHint").hidden = false;
+            $("#raiseHint").textContent =
+              `最小加注至 ${fmtChips(raiseLimits.min)} · 最大 ${fmtChips(raiseLimits.max)}(全下)`;
+          };
+        }
+      }
+    } else if (st.hand_state === "betting" && inHand && !meAway && !dealing) {
+      // 预输入:未轮到时可提前选择 弃牌/过牌/跟注(互斥)
+      bFold.disabled = false;
+      bCheck.disabled = false;
+      bCall.disabled = false;
+      bRaise.disabled = true;
+      bCheck.textContent = tt("过牌");
+      bCall.textContent = tt("跟注");
+    }
+    if (meAway) {
+      [bFold, bCheck, bCall, bRaise].forEach((b) => (b.disabled = true));
+      preAction = null;
+    }
+    bFold.classList.toggle("pre", !mine && preAction === "fold");
+    bCheck.classList.toggle("pre", !mine && preAction === "check");
+    bCall.classList.toggle("pre", !mine && preAction === "call");
+    const awayBtn = $("#awayBtn");
+    if (awayBtn) {
+      awayBtn.textContent = meAway ? tt("回座") : tt("暂离");
+      awayBtn.classList.toggle("active", meAway);
     }
 
     // 房主:右上角「开始/暂停/继续」+「结束」
@@ -681,14 +782,23 @@
     }
 
     const showBtn = $("#actShow");
-    const canShow = st.hand_state === "idle" &&
+    const canShow = !meAway && st.hand_state === "idle" &&
       (st.show_remaining || 0) > 0 &&
       (st.show_choices || []).length > 0;
     showChoices = canShow ? (st.show_choices || []) : [];
     showBtn.hidden = !canShow;
     if (!canShow) $("#showMask").hidden = true;
 
-    if (st.hand_state === "betting" && dealing) {
+    if (meAway) {
+      $("#waitLabel").textContent = "已暂离,点击「回座」返回牌桌";
+    } else if (preSent) {
+      $("#waitLabel").textContent = "已提交预输入…";
+    } else if (preAction) {
+      const names = { fold: "弃牌", check: "过牌", call: "跟注" };
+      $("#waitLabel").textContent = tt("预输入") + ": " + tt(names[preAction]);
+    } else if (preFailed) {
+      $("#waitLabel").textContent = "预输入不可用,请选择行动";
+    } else if (st.hand_state === "betting" && dealing) {
       $("#waitLabel").textContent = "发牌中…";
     } else if (st.hand_state === "betting" && st.actor && st.actor !== st.you) {
       const who = st.seats.find((s) => s.pid === st.actor);
@@ -709,7 +819,7 @@
         $("#waitLabel").textContent = "游戏已暂停,点击右上角「继续」恢复";
       }
     }
-    if (st.hand_state === "idle" && (st.show_remaining || 0) > 0 &&
+    if (!meAway && st.hand_state === "idle" && (st.show_remaining || 0) > 0 &&
         (st.show_choices || []).length > 0) {
       $("#waitLabel").textContent = `本手结束 · 可在 ${Math.ceil(st.show_remaining)}s 内 Show 底牌`;
     }
@@ -801,6 +911,103 @@
     $("#chipHint").textContent =
       `单次买入 ≥ ${fmtChips(st.settings.min_buy)};补齐/卖出均受房主设置约束;` +
       "对局进行中不可操作筹码。";
+    loc($("#chipMask"));
+  }
+
+  /* ---------------- 玩家资料 / 雷达 ---------------- */
+  function radarSvg(axes, color) {
+    if (!axes || !axes.length) return "";
+    const n = axes.length, cx = 110, cy = 106, R = 64;
+    const pt = (i, r) => {
+      const a = -Math.PI / 2 + i * 2 * Math.PI / n;
+      return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+    };
+    let g = "";
+    [0.25, 0.5, 0.75, 1].forEach((f) => {
+      g += `<polygon points="${axes.map((_, i) => pt(i, R * f).join(",")).join(" ")}" ` +
+        `fill="none" stroke="rgba(255,255,255,.14)" stroke-width="1"/>`;
+    });
+    axes.forEach((_, i) => {
+      const [x, y] = pt(i, R);
+      g += `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" ` +
+        `stroke="rgba(255,255,255,.12)" stroke-width="1"/>`;
+    });
+    const dataPts = axes.map((a, i) =>
+      pt(i, R * Math.max(0.04, Math.min(100, Number(a.value) || 0) / 100)));
+    g += `<polygon points="${dataPts.map((p) => p.join(",")).join(" ")}" ` +
+      `fill="${color}" fill-opacity="0.20" stroke="${color}" stroke-width="2" ` +
+      `stroke-linejoin="round"/>`;
+    dataPts.forEach((p) => {
+      g += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.6" fill="${color}"/>`;
+    });
+    axes.forEach((a, i) => {
+      const [x, y] = pt(i, R + 18);
+      const anchor = Math.abs(x - cx) < 12 ? "middle" : (x > cx ? "start" : "end");
+      g += `<text x="${x.toFixed(1)}" y="${(y - 1).toFixed(1)}" ` +
+        `text-anchor="${anchor}" font-size="9.5" font-weight="700" fill="#fff">` +
+        `${escapeHtml(a.name)}</text>`;
+      g += `<text x="${x.toFixed(1)}" y="${(y + 10).toFixed(1)}" ` +
+        `text-anchor="${anchor}" font-size="9" fill="#a9b3bd">` +
+        `${Math.round(Number(a.value) || 0)}</text>`;
+    });
+    return `<svg class="rd-svg" viewBox="0 0 220 220">${g}</svg>`;
+  }
+
+  let playerReq = 0;
+  function openPlayer(identity, name, avatar) {
+    const req = ++playerReq;
+    $("#playerMask").hidden = false;
+    $("#playerName").textContent = name || "";
+    $("#playerSig").textContent = "";
+    $("#playerHint").textContent = tt("加载中…");
+    $("#dataRadar").innerHTML = "";
+    $("#pnppRadar").innerHTML = "";
+    const av = $("#playerAvatar");
+    if (avatar) av.innerHTML = `<img src="${escapeHtml(absFlask(avatar))}">`;
+    else av.textContent = (name || "?").slice(0, 1).toUpperCase();
+    loc($("#playerMask"));
+    if (!identity) { $("#playerHint").textContent = tt("暂无数据"); return; }
+    const base = location.port === "8001"
+      ? `${location.protocol}//${location.hostname}:8787` : "";
+    const get = (u) => fetch(base + u, { credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    Promise.all([
+      get(`/api/player/${encodeURIComponent(identity)}`),
+      get(`/api/rank/${encodeURIComponent(identity)}`),
+    ]).then(([prof, rank]) => {
+      if (req !== playerReq || $("#playerMask").hidden) return;
+      if (prof) {
+        if (prof.avatar_url) av.innerHTML = `<img src="${escapeHtml(absFlask(prof.avatar_url))}">`;
+        $("#playerSig").textContent = prof.signature || tt("暂无签名");
+        const career = prof.career || {};
+        const defs = [
+          ["vpip_pct", 80, "VPIP"], ["pfr_pct", 60, "PFR"],
+          ["threebet_pct", 20, "3Bet"], ["af", 5, "AF"],
+          ["cbet_pct", 90, "CBet"], ["wtsd_pct", 50, "WTSD"],
+          ["wsd_pct", 100, "W$SD"],
+        ];
+        const dataAxes = defs.map(([k, cap, label]) => {
+          const raw = career[k];
+          const v = raw == null ? 0 : Math.max(0, Math.min(100, raw / cap * 100));
+          return { name: label, value: v };
+        });
+        $("#dataRadar").innerHTML = radarSvg(dataAxes, "#2fae66");
+        if (rank && rank.axes && rank.axes.length) {
+          const pnppAxes = rank.axes.map((a) => ({
+            name: a.name, value: Number(a.value) || 0,
+          }));
+          $("#pnppRadar").innerHTML = radarSvg(pnppAxes, "#f0c24e");
+        } else {
+          $("#pnppRadar").innerHTML = `<p class="up-hint">${escapeHtml(tt("暂无 PNPP 数据"))}</p>`;
+        }
+        $("#playerHint").textContent = "";
+      } else {
+        $("#playerHint").textContent = tt("暂无数据");
+        $("#dataRadar").innerHTML = `<p class="up-hint">${escapeHtml(tt("暂无数据"))}</p>`;
+        $("#pnppRadar").innerHTML = `<p class="up-hint">${escapeHtml(tt("暂无数据"))}</p>`;
+      }
+      loc($("#playerMask"));
+    });
   }
 
   /* ---------------- 本桌账本 ---------------- */
@@ -909,20 +1116,39 @@
       pendingTable = id;
       send({ t: "join", table: id });
     };
-    $("#leaveBtn").onclick = () => {
-      send({ t: "leave_table" });
+    $("#seats").onclick = (e) => {
+      const av = e.target.closest(".seat .av");
+      if (!av) return;
+      const seat = av.closest(".seat");
+      if (!seat) return;
+      openPlayer(seat.dataset.identity, seat.dataset.name, seat.dataset.avatar);
+    };
+    $("#playerClose").onclick = () => ($("#playerMask").hidden = true);
+    $("#playerMask").onclick = (e) => {
+      if (e.target === e.currentTarget) $("#playerMask").hidden = true;
+    };
+    $("#awayBtn").onclick = () => {
+      const st = STATE;
+      if (!st) return;
+      const me = st.seats.find((s) => s.pid === st.you);
+      if (!me) return;
+      send({ t: "away", on: !me.away });
+    };
+    $("#leaveGameBtn").onclick = () => {
+      send({ t: "leave_room" });
       inTable = false;
       STATE = null;
       currentTable = null;
       pendingTable = null;
+      preAction = null;
       setTableUrl(null);
       showLobby();
       renderLobby();
       setTimeout(() => send({ t: "list" }), 200);
     };
-    $("#actFold").onclick = () => send({ t: "action", action: "fold" });
-    $("#actCheck").onclick = () => send({ t: "action", action: "check" });
-    $("#actCall").onclick = () => send({ t: "action", action: "call" });
+    $("#actFold").onclick = () => actionClick("fold");
+    $("#actCheck").onclick = () => actionClick("check");
+    $("#actCall").onclick = () => actionClick("call");
     $("#raiseSlider").oninput = (e) => {
       $("#raiseInput").value = e.target.value;
     };

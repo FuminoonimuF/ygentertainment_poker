@@ -187,6 +187,31 @@
     ["等待", "Waiting", "待機"],
     ["行动", "act", "アクション"],
     ["开始下一手", "Start next hand", "次のハンドを開始"],
+    ["已暂离,点击「回座」返回牌桌", "Away. Tap Return to sit back in.", "離席中。「戻る」で着席に戻ります。"],
+    ["已暂离", "Away", "離席中"],
+    ["预输入不可用,请选择行动", "Pre-action unavailable; choose an action.", "プリアクション不可。アクションを選択してください。"],
+    ["预输入", "Pre-action", "プリアクション"],
+    ["已提交预输入…", "Pre-action submitted…", "プリアクションを送信しました…"],
+    ["回座", "Return", "戻る"],
+    ["暂离", "Away", "離席"],
+    ["玩家信息", "Player info", "プレイヤー情報"],
+    ["数据雷达", "Data radar", "データレーダー"],
+    ["PNPP雷达", "PNPP radar", "PNPPレーダー"],
+    ["加载中…", "Loading…", "読み込み中…"],
+    ["暂无数据", "No data", "データなし"],
+    ["暂无签名", "No signature", "署名なし"],
+    ["暂无 PNPP 数据", "No PNPP data", "PNPPデータなし"],
+    ["盈利", "Profit", "収益"],
+    ["攻击", "Aggression", "攻撃"],
+    ["摊牌", "Showdown", "ショーダウン"],
+    ["选牌", "Selection", "カード選択"],
+    ["稳定", "Consistency", "安定"],
+    ["经验", "Experience", "経験"],
+    ["买入/卖出金额", "Buy-in / cash-out amount", "バイイン/キャッシュアウト額"],
+    ["单次买入 ≥ ", "Min buy-in ≥ ", "1回のバイイン ≥ "],
+    ["补齐/卖出均受房主设置约束;", "Top-ups and cash-outs follow the host limits;", "追加バイイン/キャッシュアウトはホスト設定に従います;"],
+    ["对局进行中不可操作筹码。", "Chips cannot be changed during a hand.", "ハンド中はチップ操作できません。"],
+    ["上限", "Cap", "上限"],
     ["盈利 = 卖出 + 码量 - 买入", "Profit = cash-out + stack - buy-in", "損益 = キャッシュアウト + チップ - バイイン"],
     ["本桌账本", "Table ledger", "このテーブルの台帳"],
     ["总盈利", "Profit", "損益"],
@@ -231,7 +256,7 @@
     return out;
   }
 
-  const SKIP = new Set(["nm", "st", "seat-no", "tid", "tc-id", "timer", "bet-chip", "pot", "lg-name"]);
+  const SKIP = new Set(["nm", "st", "seat-no", "tid", "tc-id", "timer", "bet-chip", "pot", "lg-name", "no-i18n"]);
 
   function localizeNode(node) {
     if (node.nodeType === 3) {
