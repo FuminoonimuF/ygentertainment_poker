@@ -40,7 +40,34 @@ python3 -m unittest discover -s game/tests -v
 
 # 200 手模拟(浅筹码演示跑马;日志输出 JSON)
 python3 -m game.sim.simulate --hands 200 --players 5 --bb 10 --stack-bb 12
+
+# 实时服务(默认 8001;依赖 fastapi/uvicorn/websockets)
+python3 -m pip install -r game/requirements.txt
+./game/run.sh            # 或 PORT=8001 ./game/run.sh
+
+# WebSocket 冒烟测试(两名客户端打完整一手,校验筹码守恒)
+python3 game/tests/ws_smoke.py
 ```
+
+访问 `http://101.34.67.45:8001/`;App 内入口:悬浮菜单 →「自研牌桌 Beta」。
+
+## P1 现状(beta)
+
+- **实时服务** `game/server.py`:FastAPI + WebSocket,单房间;行动计时 30s(超时自动
+  过牌/弃牌,离线玩家同样按超时处理);断线后按昵称重新入座;
+- **身份**:浏览器/App 携带 `pn_admin` Cookie(端口无关),服务端调 `/api/me` 验证,
+  自动使用看板账号、头像与身份;未登录可用游客昵称;
+- **自助筹码**:面板内买入/卖出(累计买入受房主 `buy_cap` 限制);对局进行中禁止操作;
+- **机器人**:任何在座玩家可添加(beta 放宽),自动行动/自动补码,便于单人测试;
+- **跑马**:全下未完牌时弹窗,全员同意才发两次(动画展示两轮牌面);
+- **座位**:房主「按昨日收益排座」拉取 `/api/seats` 重新分配(≤12);
+- **账本与日志**:每手结束按引擎账本口径结算,并将原生手牌 JSON 追加到
+  `game/data/rooms/main-YYYYMMDD.jsonl`(P4 接入库与看板);
+- **界面**:移动端优先牌桌(环绕座位、发牌/翻牌动画、行动计时、底池、两轮牌面、
+  行动面板、筹码/设置/跑马弹窗),宽屏自适应。
+
+**已知限制**:单房间、HTTP(未上 WSS)、无观战/多桌、语音仍需在 App 内使用 Agora;
+正式上线前需 Nginx 反代 + WSS + systemd 守护 + 数据入库适配(P4/P5)。
 
 实测:200 手 / 9 手触发跑马两次 / 每手筹码守恒 / 结算净额恒为 0。
 
