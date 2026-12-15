@@ -307,6 +307,23 @@ public class PlayerProfileActivity extends Activity {
             content.addView(hcard);
         }
 
+        /* ---- 数据雷达(七维:VPIP/PFR/3Bet/AF/CBet/WTSD/W$SD) ---- */
+        content.addView(sectionTitle("数据雷达"));
+        LinearLayout statRadarCard = card();
+        StatRadarView statRadar = new StatRadarView(this);
+        statRadarCard.addView(statRadar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(280)));
+        statRadar.setStats(StatRadarView.fromCareer(career));
+        TextView rnote = new TextView(this);
+        rnote.setText("按常见上限归一化:VPIP 80 / PFR 60 / 3Bet 20 / AF 5 / " +
+                "CBet 90 / WTSD 50 / W$SD 100");
+        rnote.setTextSize(10.5f);
+        rnote.setTextColor(0xFF6F7683);
+        rnote.setLineSpacing(0, 1.3f);
+        rnote.setPadding(0, dp(6), 0, 0);
+        statRadarCard.addView(rnote);
+        content.addView(statRadarCard);
+
         /* ---- 近期评价 ---- */
         content.addView(sectionTitle("近期评价"));
         LinearLayout adviceCard = card();

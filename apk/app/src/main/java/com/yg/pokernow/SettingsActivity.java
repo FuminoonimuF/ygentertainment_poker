@@ -19,6 +19,8 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONObject;
+
 /**
  * 个人设置:修改密码 / 登出,逻辑与看板一致
  * (POST /api/change_password 验旧密码;POST /api/logout 清会话)。
@@ -165,6 +167,17 @@ public class SettingsActivity extends Activity {
             final String sig = me.optString("signature", "");
             final String av = me.optString("avatar_url", "");
             final String crop = me.optString("avatar_crop", "");
+            String ident = me.optString("identity", "");
+            if (ident.isEmpty()) {
+                String un = me.optString("username", Session.username());
+                ident = un == null ? "" : un.toLowerCase(java.util.Locale.ROOT);
+            }
+            JSONObject player = null;
+            if (!ident.isEmpty()) {
+                player = getJson(MainActivity.SERVER + "/api/player/"
+                        + android.net.Uri.encode(ident));
+            }
+            final JSONObject fPlayer = player;
             main.post(() -> {
                 sigEt.setText(sig);
                 String url = av.isEmpty() ? null : MainActivity.SERVER + av;
@@ -175,8 +188,69 @@ public class SettingsActivity extends Activity {
                                 ((CircleMaskDrawable) d).start();
                             }
                         }));
+                buildRadar(fPlayer);
             });
         }).start();
+    }
+
+    /** 历史平均数据雷达(七维:VPIP/PFR/3Bet/AF/CBet/WTSD/W$SD) */
+    private void buildRadar(org.json.JSONObject player) {
+        LinearLayout box = findViewById(R.id.setRadarBox);
+        box.removeAllViews();
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(getDrawable(R.drawable.bg_card));
+        card.setPadding(dp(16), dp(14), dp(16), dp(14));
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        clp.topMargin = dp(16);
+        card.setLayoutParams(clp);
+
+        TextView title = new TextView(this);
+        title.setText("历史平均数据");
+        title.setTextSize(13);
+        title.setTextColor(0xFF8A919E);
+        card.addView(title);
+
+        org.json.JSONObject career = player == null ? null : player.optJSONObject("career");
+        if (career == null) {
+            TextView empty = new TextView(this);
+            empty.setText("暂无生涯数据");
+            empty.setTextSize(12.5f);
+            empty.setTextColor(0xFFB6BCC8);
+            empty.setPadding(0, dp(12), 0, dp(4));
+            card.addView(empty);
+        } else {
+            StatRadarView radar = new StatRadarView(this);
+            card.addView(radar, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(280)));
+            radar.setStats(StatRadarView.fromCareer(career));
+            TextView note = new TextView(this);
+            note.setText("按常见上限归一化:VPIP 80 / PFR 60 / 3Bet 20 / AF 5 / " +
+                    "CBet 90 / WTSD 50 / W$SD 100");
+            note.setTextSize(10.5f);
+            note.setTextColor(0xFF6F7683);
+            note.setLineSpacing(0, 1.3f);
+            note.setPadding(0, dp(6), 0, 0);
+            card.addView(note);
+        }
+        box.addView(card);
+    }
+
+    private static org.json.JSONObject getJson(String url) {
+        try {
+            java.net.HttpURLConnection c = (java.net.HttpURLConnection)
+                    new java.net.URL(url).openConnection();
+            c.setConnectTimeout(6000);
+            c.setReadTimeout(9000);
+            if (c.getResponseCode() != 200) return null;
+            org.json.JSONObject o = new org.json.JSONObject(
+                    Updater.readAll(c.getInputStream()));
+            c.disconnect();
+            return o;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private void pickAvatar() {
