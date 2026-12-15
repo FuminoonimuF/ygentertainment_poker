@@ -1,2 +1,5 @@
 sim/last_log.json
 __pycache__/
+
+# 对局日志(运行时数据,不入库)
+game/data/

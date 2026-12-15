@@ -54,6 +54,8 @@ public class MainActivity extends Activity {
     /** 自建服务器(看板 + 自动升级发布点);换机器/端口改这一处重编即可 */
     public static final String SERVER = "http://101.34.67.45:8787";
     public static final String DASHBOARD_URL = SERVER + "/ui/";
+    /** 自研德州牌桌(2.0 Beta):独立实时服务 */
+    public static final String TABLE_URL = "http://101.34.67.45:8001/";
     public static final String UPDATE_MANIFEST = SERVER + "/api/app/manifest";
     public static final String UPDATE_DOWNLOAD = SERVER + "/api/app/download";
 
@@ -482,6 +484,8 @@ public class MainActivity extends Activity {
         addSheetItem(box, d, R.drawable.ic_refresh, "刷新", () -> web.reload());
         addSheetItem(box, d, R.drawable.ic_dashboard, "看板",
                 () -> web.loadUrl(DASHBOARD_URL));
+        addSheetItem(box, d, R.drawable.ic_cards, "自研牌桌 Beta",
+                () -> web.loadUrl(TABLE_URL));
         addSheetItem(box, d, R.drawable.ic_seat, "座次",
                 () -> showSeatReminder(true));
         addSheetItem(box, d, R.drawable.ic_people, "语音", this::showVoiceInfo);

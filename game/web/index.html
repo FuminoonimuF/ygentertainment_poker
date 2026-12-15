@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>YGEPN 自研牌桌 Beta</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<!-- 入场 -->
+<div id="joinView" class="join">
+  <div class="join-card">
+    <div class="join-logo">♠</div>
+    <h1>YGEPN 自研牌桌</h1>
+    <p class="beta">Beta · 服务端权威 · 跑马两次 · 自助买卖</p>
+    <div id="joinUser" class="join-user"></div>
+    <input id="joinName" class="field" maxlength="14" placeholder="昵称(未登录时使用)">
+    <button id="joinBtn" class="btn primary block">进入牌桌</button>
+    <p class="join-hint" id="joinHint"></p>
+  </div>
+</div>
+
+<!-- 牌桌 -->
+<div id="tableView" class="hidden">
+  <header class="topbar">
+    <div class="brand">♠ <span>YGEPN 牌桌</span><em class="beta-tag">Beta</em></div>
+    <div class="room-info" id="roomInfo"></div>
+    <div class="spacer"></div>
+    <button class="tbtn" id="chipBtn">筹码</button>
+    <button class="tbtn admin-only" id="adminBtn" hidden>设置</button>
+    <button class="tbtn admin-only" id="botBtn" hidden>+机器人</button>
+  </header>
+
+  <div class="table-stage">
+    <div class="felt">
+      <div class="pot" id="potLabel"></div>
+      <div class="board" id="board"></div>
+      <div class="board-note" id="boardNote"></div>
+      <div class="result" id="resultBanner" hidden></div>
+    </div>
+    <div class="seats" id="seats"></div>
+  </div>
+
+  <div class="logbar" id="logBar"></div>
+
+  <div class="actionbar" id="actionBar">
+    <div class="act-buttons">
+      <button class="btn act" id="actFold">弃牌</button>
+      <button class="btn act" id="actCheck">过牌</button>
+      <button class="btn act" id="actCall">跟注</button>
+      <button class="btn act primary" id="actRaise">加注</button>
+    </div>
+    <div class="raise-wrap" id="raiseWrap" hidden>
+      <input type="range" id="raiseSlider" min="0" max="100" value="0">
+      <span class="raise-val" id="raiseVal">0</span>
+      <button class="btn primary" id="raiseConfirm">确认加注</button>
+    </div>
+    <div class="wait" id="waitLabel"></div>
+    <button class="btn primary block start-btn" id="startBtn">开始下一手</button>
+  </div>
+</div>
+
+<!-- 筹码面板 -->
+<div class="dlg-mask" id="chipMask" hidden>
+  <div class="dlg">
+    <h2>我的筹码</h2>
+    <div class="chip-rows" id="chipRows"></div>
+    <label class="fld"><span>金额</span>
+      <input id="chipAmount" class="field" type="number" min="1" placeholder="买入/卖出金额">
+    </label>
+    <div class="dlg-row">
+      <button class="btn text" id="chipClose">关闭</button>
+      <button class="btn outlined" id="chipOut">卖出(默认全部)</button>
+      <button class="btn primary" id="chipIn">买入</button>
+    </div>
+    <p class="up-hint" id="chipHint"></p>
+  </div>
+</div>
+
+<!-- 房主设置 -->
+<div class="dlg-mask" id="adminMask" hidden>
+  <div class="dlg">
+    <h2>房间设置(房主)</h2>
+    <label class="fld"><span>盲注 BB</span>
+      <select id="cfgBB" class="field">
+        <option value="5">5 / 10</option>
+        <option value="10" selected>10 / 20</option>
+        <option value="20">20 / 40</option>
+        <option value="50">50 / 100</option>
+      </select>
+    </label>
+    <label class="fld"><span>单人累计买入上限</span>
+      <input id="cfgCap" class="field" type="number" min="100" step="100">
+    </label>
+    <div class="dlg-row">
+      <button class="btn text" id="adminClose">关闭</button>
+      <button class="btn outlined" id="adminSeating">按昨日收益排座</button>
+      <button class="btn primary" id="adminApply">应用</button>
+    </div>
+    <p class="up-hint">注:设置在对局进行中不可修改;排座按前一日净盈亏降序(上限 12 人)。</p>
+  </div>
+</div>
+
+<!-- 跑马确认 -->
+<div class="dlg-mask" id="ritMask" hidden>
+  <div class="dlg dlg-sm">
+    <h2>跑马:是否发两次?</h2>
+    <p class="dlg-sub">全下后未发完公共牌。双方都同意才会发两次(每轮各分一半底池)。</p>
+    <div class="rit-status" id="ritStatus"></div>
+    <div class="dlg-row">
+      <button class="btn outlined" id="ritNo">只发一次</button>
+      <button class="btn primary" id="ritYes">同意发两次</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<audio id="sfx" preload="none"></audio>
+<script src="/static/app.js"></script>
+</body>
+</html>

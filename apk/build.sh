@@ -19,8 +19,8 @@ BUILD="$ROOT/build"
 DIST="$ROOT/dist"
 KS="$ROOT/keystore/pokernow.keystore"
 KS_PASS="${KS_PASS:-pokernow123}"
-VER_NAME="${VER_NAME:-1.9.2}"
-VER_CODE="${VER_CODE:-20}"
+VER_NAME="${VER_NAME:-2.0.0}"
+VER_CODE="${VER_CODE:-21}"
 VER_NOTES="${VER_NOTES:-}"
 LOCAL="${LOCAL:-0}"        # 1 = 只出本地产物,不发布
 # 客户端自动升级拉取点;SERVER_HOST 仅用于清单里的绝对地址提示
