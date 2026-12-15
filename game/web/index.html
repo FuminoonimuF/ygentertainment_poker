@@ -18,14 +18,14 @@
   </header>
 
   <div class="lobby-body">
-    <div id="nameCard" class="name-card" hidden>
-      <div class="join-logo">♠</div>
-      <h1>YGEPN 牌桌</h1>
-      <p class="beta">Beta · 多桌 · 跑马 · 前一日盈亏排座</p>
-      <p class="join-hint" id="joinHint">未登录:请输入昵称进入牌桌大厅</p>
-      <input id="joinName" class="field" maxlength="14" placeholder="昵称">
-      <button id="joinBtn" class="btn primary block">进入牌桌大厅</button>
-      <p class="join-hint">在 App 中登录看板账号后进入,可获得头像 / 身份 / 数据联动。</p>
+    <div id="loginBox" class="empty-box login-box" hidden>
+      <div class="empty-icon">♠</div>
+      <h2>请先登录</h2>
+      <p class="up-hint">牌桌需要使用 YGEPN 看板账号登录后进入。</p>
+      <input id="loginUser" class="field" maxlength="32" placeholder="用户名" autocomplete="username">
+      <input id="loginPass" class="field" type="password" maxlength="64" placeholder="密码" autocomplete="current-password">
+      <button id="loginBtn" class="btn primary big block">登录并进入牌桌</button>
+      <p class="up-hint login-err" id="loginErr"></p>
     </div>
 
     <div id="emptyBox" class="empty-box" hidden>

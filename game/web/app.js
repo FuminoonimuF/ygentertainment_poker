@@ -57,17 +57,70 @@
     } catch (e) { ME = {}; }
     const q = new URLSearchParams(location.search).get("table");
     if (q) pendingTable = q;
+    applySession();
+  }
+
+  /** 登录态决定显示大厅还是登录页;牌桌必须使用看板账号。 */
+  function applySession() {
     if (ME && ME.logged_in) {
       NAME = ME.username;
-      $("#nameCard").hidden = true;
       $("#lobbyUser").innerHTML = `已登录:<b>${escapeHtml(NAME)}</b>` +
         (ME.avatar_url ? ` <img src="${absFlask(ME.avatar_url)}">` : "");
+      $("#loginBox").hidden = true;
       $("#refreshBtn").hidden = false;
-      connect("");
-    } else {
-      $("#lobbyUser").textContent = "游客";
-      $("#joinName").value = localStorage.getItem("ygepn_name") || "";
-      $("#nameCard").hidden = false;
+      if (!ws || ws.readyState > 1) connect("");
+      return;
+    }
+    NAME = "";
+    inTable = false;
+    STATE = null;
+    currentTable = null;
+    $("#lobbyUser").textContent = "未登录";
+    $("#refreshBtn").hidden = true;
+    $("#loginBox").hidden = false;
+    $("#emptyBox").hidden = true;
+    $("#listBox").hidden = true;
+    showLobby();
+    if (ws) {
+      const old = ws;
+      ws = null;
+      try { old.close(); } catch (e) { /* ignore */ }
+    }
+  }
+
+  async function doLogin() {
+    const u = ($("#loginUser").value || "").trim();
+    const p = $("#loginPass").value || "";
+    const err = $("#loginErr");
+    err.textContent = "";
+    if (!u || !p) { err.textContent = "请输入用户名和密码"; return; }
+    const btn = $("#loginBtn");
+    btn.disabled = true;
+    btn.textContent = "登录中…";
+    try {
+      const r = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: u, password: p }),
+      });
+      let d = {};
+      try { d = await r.json(); } catch (e) { /* ignore */ }
+      if (!r.ok) {
+        err.textContent = d.error || ("登录失败 (HTTP " + r.status + ")");
+        return;
+      }
+      ME = await (await fetch("/api/me")).json();
+      if (!ME || !ME.logged_in) {
+        err.textContent = "登录状态异常,请重试";
+        return;
+      }
+      $("#loginPass").value = "";
+      applySession();
+    } catch (e) {
+      err.textContent = "网络错误,请重试";
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "登录并进入牌桌";
     }
   }
   function absFlask(url) {
@@ -115,6 +168,11 @@
         toast("牌桌已结束,已回到主页");
       } else if (d.t === "error") {
         toast(d.msg);
+        if (/请先登录/.test(d.msg)) {
+          ME = {};
+          applySession();
+          return;
+        }
         if (!STATE && pendingTable &&
             /牌桌不存在|已结束|牌桌已满/.test(d.msg)) {
           pendingTable = null;
@@ -126,7 +184,7 @@
       }
     };
     ws.onclose = () => {
-      if (!NAME && !(ME && ME.logged_in)) return;
+      if (!(ME && ME.logged_in)) return;
       if (reconnectTried < 5) {
         reconnectTried++;
         toast("连接已断开,重连中…", 1500);
@@ -161,7 +219,7 @@
     return { waiting: "等待开始", running: "进行中", paused: "已暂停" }[s] || s;
   }
   function renderLobby() {
-    if (inTable || !LOBBY) return;
+    if (inTable || !LOBBY || !(ME && ME.logged_in)) return;
     const tables = LOBBY.tables || [];
     $("#emptyBox").hidden = tables.length > 0;
     $("#listBox").hidden = tables.length === 0;
@@ -458,14 +516,10 @@
 
   /* ---------------- 事件绑定 ---------------- */
   function bind() {
-    $("#joinBtn").onclick = () => {
-      const n = ($("#joinName").value || "").trim().slice(0, 14);
-      if (!n) { toast("请输入昵称"); return; }
-      NAME = n;
-      localStorage.setItem("ygepn_name", n);
-      $("#nameCard").hidden = true;
-      connect(NAME);
-    };
+    $("#loginBtn").onclick = doLogin;
+    $("#loginPass").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") doLogin();
+    });
     $("#refreshBtn").onclick = () => send({ t: "list" });
     $("#createBtn").onclick = () => send({ t: "create" });
     $("#tableCards").onclick = (e) => {

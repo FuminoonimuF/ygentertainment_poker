@@ -23,7 +23,7 @@ import string
 import time
 import urllib.request
 
-from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -106,8 +106,12 @@ async def me(request: Request):
 
 
 @app.get("/api/tables")
-async def api_tables():
-    """大厅列表(调试/外部集成用);客户端走 WebSocket 实时推送。"""
+async def api_tables(request: Request):
+    """大厅列表(仅登录用户;客户端走 WebSocket 实时推送)。"""
+    cookie = request.headers.get("cookie", "")
+    info = await asyncio.to_thread(_fetch_me, cookie) if cookie else {}
+    if not info.get("logged_in"):
+        raise HTTPException(status_code=401, detail="请先登录")
     return {"t": "lobby", "tables": LOBBY.table_list()}
 
 
@@ -706,18 +710,22 @@ class Lobby:
         self.conns: dict[int, Conn] = {}
         self.seq = 0
 
-    async def connect(self, ws: WebSocket) -> Conn:
+    async def connect(self, ws: WebSocket) -> Conn | None:
         cookie = ws.headers.get("cookie", "")
         info = await asyncio.to_thread(_fetch_me, cookie) if cookie else {}
         await ws.accept()
-        if info.get("logged_in"):
-            identity = (info.get("identity") or info.get("username", "")).lower()
-            name = info.get("username") or identity
-            role = info.get("role", "player")
-            avatar = info.get("avatar_url", "")
-        else:
-            identity, role, avatar = "", "guest", ""
-            name = (ws.query_params.get("name") or "").strip()[:14] or "游客"
+        if not info.get("logged_in"):
+            # 牌桌必须使用看板账号,未登录直接拒绝
+            try:
+                await ws.send_json({"t": "error", "msg": "请先登录 YGEPN 账号"})
+                await ws.close(code=4001)
+            except Exception:                      # noqa: BLE001
+                pass
+            return None
+        identity = (info.get("identity") or info.get("username", "")).lower()
+        name = info.get("username") or identity
+        role = info.get("role", "player")
+        avatar = info.get("avatar_url", "")
         key = (identity or name or "").lower()
         self.seq += 1
         conn = Conn(ws, self.seq, key, name, identity, role, avatar, cookie)
@@ -824,6 +832,8 @@ async def ws_endpoint(ws: WebSocket):
     try:
         conn = await LOBBY.connect(ws)
     except Exception:                              # noqa: BLE001
+        return
+    if conn is None:
         return
     await LOBBY.send_lobby(conn)
     try:

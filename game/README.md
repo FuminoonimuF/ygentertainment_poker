@@ -7,6 +7,7 @@
 
 | 需求 | 实现 |
 | --- | --- |
+| 必须登录后使用 | 牌桌大厅与 WebSocket 均要求看板账号会话;未登录显示登录页,服务端拒绝无 Cookie 连接 |
 | 不再使用 PokerNow 外置网页 | App 启动直达 `/game/`;主页为牌桌大厅,无外置页入口、无剪贴板链接引导 |
 | 没有牌桌时显示创建 | 大厅为空时显示「创建牌桌」;有牌桌时显示列表,点击即可加入 |
 | 牌桌 ID 沿用旧格式 | `pgl` + 22 位字母数字(共 25 位),例:`pgl7hKkTIyRIK52XdTOo5UENp` |
@@ -55,8 +56,10 @@ python3 -m pip install flask-sock websockets
 ./service/run.sh 8787
 
 # 多桌 WS 冒烟(创建→大厅可见→加入→权限→一手→暂停→结束结算)
+# 牌桌要求登录:脚本默认用预置账号 YG / Rainbow(可用环境变量覆盖)
 python3 game/tests/ws_smoke.py                          # 直连 8001
-python3 game/tests/ws_smoke.py ws://127.0.0.1:8787/game/ws Br   # 桥接 8787
+python3 game/tests/ws_smoke.py ws://127.0.0.1:8787/game/ws   # 桥接 8787
+# YGEPN_USER_A / YGEPN_PASS_A / YGEPN_USER_B / YGEPN_PASS_B 覆盖账号
 ```
 
 公网入口:`http://101.34.67.45:8787/game/`(腾讯云安全组只放行 8787;8001 仅本机);
@@ -102,6 +105,7 @@ python3 tools/beta_cleanup.py --yes    # 删除 game/data/beta 与 game/data/roo
 
 ## 已知限制
 
+- 必须登录看板账号;会话过期后需重新登录;
 - 房间与手牌状态在内存中,重启 8001 会清空当前牌桌(测试期可接受);
 - 单进程、HTTP/WSS 未做 Nginx 反代与 systemd 守护;
 - 语音仍由 App 内 Agora 提供(桌内按钮以牌桌 ID 作为频道);

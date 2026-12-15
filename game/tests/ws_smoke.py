@@ -7,17 +7,42 @@
 """
 import asyncio
 import json
+import os
 import sys
+import urllib.request
 
 import websockets
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "ws://127.0.0.1:8001/ws"
-PREFIX = sys.argv[2] if len(sys.argv) > 2 else ""
+LOGIN_BASE = os.environ.get("YGEPN_LOGIN_BASE", "http://127.0.0.1:8787")
+USER_A = os.environ.get("YGEPN_USER_A", "YG")
+PASS_A = os.environ.get("YGEPN_PASS_A", "ygentertainment")
+USER_B = os.environ.get("YGEPN_USER_B", "Rainbow")
+PASS_B = os.environ.get("YGEPN_PASS_B", "ygentertainment")
+
+
+def login(user: str, pwd: str) -> str:
+    """牌桌必须登录:通过看板 /api/login 取会话 Cookie。"""
+    req = urllib.request.Request(
+        LOGIN_BASE + "/api/login",
+        data=json.dumps({"username": user, "password": pwd}).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as r:
+            cookies = r.headers.get_all("Set-Cookie") or []
+    except Exception as e:                         # noqa: BLE001
+        raise SystemExit(f"登录失败 {user}: {e}")
+    for c in cookies:
+        if c.startswith("pn_admin="):
+            return c.split(";", 1)[0]
+    raise SystemExit(f"登录未返回会话 Cookie: {user}")
 
 
 class Cli:
-    def __init__(self, name):
+    def __init__(self, name, cookie):
         self.name = name
+        self.cookie = cookie
         self.state = None
         self.lobby = None
         self.errors = []
@@ -25,7 +50,12 @@ class Cli:
         self.ws = None
 
     async def start(self):
-        self.ws = await websockets.connect(f"{URL}?name={self.name}")
+        try:
+            self.ws = await websockets.connect(
+                URL, additional_headers={"Cookie": self.cookie})
+        except TypeError:                          # websockets < 13
+            self.ws = await websockets.connect(
+                URL, extra_headers={"Cookie": self.cookie})
         self.task = asyncio.create_task(self.reader())
 
     async def reader(self):
@@ -60,7 +90,8 @@ async def wait_for(fn, timeout=8, step=0.1):
 
 
 async def main():
-    a, b = Cli(PREFIX + "Alice"), Cli(PREFIX + "Bob")
+    a = Cli(USER_A, login(USER_A, PASS_A))
+    b = Cli(USER_B, login(USER_B, PASS_B))
     await a.start()
     await b.start()
 
