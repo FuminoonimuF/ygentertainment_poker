@@ -80,6 +80,9 @@ def beta_event(kind: str, table: str | None = None, **kw) -> None:
 
 app = FastAPI(title="YGEPN Poker")
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+_SFX_DIR = os.path.join(WEB_DIR, "sfx")
+if os.path.isdir(_SFX_DIR):
+    app.mount("/sfx", StaticFiles(directory=_SFX_DIR), name="sfx")
 
 
 @app.get("/")
@@ -180,6 +183,8 @@ class Room:
         self.bots: set[int] = set()
         self.bot_seq = 0
         self.last_result: dict | None = None
+        self.last_action: dict | None = None
+        self.action_seq = 0
         self.created_at = time.time()
         beta_event("table_create", table=tid, host=host_name,
                    host_key=host_key, settings=self._settings_dict())
@@ -329,6 +334,10 @@ class Room:
             "turn_deadline": (self.turn_deadline - time.time())
             if self.turn_deadline else 0,
             "result": self.last_result,
+            "hand_id": (hand.hand_id if hand else
+                        (self.last_result or {}).get("hand_id", "")),
+            "action_count": len(hand.actions) if hand else self.action_seq,
+            "last_action": self.last_action,
             "log": (hand.actions[-14:] if hand else []),
         }
 
@@ -414,6 +423,8 @@ class Room:
         if self.hand and self.hand.state in ("betting", "rit"):
             raise HandError("本手尚未结束")
         self.last_result = None
+        self.last_action = None
+        self.action_seq = 0
         self.hand = self.table.start_hand()
         beta_event("hand_start", table=self.id, hand_id=self.hand.hand_id,
                    button=self.hand.button_seat,
@@ -425,6 +436,12 @@ class Room:
         if hand is None:
             await self.broadcast()
             return
+        # 保留最后一次玩家动作:本手结束后客户端仍能据此播放弃牌/筹码音效
+        if hand.actions:
+            acts = [e for e in hand.actions if e.get("t") == "action"]
+            if acts:
+                self.last_action = acts[-1]
+            self.action_seq = len(hand.actions)
         if hand.state == "rit":
             self._cancel_turn_timer()
             await self._maybe_bots_rit()

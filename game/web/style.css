@@ -128,11 +128,13 @@ body {
   border: 1px solid var(--line); background: var(--surface2); color: var(--ink);
   border-radius: 999px; padding: 6px 12px; font-size: 12.5px; cursor: pointer;
 }
+.tbtn.danger-line { color: var(--bad); border-color: rgba(242,132,127,.55); }
+.tbtn:disabled { opacity: .38; cursor: not-allowed; }
 
 /* ---------- 牌桌 ---------- */
 #tableView { height: 100%; display: flex; flex-direction: column; }
 .table-stage {
-  position: relative; flex: 1; min-height: 360px;
+  position: relative; flex: 1 1 0; min-height: 0;
   background: radial-gradient(ellipse at 50% 45%, #17211b 0%, var(--bg) 72%);
   overflow: hidden;
 }
@@ -154,19 +156,25 @@ body {
   border-radius: 10px; padding: 3px 10px; max-width: 92%; text-align: center;
 }
 
-/* 扑克牌 */
+/* 扑克牌:数字左上角、花色居中 */
 .card {
-  width: 40px; height: 56px; border-radius: 6px; background: #f7f7f4;
-  color: #1d1f24; display: flex; flex-direction: column; align-items: center;
-  justify-content: center; font-weight: 800; box-shadow: 0 2px 6px rgba(0,0,0,.45);
+  position: relative; width: 58px; height: 82px; border-radius: 8px;
+  background: #f7f7f4; color: #1d1f24; font-weight: 800;
+  box-shadow: 0 2px 8px rgba(0,0,0,.5);
   border: 1px solid #cfd4da; user-select: none; flex: 0 0 auto;
 }
-.card .cr { font-size: 16px; line-height: 1; }
-.card .cs { font-size: 14px; line-height: 1.1; }
+.card .cr {
+  position: absolute; left: 5px; top: 2px; line-height: 1;
+  font-size: 18px; letter-spacing: -.04em;
+}
+.card .cs {
+  position: absolute; left: 50%; top: 56%; transform: translate(-50%, -50%);
+  line-height: 1; font-size: 32px;
+}
 .card.red { color: #cf2f2f; }
-.card.mini { width: 24px; height: 32px; border-radius: 4px; }
-.card.mini .cr { font-size: 10px; }
-.card.mini .cs { font-size: 9px; }
+.card.mini { width: 28px; height: 40px; border-radius: 5px; }
+.card.mini .cr { font-size: 11px; left: 3px; top: 1px; }
+.card.mini .cs { font-size: 18px; top: 57%; }
 .card.back {
   background: repeating-linear-gradient(45deg, #284b6e, #284b6e 4px, #1d3a56 4px, #1d3a56 8px);
   border-color: #3b6a96;
@@ -208,9 +216,17 @@ body {
 }
 .seat .nm .off { font-style: normal; font-size: 8.5px; color: var(--bad); margin-left: 2px; }
 .seat .st { font-size: 10px; color: var(--gold); font-weight: 700; }
-.seat .bet {
-  position: absolute; right: -4px; top: 26px; font-size: 9.5px; color: #fff;
-  background: rgba(0,0,0,.6); border-radius: 999px; padding: 0 6px;
+.bets { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.bet-chip {
+  position: absolute; transform: translate(-50%, -50%);
+  display: flex; align-items: center; gap: 4px;
+  font-size: 11px; font-weight: 700; color: #fff;
+  background: rgba(0,0,0,.58); border: 1px solid rgba(229,176,74,.55);
+  border-radius: 999px; padding: 1px 8px; white-space: nowrap;
+}
+.bet-chip::before {
+  content: ""; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--gold); box-shadow: 0 0 4px rgba(229,176,74,.7);
 }
 .seat .hole { display: flex; gap: 1px; justify-content: center; margin-top: 1px; }
 .seat.actor .av { box-shadow: 0 0 0 3px var(--primary), 0 0 18px rgba(25,118,210,.8); }
@@ -249,11 +265,14 @@ body {
 .act { flex: 1; padding: 10px 6px; font-size: 13.5px; }
 .raise-wrap { display: flex; align-items: center; gap: 8px; }
 .raise-wrap input[type=range] { flex: 1; accent-color: var(--primary); }
-.raise-val { font-size: 13px; color: var(--gold); font-weight: 700; min-width: 46px; text-align: right; }
+.raise-input {
+  width: 70px; background: var(--surface2); border: 1px solid var(--line);
+  border-radius: 8px; color: var(--gold); font-weight: 700; text-align: center;
+  padding: 7px 4px; font-size: 13px; outline: none;
+}
+.raise-input:focus { border-color: var(--primary); }
+.raise-hint { font-size: 11px; color: var(--ink2); text-align: center; }
 .wait { font-size: 12px; color: var(--ink2); text-align: center; }
-.host-bar { display: flex; gap: 8px; }
-.host-main { flex: 2; padding: 13px 12px; font-size: 15px; font-weight: 700; }
-.host-end { flex: 1; padding: 13px 10px; font-size: 14px; }
 
 /* 对话框 */
 .dlg-mask {
@@ -282,9 +301,25 @@ body {
   max-width: 86vw; text-align: center;
 }
 
-/* 窄屏:牌桌信息不挤爆顶栏 */
+/* 竖屏:桌面铺满页面,头像沿边缘一圈 */
+@media (orientation: portrait) {
+  .felt {
+    width: calc(100% - 8px); height: calc(100% - 8px);
+    border-radius: 26px; border-width: 1px;
+  }
+  .seat { width: 60px; }
+  .seat .av { width: 32px; height: 32px; font-size: 13px; }
+  .seat .nm { font-size: 9.5px; max-width: 60px; }
+  .seat .st { font-size: 9.5px; }
+  .seat .seat-no { min-width: 14px; height: 14px; line-height: 12px; font-size: 8.5px; }
+}
+
+/* 窄屏:牌桌信息悬浮,顶栏单行 */
 @media (max-width: 560px) {
-  .topbar { gap: 6px; flex-wrap: nowrap; }
+  .topbar { gap: 5px; flex-wrap: nowrap; padding: 7px 8px; }
+  .brand span { display: none; }
+  .brand { gap: 4px; }
+  .beta-tag { margin-left: 0; }
   .table-meta {
     position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
     margin-top: 6px; flex-direction: row; align-items: center; gap: 6px;
@@ -292,21 +327,41 @@ body {
     pointer-events: none; z-index: 21;
   }
   .tid { max-width: none; }
-  .tbtn { padding: 5px 10px; font-size: 12px; }
+  .tbtn { padding: 5px 8px; font-size: 11.5px; }
+  .spacer { min-width: 0; }
 }
 
 /* 宽屏 */
 @media (min-width: 900px) {
-  .table-stage { min-height: 480px; }
   .felt { width: 64%; height: 72%; }
   .seat { width: 84px; }
   .seat .av { width: 44px; height: 44px; font-size: 16px; }
   .seat .nm { font-size: 11px; max-width: 84px; }
   .seat .st { font-size: 11px; }
-  .card { width: 50px; height: 70px; }
+  .card { width: 58px; height: 82px; }
   .card .cr { font-size: 19px; }
-  .card .cs { font-size: 16px; }
+  .card .cs { font-size: 33px; }
   .card.mini { width: 30px; height: 42px; }
-  .card.mini .cr { font-size: 12px; }
-  .card.mini .cs { font-size: 11px; }
+  .card.mini .cr { font-size: 13px; }
+  .card.mini .cs { font-size: 19px; }
+}
+
+/* 矮横屏(手机横放):收紧座位与牌面,保证牌桌和操作栏都完整 */
+@media (orientation: landscape) and (max-height: 520px) {
+  .felt { width: 74%; height: 88%; }
+  .seat { width: 54px; }
+  .seat .av { width: 26px; height: 26px; font-size: 11px; }
+  .seat .nm { font-size: 8.5px; max-width: 54px; }
+  .seat .st { font-size: 8.5px; }
+  .seat .hole { gap: 1px; }
+  .card { width: 46px; height: 64px; border-radius: 6px; }
+  .card .cr { font-size: 14px; left: 4px; top: 1px; }
+  .card .cs { font-size: 24px; }
+  .card.mini { width: 20px; height: 28px; border-radius: 4px; }
+  .card.mini .cr { font-size: 9px; left: 2px; top: 0; }
+  .card.mini .cs { font-size: 13px; }
+  .pot { font-size: 12px; }
+  .board-note { font-size: 9.5px; }
+  .seat .dealer { width: 13px; height: 13px; font-size: 8px; }
+  .seat .seat-no { min-width: 13px; height: 13px; line-height: 11px; font-size: 8px; }
 }

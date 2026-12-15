@@ -56,18 +56,21 @@
       <span id="sessionPill" class="pill"></span>
     </div>
     <div class="spacer"></div>
+    <button class="tbtn host-only" id="sessionBtn" hidden>开始</button>
+    <button class="tbtn danger-line host-only" id="endGameBtn" hidden>结束</button>
     <button class="tbtn" id="chipBtn">筹码</button>
     <button class="tbtn" id="adminBtn" hidden>设置</button>
     <button class="tbtn" id="leaveBtn">离开</button>
   </header>
 
-  <div class="table-stage">
+  <div class="table-stage" id="tableStage">
     <div class="felt">
       <div class="pot" id="potLabel"></div>
       <div class="board" id="board"></div>
       <div class="board-note" id="boardNote"></div>
       <div class="result" id="resultBanner" hidden></div>
     </div>
+    <div class="bets" id="bets"></div>
     <div class="seats" id="seats"></div>
   </div>
 
@@ -82,13 +85,10 @@
     </div>
     <div class="raise-wrap" id="raiseWrap" hidden>
       <input type="range" id="raiseSlider" min="0" max="100" value="0">
-      <span class="raise-val" id="raiseVal">0</span>
-      <button class="btn primary" id="raiseConfirm">确认加注</button>
+      <input type="number" id="raiseInput" class="raise-input" inputmode="numeric" step="1">
+      <button class="btn primary" id="raiseConfirm">加注</button>
     </div>
-    <div class="host-bar" id="hostBar" hidden>
-      <button class="btn primary host-main" id="startGameBtn">开始游戏</button>
-      <button class="btn danger host-end" id="endGameBtn">结束游戏</button>
-    </div>
+    <div class="raise-hint" id="raiseHint" hidden></div>
     <div class="wait" id="waitLabel"></div>
   </div>
 </div>

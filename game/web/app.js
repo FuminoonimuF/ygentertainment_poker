@@ -24,6 +24,13 @@
   let lastResultKey = "";
   let timerTick = null;
   let reconnectTried = 0;
+  let raiseLimits = null;
+  let soundsReady = false;
+  let soundHand = "";
+  let soundBoard = 0;
+  let soundBoard2 = 0;
+  let soundAction = "";
+  let soundSettle = "";
 
   /* ---------------- 基础 ---------------- */
   function toast(msg, ms) {
@@ -239,14 +246,61 @@
 
   /* ---------------- 牌桌渲染 ---------------- */
   function seatPositions(maxSeats) {
-    const wide = window.innerWidth > 900;
-    const rx = wide ? 44 : 39;
-    const ry = wide ? 36 : 32;
+    const stage = $("#tableStage");
+    const w = (stage && stage.clientWidth) || 390;
+    const h = (stage && stage.clientHeight) || 560;
     const map = new Map();
-    for (let s = 1; s <= maxSeats; s++) {
-      const a = (90 + (s - 1) * 360 / maxSeats) * Math.PI / 180;
-      map.set(s, { left: 50 + rx * Math.cos(a), top: 50 + ry * Math.sin(a) });
+    if (h >= w) {
+      /* 竖屏:铺满页面,座位沿矩形边缘一圈(1 号底部中心,顺时针) */
+      const mx = Math.max(34, w * 0.12);
+      const my = Math.max(70, h * 0.15);
+      const L = mx, R = w - mx, T = my, B = h - my;
+      const pts = [[w / 2, B], [L, B], [L, T], [R, T], [R, B], [w / 2, B]];
+      const segs = [];
+      let total = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const dx = pts[i + 1][0] - pts[i][0];
+        const dy = pts[i + 1][1] - pts[i][1];
+        const d = Math.hypot(dx, dy);
+        segs.push({ x0: pts[i][0], y0: pts[i][1], dx, dy, d });
+        total += d;
+      }
+      for (let seat = 1; seat <= maxSeats; seat++) {
+        let dist = total * (seat - 1) / maxSeats;
+        let seg = segs[segs.length - 1];
+        for (const sg of segs) {
+          if (dist <= sg.d) { seg = sg; break; }
+          dist -= sg.d;
+        }
+        const f = seg.d ? dist / seg.d : 0;
+        map.set(seat, {
+          left: (seg.x0 + seg.dx * f) / w * 100,
+          top: (seg.y0 + seg.dy * f) / h * 100,
+        });
+      }
+    } else {
+      /* 横屏:保留圆桌;矮屏压低纵向半径,避免底牌被操作栏裁切 */
+      const rx = 43;
+      const ry = h < 420 ? 33 : Math.min(38, ((h - 120) / 2) / h * 100);
+
+      for (let seat = 1; seat <= maxSeats; seat++) {
+        const a = (90 + (seat - 1) * 360 / maxSeats) * Math.PI / 180;
+        map.set(seat, { left: 50 + rx * Math.cos(a), top: 50 + ry * Math.sin(a) });
+      }
     }
+    return map;
+  }
+
+  /* 下注显示在牌桌内:座位到中心的 60% 处 */
+  function betPositions(maxSeats) {
+    const seats = seatPositions(maxSeats);
+    const map = new Map();
+    seats.forEach((p, seat) => {
+      map.set(seat, {
+        left: 50 + (p.left - 50) * 0.52,
+        top: 50 + (p.top - 50) * 0.52,
+      });
+    });
     return map;
   }
 
@@ -262,10 +316,12 @@
 
     renderBoard(st);
     renderSeats(st);
+    renderBets(st);
     renderActions(st);
     renderRit(st);
     renderResult(st);
     renderLog(st);
+    renderSounds(st);
     renderChipPanel(st);
   }
 
@@ -333,7 +389,7 @@
         ? `<div class="hole">${s.hole.map((c) => cardHtml(c, true, false)).join("")}</div>`
         : (s.in_hand && !s.folded
           ? `<div class="hole">${backCards(2, true)}</div>` : "");
-      const key = [seat, s.pid, s.name, s.stack, s.bet, s.folded, s.all_in,
+      const key = [seat, s.pid, s.name, s.stack, s.folded, s.all_in,
         s.is_me, s.sitting_out, s.online, s.in_hand, s.hole.join(","),
         st.button === seat].join("|");
       if (el.dataset.key !== key) {
@@ -346,7 +402,6 @@
           `<div class="nm">${escapeHtml(s.name)}${s.is_bot ? " · 机器人" : ""}` +
           `${s.online ? "" : '<i class="off">离线</i>'}</div>` +
           `<div class="st">${fmtChips(s.stack)}</div>` +
-          (s.bet > 0 ? `<span class="bet">${fmtChips(s.bet)}</span>` : "") +
           hole;
       } else {
         const stEl = el.querySelector(".st");
@@ -356,6 +411,88 @@
     seatEls.forEach((el, seat) => {
       if (!seen.has(seat)) { el.remove(); seatEls.delete(seat); }
     });
+  }
+
+  function renderBets(st) {
+    const maxSeats = (st.settings && st.settings.max_seats) || 12;
+    const posMap = betPositions(maxSeats);
+    const html = (st.seats || []).filter((s) => s.bet > 0).map((s) => {
+      const p = posMap.get(s.seat);
+      if (!p) return "";
+      return `<span class="bet-chip" style="left:${p.left.toFixed(2)}%;top:${p.top.toFixed(2)}%">` +
+        `${fmtChips(s.bet)}</span>`;
+    }).join("");
+    $("#bets").innerHTML = html;
+  }
+
+  /* ---------------- 音效 ---------------- */
+  const SFX_VOL = { flip: 0.5, fold: 0.55, chips: 0.5, settle: 0.55 };
+  function playSfx(name, delay, vol) {
+    if (!soundsReady) return;
+    setTimeout(() => {
+      try {
+        const a = new Audio("sfx/" + name + ".wav");
+        a.volume = Math.min(1, vol || SFX_VOL[name] || 0.5);
+        const p = a.play();
+        if (p && p.catch) p.catch(() => {});
+      } catch (e) { /* ignore */ }
+    }, delay || 0);
+  }
+
+  function renderSounds(st) {
+    const hand = st.hand_id || "";
+    const boardLen = (st.board || []).length;
+    const board2Len = (st.board2 || []).length;
+    const settleKey = st.result ? (st.result.hand_id || "") : "";
+    const actionKey = `${hand}:${st.action_count || 0}`;
+
+    if (!soundsReady) {
+      soundsReady = true;
+      soundHand = hand;
+      soundBoard = boardLen;
+      soundBoard2 = board2Len;
+      soundAction = actionKey;
+      soundSettle = settleKey;
+      return;
+    }
+
+    if (hand && hand !== soundHand) {
+      soundHand = hand;
+      soundBoard = 0;
+      soundBoard2 = 0;
+      if (st.hand_state === "betting" && boardLen === 0) {
+        playSfx("flip", 0, 0.4);
+        playSfx("flip", 90, 0.34);
+      }
+    }
+    if (boardLen > soundBoard) {
+      for (let i = soundBoard; i < boardLen; i++) {
+        playSfx("flip", (i - soundBoard) * 70, 0.44);
+      }
+    }
+    soundBoard = boardLen;
+    if (board2Len > soundBoard2) {
+      for (let i = soundBoard2; i < board2Len; i++) {
+        playSfx("flip", (i - soundBoard2) * 60, 0.4);
+      }
+    }
+    soundBoard2 = board2Len;
+
+    if (actionKey !== soundAction) {
+      soundAction = actionKey;
+      const last = st.last_action;
+      if (last) {
+        if (last.action === "fold") playSfx("fold", 0, 0.6);
+        else if (last.action === "call" || last.action === "raise_to") {
+          playSfx("chips", 0, last.action === "raise_to" ? 0.62 : 0.5);
+          if (last.action === "raise_to") playSfx("chips", 90, 0.45);
+        }
+      }
+    }
+    if (settleKey && settleKey !== soundSettle) {
+      soundSettle = settleKey;
+      playSfx("settle", 220, 0.55);
+    }
   }
 
   function renderActions(st) {
@@ -375,30 +512,35 @@
       bRaise.disabled = !legal.raise;
       if (legal.raise) {
         bRaise.onclick = () => {
-          $("#raiseWrap").hidden = false;
+          raiseLimits = { min: legal.raise.min_to, max: legal.raise.max_to };
           const sl = $("#raiseSlider");
-          sl.min = legal.raise.min_to;
-          sl.max = legal.raise.max_to;
-          sl.value = legal.raise.min_to;
-          $("#raiseVal").textContent = fmtChips(legal.raise.min_to);
+          const inp = $("#raiseInput");
+          sl.min = inp.min = raiseLimits.min;
+          sl.max = inp.max = raiseLimits.max;
+          sl.value = inp.value = raiseLimits.min;
+          $("#raiseWrap").hidden = false;
+          $("#raiseHint").hidden = false;
+          $("#raiseHint").textContent =
+            `最小加注至 ${fmtChips(raiseLimits.min)} · 最大 ${fmtChips(raiseLimits.max)}(全下)`;
         };
       }
     }
 
-    // 房主:开始 / 结束放在显眼位置
-    const hostBar = $("#hostBar");
-    hostBar.hidden = !st.is_host;
+    // 房主:右上角「开始/暂停/继续」+「结束」
+    const sessionBtn = $("#sessionBtn");
+    const endBtn = $("#endGameBtn");
+    sessionBtn.hidden = !st.is_host;
+    endBtn.hidden = !st.is_host;
     if (st.is_host) {
       const active = st.seats.filter((s) => s.stack > 0 && !s.sitting_out).length;
-      const startBtn = $("#startGameBtn");
-      const showStart = st.hand_state === "idle" && st.session !== "running";
-      startBtn.hidden = !showStart;
-      startBtn.textContent = st.session === "paused" ? "继续游戏" : "开始游戏";
-      startBtn.disabled = active < 2;
-      const endBtn = $("#endGameBtn");
-      endBtn.hidden = false;
-      endBtn.disabled = st.hand_state === "betting" || st.hand_state === "rit";
-      if (active < 2) {
+      sessionBtn.textContent = st.session === "running" ? "暂停" :
+        (st.session === "paused" ? "继续" : "开始");
+      const handBusy = st.hand_state === "betting" || st.hand_state === "rit";
+      sessionBtn.disabled = st.session === "running"
+        ? false
+        : (handBusy || active < 2);
+      endBtn.disabled = handBusy;
+      if (st.session === "waiting" && active < 2) {
         $("#waitLabel").textContent = "至少 2 名玩家买入后可开始";
       }
     }
@@ -417,9 +559,9 @@
         $("#waitLabel").textContent = "即将开始下一手…";
       } else if (st.session === "waiting") {
         const active = st.seats.filter((s) => s.stack > 0 && !s.sitting_out).length;
-        if (active >= 2) $("#waitLabel").textContent = "点击「开始游戏」发牌";
+        if (active >= 2) $("#waitLabel").textContent = "点击右上角「开始」发牌";
       } else if (st.session === "paused") {
-        $("#waitLabel").textContent = "游戏已暂停,点击「继续游戏」恢复";
+        $("#waitLabel").textContent = "游戏已暂停,点击右上角「继续」恢复";
       }
     }
   }
@@ -544,15 +686,38 @@
     $("#actCheck").onclick = () => send({ t: "action", action: "check" });
     $("#actCall").onclick = () => send({ t: "action", action: "call" });
     $("#raiseSlider").oninput = (e) => {
-      $("#raiseVal").textContent = fmtChips(e.target.value);
+      $("#raiseInput").value = e.target.value;
+    };
+    $("#raiseInput").oninput = (e) => {
+      const n = Number(e.target.value);
+      if (raiseLimits && Number.isFinite(n) &&
+          n >= raiseLimits.min && n <= raiseLimits.max) {
+        $("#raiseSlider").value = n;
+      }
     };
     $("#raiseConfirm").onclick = () => {
-      send({ t: "action", action: "raise_to", amount: Number($("#raiseSlider").value) });
+      if (!raiseLimits) return;
+      let n = Math.round(Number($("#raiseInput").value));
+      if (!Number.isFinite(n)) n = raiseLimits.min;
+      if (n < raiseLimits.min) {
+        n = raiseLimits.min;
+        toast(`已按最小加注 ${fmtChips(n)}`);
+      }
+      if (n > raiseLimits.max) {
+        n = raiseLimits.max;
+        toast(`已按最大加注 ${fmtChips(n)}(全下)`);
+      }
+      $("#raiseInput").value = n;
+      $("#raiseSlider").value = n;
+      send({ t: "action", action: "raise_to", amount: n });
       $("#raiseWrap").hidden = true;
+      $("#raiseHint").hidden = true;
     };
-    $("#startGameBtn").onclick = () => {
-      const t = STATE && STATE.session === "paused" ? "resume_game" : "start_game";
-      send({ t });
+    $("#sessionBtn").onclick = () => {
+      const s = STATE && STATE.session;
+      if (s === "running") send({ t: "pause_game" });
+      else if (s === "paused") send({ t: "resume_game" });
+      else send({ t: "start_game" });
     };
     $("#endGameBtn").onclick = () => {
       if (STATE && (STATE.hand_state === "betting" || STATE.hand_state === "rit")) {
@@ -613,7 +778,11 @@
     };
     $("#ritYes").onclick = () => { $("#ritMask").hidden = true; send({ t: "rit", agree: true }); };
     $("#ritNo").onclick = () => { $("#ritMask").hidden = true; send({ t: "rit", agree: false }); };
-    window.addEventListener("resize", () => { if (STATE) renderSeats(STATE); });
+    window.addEventListener("resize", () => {
+      if (!STATE) return;
+      renderSeats(STATE);
+      renderBets(STATE);
+    });
   }
 
   boot();
