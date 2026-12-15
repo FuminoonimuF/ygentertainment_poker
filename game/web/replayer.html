@@ -21,8 +21,15 @@
     <button class="tbtn" id="shareBtn">分享</button>
   </header>
 
+  <div class="rp-tabs">
+    <button class="rp-tab" id="tabLog" data-tab="log">文字日志</button>
+    <button class="rp-tab" id="tabReplay" data-tab="replay">回放</button>
+  </div>
+
+  <div class="rp-pane" id="replayPane">
   <div class="table-stage rp-stage" id="tableStage">
     <div class="felt">
+      <div class="felt-cloth" id="feltCloth"></div>
       <div class="pot" id="rpPot"></div>
       <div class="board" id="rpBoard"></div>
       <div class="board-note" id="rpNote"></div>
@@ -45,6 +52,16 @@
       <button class="btn primary" id="playBtn">播放</button>
       <button class="btn" id="nextStep">下一步</button>
       <button class="btn" id="nextHand">下一手</button>
+    </div>
+  </div>
+  </div>
+
+  <div class="rp-pane rp-logpane" id="logPane" hidden>
+    <div class="rp-textlog" id="rpTextLog"></div>
+    <div class="rp-handnav">
+      <button class="btn" id="prevHandLog">上一手</button>
+      <span id="rpHandPos"></span>
+      <button class="btn" id="nextHandLog">下一手</button>
     </div>
   </div>
 </div>

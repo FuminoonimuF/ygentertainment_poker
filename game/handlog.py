@@ -89,3 +89,17 @@ def find_hand(table: str, hand_id: str) -> dict | None:
         if str(rec["hand"].get("hand_id", "")) == str(hand_id):
             return rec
     return None
+
+
+def with_text_log(rec: dict) -> dict:
+    """附带结构化文字行动线(回放页文字日志页签使用)。"""
+    from game.textlog import build_text_log
+    names = {}
+    for p in rec.get("players", []):
+        try:
+            names[int(p.get("pid"))] = str(p.get("name") or "")
+        except Exception:                          # noqa: BLE001
+            continue
+    out = dict(rec)
+    out["text_log"] = build_text_log(rec.get("hand") or {}, names)
+    return out

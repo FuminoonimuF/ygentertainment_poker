@@ -21,17 +21,16 @@
   let pendingTable = null;       // open 后自动 join 的牌桌
   let inTable = false;
   let seatEls = new Map();       // seatNo -> element
-  let lastBoard = -1;
   let lastResultKey = "";
   let timerTick = null;
   let reconnectTried = 0;
   let raiseLimits = null;
+  let cloth = { type: "none", value: "", opacity: 0 };
   let soundsReady = false;
   let soundHand = "";
-  let soundBoard = 0;
-  let soundBoard2 = 0;
   let soundAction = "";
   let soundSettle = "";
+  const boardView = { hand: "", shown: 0, timer: null, animIdx: -1, ready: false };
 
   /* ---------------- 基础 ---------------- */
   function toast(msg, ms) {
@@ -86,6 +85,106 @@
     applySession();
   }
 
+  /* ---------------- 个人桌布 ---------------- */
+  function clothKey() { return "ygepn_cloth_" + (NAME || "").toLowerCase(); }
+  function loadCloth() {
+    cloth = { type: "none", value: "", opacity: 0 };
+    if (NAME) {
+      try {
+        const raw = localStorage.getItem(clothKey());
+        if (raw) {
+          const d = JSON.parse(raw);
+          if (d && (d.type === "color" || d.type === "image") && d.value) {
+            cloth = {
+              type: d.type, value: String(d.value),
+              opacity: Math.max(0, Math.min(1, Number(d.opacity) || 0)),
+            };
+          }
+        }
+      } catch (e) { /* ignore */ }
+    }
+    applyCloth();
+    renderClothControls();
+  }
+  function saveCloth() {
+    if (!NAME) return;
+    try {
+      localStorage.setItem(clothKey(), JSON.stringify(cloth));
+    } catch (e) {
+      toast("图片较大,本机保存失败,请换小一点的图片");
+    }
+  }
+  function applyCloth() {
+    const el = $("#feltCloth");
+    if (!el) return;
+    if (cloth.type === "none" || !cloth.opacity) {
+      el.style.backgroundImage = "";
+      el.style.backgroundColor = "transparent";
+      el.style.opacity = "0";
+      return;
+    }
+    if (cloth.type === "image") {
+      el.style.backgroundColor = "transparent";
+      el.style.backgroundImage = `url("${cloth.value}")`;
+    } else {
+      el.style.backgroundImage = "";
+      el.style.backgroundColor = cloth.value;
+    }
+    el.style.opacity = String(cloth.opacity);
+  }
+  function renderClothControls() {
+    const sw = $("#clothSwatches");
+    if (!sw) return;
+    sw.querySelectorAll(".cloth-sw").forEach((b) => {
+      const v = b.dataset.cloth;
+      const active = v === "none"
+        ? cloth.type === "none"
+        : (cloth.type === "color" && cloth.value.toLowerCase() === v.toLowerCase());
+      b.classList.toggle("active", active);
+    });
+    const op = $("#clothOpacity");
+    const pct = Math.round((cloth.opacity || 0) * 100);
+    op.value = String(pct);
+    op.disabled = cloth.type === "none";
+    $("#clothOpacityVal").textContent = pct + "%";
+    $("#clothHint").textContent = cloth.type === "image"
+      ? "已使用本地图片桌布(仅自己可见)"
+      : (cloth.type === "none"
+        ? "仅自己可见;图片会压缩后保存在本机。"
+        : "已使用纯色桌布(仅自己可见)");
+  }
+  function pickClothImage(file) {
+    if (!file) return;
+    if (!/^image\//.test(file.type || "")) { toast("请选择图片文件"); return; }
+    const reader = new FileReader();
+    reader.onerror = () => toast("读取图片失败");
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => toast("图片加载失败");
+      img.onload = () => {
+        const max = 1400;
+        let w = img.width, h = img.height;
+        if (Math.max(w, h) > max) {
+          const k = max / Math.max(w, h);
+          w = Math.max(1, Math.round(w * k));
+          h = Math.max(1, Math.round(h * k));
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#1f7a45"; ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        let data;
+        try { data = canvas.toDataURL("image/jpeg", 0.82); }
+        catch (e) { toast("图片处理失败"); return; }
+        cloth = { type: "image", value: data, opacity: cloth.opacity || 0.7 };
+        saveCloth(); applyCloth(); renderClothControls();
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
   /** 登录态决定显示大厅还是登录页;牌桌必须使用看板账号。 */
   function applySession() {
     if (ME && ME.logged_in) {
@@ -94,6 +193,7 @@
         (ME.avatar_url ? ` <img src="${absFlask(ME.avatar_url)}">` : "");
       $("#loginBox").hidden = true;
       $("#refreshBtn").hidden = false;
+      loadCloth();
       if (!ws || ws.readyState > 1) connect("");
       return;
     }
@@ -332,7 +432,7 @@
     const pill = $("#sessionPill");
     pill.textContent = sessionLabel(st.session);
     pill.className = "pill s-" + st.session;
-    $("#adminBtn").hidden = !st.is_host;
+    $("#adminBtn").hidden = false;
     $("#potLabel").textContent = st.pot > 0 ? `底池 ${fmtChips(st.pot)}` : "";
 
     renderBoard(st);
@@ -347,29 +447,63 @@
   }
 
   function renderBoard(st) {
+    const handKey = st.hand_id || "";
+    const target = (st.board || []).length;
+    if (!boardView.ready) {
+      boardView.ready = true;
+      boardView.hand = handKey;
+      boardView.shown = target;
+    } else if (handKey !== boardView.hand) {
+      if (boardView.timer) { clearTimeout(boardView.timer); boardView.timer = null; }
+      boardView.hand = handKey;
+      boardView.shown = 0;
+      boardView.animIdx = -1;
+      if (st.hand_state === "betting" && soundsReady) {
+        /* 发底牌:两张依次落桌 */
+        playSfx("deal", 0, 0.38);
+        playSfx("deal", 430, 0.34);
+      }
+    }
+    if (target < boardView.shown) boardView.shown = target;
+    if (target > boardView.shown && !boardView.timer) {
+      const step = () => {
+        boardView.timer = null;
+        const cur = STATE;
+        if (!cur || (cur.hand_id || "") !== boardView.hand) return;
+        const t = (cur.board || []).length;
+        if (boardView.shown < t) {
+          boardView.shown += 1;
+          boardView.animIdx = boardView.shown - 1;
+          playSfx("deal", 0, 0.5);
+          drawBoard(cur);
+          if (boardView.shown < t) boardView.timer = setTimeout(step, 500);
+          else renderActions(cur);
+        }
+      };
+      boardView.timer = setTimeout(step, 430);
+    }
+    drawBoard(st);
+    $("#boardNote").textContent = st.two_runs ? "跑马:已发两次(两轮各分一半底池)" :
+      (st.street >= 0 && st.street < 4 ? ["翻牌前", "翻牌", "转牌", "河牌"][st.street] : "");
+  }
+
+  function drawBoard(st) {
     const box = $("#board");
-    const cards = st.board || [];
-    const isNewHand = cards.length < lastBoard ||
-      (st.hand_state === "betting" && cards.length === 0);
-    if (isNewHand) lastBoard = -1;
+    const shown = (st.board || []).slice(0, boardView.shown);
     let html = "";
     if (st.board2 && st.board2.length) {
       box.classList.add("two-runs");
       html += '<div class="run-row"><span class="run-tag">1</span>';
-      cards.forEach((c, i) => { html += cardHtml(c, false, i >= lastBoard); });
+      shown.forEach((c, i) => { html += cardHtml(c, false, i === boardView.animIdx); });
       html += '</div><div class="run-row"><span class="run-tag">2</span>';
-      st.board2.forEach((c) => {
-        html += cardHtml(c, false, lastResultKey !== (st.result && st.result.hand_id));
-      });
-      html += '</div>';
+      st.board2.forEach((c) => { html += cardHtml(c, false, false); });
+      html += "</div>";
     } else {
       box.classList.remove("two-runs");
-      cards.forEach((c, i) => { html += cardHtml(c, false, i >= lastBoard); });
+      shown.forEach((c, i) => { html += cardHtml(c, false, i === boardView.animIdx); });
     }
     box.innerHTML = html;
-    lastBoard = cards.length;
-    $("#boardNote").textContent = st.two_runs ? "跑马:已发两次(两轮各分一半底池)" :
-      (st.street >= 0 && st.street < 4 ? ["翻牌前", "翻牌", "转牌", "河牌"][st.street] : "");
+    boardView.animIdx = -1;
   }
 
   function renderSeats(st) {
@@ -454,12 +588,16 @@
   }
 
   /* ---------------- 音效 ---------------- */
-  const SFX_VOL = { flip: 0.5, fold: 0.55, chips: 0.5, settle: 0.55 };
+  const SFX_FILES = {
+    deal: "card-place.mp3", fold: "fold.mp3", chips: "chips.mp3",
+    winner: "winner.mp3", tap: "two-taps.mp3",
+  };
+  const SFX_VOL = { deal: 0.5, fold: 0.6, chips: 0.55, winner: 0.6, tap: 0.45 };
   function playSfx(name, delay, vol) {
     if (!soundsReady) return;
     setTimeout(() => {
       try {
-        const a = new Audio("sfx/" + name + ".wav");
+        const a = new Audio("sfx/" + (SFX_FILES[name] || SFX_FILES.deal));
         a.volume = Math.min(1, vol || SFX_VOL[name] || 0.5);
         const p = a.play();
         if (p && p.catch) p.catch(() => {});
@@ -469,61 +607,39 @@
 
   function renderSounds(st) {
     const hand = st.hand_id || "";
-    const boardLen = (st.board || []).length;
-    const board2Len = (st.board2 || []).length;
     const settleKey = st.result ? (st.result.hand_id || "") : "";
     const actionKey = `${hand}:${st.action_count || 0}`;
 
     if (!soundsReady) {
       soundsReady = true;
       soundHand = hand;
-      soundBoard = boardLen;
-      soundBoard2 = board2Len;
       soundAction = actionKey;
       soundSettle = settleKey;
       return;
     }
-
-    if (hand && hand !== soundHand) {
-      soundHand = hand;
-      soundBoard = 0;
-      soundBoard2 = 0;
-      if (st.hand_state === "betting" && boardLen === 0) {
-        playSfx("flip", 0, 0.4);
-        playSfx("flip", 90, 0.34);
-      }
-    }
-    if (boardLen > soundBoard) {
-      for (let i = soundBoard; i < boardLen; i++) {
-        playSfx("flip", (i - soundBoard) * 70, 0.44);
-      }
-    }
-    soundBoard = boardLen;
-    if (board2Len > soundBoard2) {
-      for (let i = soundBoard2; i < board2Len; i++) {
-        playSfx("flip", (i - soundBoard2) * 60, 0.4);
-      }
-    }
-    soundBoard2 = board2Len;
+    soundHand = hand;
 
     if (actionKey !== soundAction) {
       soundAction = actionKey;
       const last = st.last_action;
       if (last) {
-        if (last.action === "fold") playSfx("fold", 0, 0.6);
+        if (last.action === "fold") playSfx("fold", 0, 0.65);
         else if (last.action === "call" || last.action === "raise_to") {
-          playSfx("chips", 0, last.action === "raise_to" ? 0.62 : 0.5);
+          playSfx("chips", 0, last.action === "raise_to" ? 0.65 : 0.55);
           if (last.action === "raise_to") playSfx("chips", 90, 0.45);
+        } else if (last.action === "check") {
+          playSfx("tap", 0, 0.4);
         }
       }
     }
     if (settleKey && settleKey !== soundSettle) {
       soundSettle = settleKey;
-      playSfx("settle", 220, 0.55);
+      playSfx("winner", 220, 0.6);
     }
   }
 
   function renderActions(st) {
+    const dealing = boardView.shown < (st.board || []).length;
     const mine = st.actor === st.you && st.hand_state === "betting" &&
       st.legal && Object.keys(st.legal).length;
     const bFold = $("#actFold"), bCheck = $("#actCheck"),
@@ -531,7 +647,7 @@
     [bFold, bCheck, bCall, bRaise].forEach((b) => (b.disabled = true));
     $("#raiseWrap").hidden = true;
     $("#waitLabel").textContent = "";
-    if (mine) {
+    if (mine && !dealing) {
       const legal = st.legal;
       bFold.disabled = false;
       bCheck.disabled = !legal.check;
@@ -573,7 +689,9 @@
       }
     }
 
-    if (st.hand_state === "betting" && st.actor && st.actor !== st.you) {
+    if (st.hand_state === "betting" && dealing) {
+      $("#waitLabel").textContent = "发牌中…";
+    } else if (st.hand_state === "betting" && st.actor && st.actor !== st.you) {
       const who = st.seats.find((s) => s.pid === st.actor);
       $("#waitLabel").textContent = who ? `等待 ${who.name} 行动…` : "";
     } else if (st.hand_state === "rit") {
@@ -631,14 +749,13 @@
   }
 
   function renderLog(st) {
-    const names = {};
-    st.seats.forEach((s) => (names[s.pid] = s.name));
-    const items = (st.log || []).filter((e) => e.t === "action").slice(-4);
-    $("#logBar").textContent = items.map((e) => {
-      const nm = names[e.pid] || e.pid;
-      const map = { fold: "弃牌", check: "过牌", call: "跟注", raise_to: `加注至 ${e.to}` };
-      return `${nm} ${map[e.action] || e.action}`;
-    }).join(" · ");
+    const box = $("#logBar");
+    const lines = st.text_log || [];
+    if (!lines.length) { box.innerHTML = ""; return; }
+    const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+    box.innerHTML = lines.map((l) =>
+      `<div class="lg lg-${escapeHtml(l.t)}">${escapeHtml(l.text)}</div>`).join("");
+    if (stick) box.scrollTop = box.scrollHeight;
   }
 
   function tickTimer() {
@@ -672,14 +789,15 @@
   }
 
   /* ---------------- 手牌历史 / 回放 ---------------- */
-  function replayUrl(handId) {
+  function replayUrl(handId, tab) {
     const tid = (STATE && STATE.table) || currentTable || "";
     return API_BASE + "/hand-replayer/game/" + encodeURIComponent(tid) +
-      "/hand/" + encodeURIComponent(handId);
+      "/hand/" + encodeURIComponent(handId) +
+      "?tab=" + (tab === "replay" ? "replay" : "log");
   }
-  function openReplay(handId) {
+  function openReplay(handId, tab) {
     if (!handId) return;
-    location.href = replayUrl(handId);
+    location.href = replayUrl(handId, tab);
   }
   async function openHistory() {
     if (!STATE) return;
@@ -687,7 +805,7 @@
     $("#historyList").innerHTML = '<p class="up-hint">加载中…</p>';
     try {
       const r = await fetch(API_BASE + "/api/hands?table=" +
-        encodeURIComponent(STATE.table) + "&limit=30", { credentials: "same-origin" });
+        encodeURIComponent(STATE.table) + "&limit=100", { credentials: "same-origin" });
       if (r.status === 401) {
         $("#historyList").innerHTML = '<p class="up-hint">登录已失效,请刷新页面重新登录。</p>';
         return;
@@ -703,7 +821,7 @@
           <span class="hr-top"><b>${escapeHtml((h.winners || []).join("/") || "-")}</b>
             <span class="hr-pot">底池 ${fmtChips(h.pot)}</span></span>
           <span class="hr-mid">${cardsInline(h.board)}${h.two_runs ? ' <i>跑马两次</i>' : ""}</span>
-          <span class="hr-sub">${escapeHtml(h.at || "")} · ${h.players} 人 · 回放 ›</span>
+          <span class="hr-sub">${escapeHtml(h.at || "")} · ${h.players} 人 · 查看 ›</span>
         </button>`).join("");
     } catch (e) {
       $("#historyList").innerHTML = '<p class="up-hint">加载失败,请重试。</p>';
@@ -722,16 +840,21 @@
 
   /* ---------------- 房主设置 ---------------- */
   function openAdmin() {
-    if (!STATE || !STATE.is_host) return;
+    if (!STATE) return;
     $("#adminMask").hidden = false;
-    $("#cfgBB").value = String(STATE.settings.bb);
-    $("#cfgCap").value = STATE.settings.buy_cap;
-    $("#cfgRit").value = STATE.settings.rit_mode || "ask";
-    const pauseBtn = $("#adminPause");
-    pauseBtn.textContent = STATE.session === "paused" ? "继续游戏" : "暂停游戏";
-    pauseBtn.disabled = STATE.session === "waiting";
-    $("#adminSeating").disabled =
-      STATE.session !== "waiting" || STATE.hand_state !== "idle";
+    renderClothControls();
+    const host = !!STATE.is_host;
+    $("#hostSettings").hidden = !host;
+    if (host) {
+      $("#cfgBB").value = String(STATE.settings.bb);
+      $("#cfgCap").value = STATE.settings.buy_cap;
+      $("#cfgRit").value = STATE.settings.rit_mode || "ask";
+      const pauseBtn = $("#adminPause");
+      pauseBtn.textContent = STATE.session === "paused" ? "继续游戏" : "暂停游戏";
+      pauseBtn.disabled = STATE.session === "waiting";
+      $("#adminSeating").disabled =
+        STATE.session !== "waiting" || STATE.hand_state !== "idle";
+    }
   }
 
   /* ---------------- 事件绑定 ---------------- */
@@ -817,11 +940,11 @@
     $("#historyList").onclick = (e) => {
       const row = e.target.closest(".history-row");
       if (!row) return;
-      openReplay(row.dataset.hand);
+      openReplay(row.dataset.hand, "log");
     };
     $("#resultBanner").onclick = (e) => {
       const link = e.target.closest(".replay-link");
-      if (link) openReplay(link.dataset.hand);
+      if (link) openReplay(link.dataset.hand, "replay");
     };
     $("#chipBtn").onclick = () => {
       $("#chipMask").hidden = false;
@@ -841,6 +964,37 @@
       send({ t: "buyout", amount: raw === "" ? null : Number(raw) });
     };
     $("#adminBtn").onclick = openAdmin;
+    $("#clothSwatches").onclick = (e) => {
+      const b = e.target.closest(".cloth-sw");
+      if (!b) return;
+      const v = b.dataset.cloth;
+      if (v === "none") {
+        cloth = { type: "none", value: "", opacity: 0 };
+      } else {
+        cloth = { type: "color", value: v, opacity: cloth.opacity > 0 ? cloth.opacity : 0.6 };
+      }
+      saveCloth(); applyCloth(); renderClothControls();
+    };
+    $("#clothOpacity").oninput = (e) => {
+      if (cloth.type === "none") return;
+      cloth.opacity = Number(e.target.value) / 100;
+      $("#clothOpacityVal").textContent = e.target.value + "%";
+      applyCloth();
+    };
+    $("#clothOpacity").onchange = saveCloth;
+    $("#clothPick").onclick = () => $("#clothFile").click();
+    $("#clothFile").onchange = (e) => {
+      const f = e.target.files && e.target.files[0];
+      pickClothImage(f);
+      e.target.value = "";
+    };
+    $("#clothReset").onclick = () => {
+      cloth = { type: "none", value: "", opacity: 0 };
+      if (NAME) {
+        try { localStorage.removeItem(clothKey()); } catch (e) { /* ignore */ }
+      }
+      applyCloth(); renderClothControls();
+    };
     $("#adminClose").onclick = () => ($("#adminMask").hidden = true);
     $("#adminMask").onclick = (e) => {
       if (e.target === e.currentTarget) $("#adminMask").hidden = true;

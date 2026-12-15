@@ -1850,11 +1850,11 @@ def game_hand_api(table, hand):
     denied = _game_require_login()
     if denied:
         return denied
-    from game.handlog import find_hand
+    from game.handlog import find_hand, with_text_log
     rec = find_hand(table, hand)
     if rec is None:
         return jsonify({"error": "手牌不存在或已清理"}), 404
-    return jsonify({"t": "hand", "record": rec})
+    return jsonify({"t": "hand", "record": with_text_log(rec)})
 
 
 @app.route("/game/hand-replayer/game/<table>/hand/<hand>")

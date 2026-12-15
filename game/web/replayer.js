@@ -21,6 +21,7 @@
   let showAll = false;
   let hands = [];
   let handIdx = -1;
+  let currentTab = params.get("tab") === "replay" ? "replay" : "log";
   let seatEls = new Map();
   let lastSoundIdx = -1;
 
@@ -37,6 +38,10 @@
     const v = { A: 14, K: 13, Q: 12, J: 11, T: 10 }[rs] || Number(rs);
     if (!v || v < 2 || v > 14) return null;
     return { v: v, s: m[2].toLowerCase() };
+  }
+  function cardText(str) {
+    const c = parseCard(str);
+    return c ? cardLabel(c.v) + SUIT[c.s] : String(str || "");
   }
   function cardHtml(str, mini) {
     const c = parseCard(str);
@@ -58,11 +63,16 @@
     t._h = setTimeout(() => (t.hidden = true), 2200);
   }
 
+  const SFX_FILES = {
+    deal: "card-place.mp3", fold: "fold.mp3", chips: "chips.mp3",
+    winner: "winner.mp3", tap: "two-taps.mp3",
+  };
+  const SFX_VOL = { deal: 0.5, fold: 0.6, chips: 0.55, winner: 0.6, tap: 0.45 };
   function playSfx(name) {
     if (!name) return;
     try {
-      const a = new Audio("sfx/" + name + ".wav");
-      a.volume = name === "settle" ? 0.5 : 0.45;
+      const a = new Audio("sfx/" + (SFX_FILES[name] || SFX_FILES.deal));
+      a.volume = SFX_VOL[name] || 0.5;
       const p = a.play();
       if (p && p.catch) p.catch(() => {});
     } catch (e) { /* ignore */ }
@@ -104,7 +114,7 @@
       frames.push({
         label: label,
         street: opts.street || street,
-        board: board.slice(),
+        board: (opts.board || board).slice(),
         board2: opts.board2 || board2,
         pot: opts.pot !== undefined ? opts.pot : potNow(),
         button: button,
@@ -133,7 +143,7 @@
       }).join(" · ");
     }
 
-    snapshot("手牌开始", { sound: "flip" });
+    snapshot("手牌开始", { sound: "deal" });
 
     // 盲注
     if (blindSeats.length >= 2) {
@@ -147,16 +157,26 @@
     const actions = H.actions || [];
     for (const a of actions) {
       if (a.t === "board") {
+        const prevLen = board.length;
         board = parseCards(a.cards);
         players.forEach((p) => (p.bet = 0));
         street = a.street || street;
-        snapshot(`${streetName(street)} ${board.map((c) => c).join(" ")}`,
-          { sound: "flip" });
+        /* 一张一张翻开,每张一个落牌音效 */
+        for (let i = prevLen; i < board.length; i++) {
+          snapshot(cardText(board[i]), {
+            sound: "deal", board: board.slice(0, i + 1),
+          });
+        }
         continue;
       }
       if (a.t === "rit_run") {
+        const prev2 = (board2 || []).length;
         board2 = parseCards(a.board2);
-        snapshot("跑马:第二轮发牌", { sound: "flip", board2: board2 });
+        for (let i = prev2; i < board2.length; i++) {
+          snapshot(`跑马第二轮 ${cardText(board2[i])}`, {
+            sound: "deal", board2: board2.slice(0, i + 1),
+          });
+        }
         continue;
       }
       if (a.t === "rit_ask" || a.t === "rit_choice") {
@@ -196,14 +216,14 @@
           if (!winPids.includes(pid)) winPids.push(pid);
         }));
         if (H.board2) board2 = parseCards(H.board2);
-        snapshot("摊牌", { reveal: true, sound: "flip", board2: board2 });
+        snapshot("摊牌", { reveal: true, sound: "deal", board2: board2 });
         players.forEach((p) => {
           p.stack = p.stackN;
           p.winner = winPids.includes(p.pid);
           p.bet = 0;
         });
         snapshot(winnerText(pots), {
-          reveal: true, sound: "settle", winners: winPids,
+          reveal: true, sound: "winner", winners: winPids,
           resultText: winnerText(pots), pot: 0, board2: board2,
         });
         continue;
@@ -217,7 +237,7 @@
           q.bet = 0;
         });
         snapshot(label, {
-          reveal: true, sound: "settle", winners: [a.pid],
+          reveal: true, sound: "winner", winners: [a.pid],
           resultText: label, pot: 0,
         });
         continue;
@@ -226,7 +246,7 @@
 
     // 兜底:保证最后显示最终筹码与赢家
     if (frames.length <= 1) {
-      snapshot("手牌结束", { reveal: true, sound: "settle", pot: 0 });
+      snapshot("手牌结束", { reveal: true, sound: "winner", pot: 0 });
     } else {
       const last = frames[frames.length - 1];
       if (!last.resultText && (H.pots || []).length) {
@@ -245,8 +265,42 @@
     $("#rpMeta").textContent = `${table} · ${record.at || ""}`;
     document.title = `回放 ${handId} · YGEPN`;
     idx = 0;
+    renderTextLog(record.text_log || []);
     render(true);
+    applyTab(currentTab);
     loadHands();
+  }
+
+  /* ---------------- 文字日志 ---------------- */
+  function renderTextLog(lines) {
+    const box = $("#rpTextLog");
+    if (!lines || !lines.length) {
+      box.innerHTML = '<p class="up-hint">暂无文字日志。</p>';
+      return;
+    }
+    box.innerHTML = lines.map((l) =>
+      `<div class="lg lg-${escapeHtml(l.t)}">${escapeHtml(l.text)}</div>`).join("");
+    box.scrollTop = 0;
+  }
+
+  function applyTab(tab) {
+    currentTab = tab === "replay" ? "replay" : "log";
+    if (currentTab !== "replay") stopPlay();
+    $("#replayPane").hidden = currentTab !== "replay";
+    $("#logPane").hidden = currentTab !== "log";
+    $("#tabLog").classList.toggle("active", currentTab === "log");
+    $("#tabReplay").classList.toggle("active", currentTab === "replay");
+    $("#showCardsBtn").hidden = currentTab !== "replay";
+    try {
+      const u = new URL(location.href);
+      u.searchParams.set("tab", currentTab);
+      history.replaceState(null, "", u);
+    } catch (e) { /* ignore */ }
+    if (currentTab === "replay") {
+      render(true);
+    } else {
+      $("#rpTextLog").scrollTop = 0;
+    }
   }
 
   /* ---------------- 布局 ---------------- */
@@ -380,7 +434,7 @@
     }
 
     $("#rpLog").innerHTML = `<span class="street">${escapeHtml(streetName(f.street))}</span>` +
-      escapeHtml(f.label || "");
+      " " + escapeHtml(f.label || "");
     $("#rpSlider").max = String(Math.max(0, frames.length - 1));
     $("#rpSlider").value = String(idx);
     $("#rpStep").textContent = `${idx + 1} / ${frames.length}`;
@@ -408,6 +462,7 @@
     if (idx >= frames.length - 1) idx = 0;
     playing = true;
     render(true);
+    if (frames[idx] && frames[idx].sound) playSfx(frames[idx].sound);
     $("#playBtn").textContent = "暂停";
     timer = setInterval(() => {
       if (idx >= frames.length - 1) { stopPlay(); render(true); return; }
@@ -424,7 +479,7 @@
   /* ---------------- 手牌切换 ---------------- */
   function handUrl(id) {
     return BASE + "hand-replayer/game/" + encodeURIComponent(table) +
-      "/hand/" + encodeURIComponent(id);
+      "/hand/" + encodeURIComponent(id) + "?tab=" + currentTab;
   }
   async function loadHands() {
     try {
@@ -434,8 +489,14 @@
       const d = await r.json();
       hands = d.hands || [];
       handIdx = hands.findIndex((h) => h.hand_id === handId);
-      $("#prevHand").disabled = !(handIdx >= 0 && handIdx + 1 < hands.length);
-      $("#nextHand").disabled = !(handIdx > 0);
+      const hasPrev = handIdx >= 0 && handIdx + 1 < hands.length;
+      const hasNext = handIdx > 0;
+      $("#prevHand").disabled = !hasPrev;
+      $("#nextHand").disabled = !hasNext;
+      $("#prevHandLog").disabled = !hasPrev;
+      $("#nextHandLog").disabled = !hasNext;
+      $("#rpHandPos").textContent = handIdx >= 0
+        ? `第 ${handIdx + 1} / ${hands.length} 手` : "";
     } catch (e) { /* ignore */ }
   }
   function goHand(delta) {
@@ -474,6 +535,28 @@
     $("#errorMask").hidden = false;
   }
 
+  async function loadCloth() {
+    let me = null;
+    for (const url of ["/api/me", "/me"]) {
+      try {
+        const r = await fetch(url);
+        if (r.ok) { me = await r.json(); break; }
+      } catch (e) { /* try next */ }
+    }
+    if (!me || !me.logged_in || !me.username) return;
+    try {
+      const raw = localStorage.getItem("ygepn_cloth_" + me.username.toLowerCase());
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (!d || !d.value || (d.type !== "color" && d.type !== "image")) return;
+      const el = $("#feltCloth");
+      if (!el) return;
+      if (d.type === "image") el.style.backgroundImage = `url("${d.value}")`;
+      else el.style.backgroundColor = d.value;
+      el.style.opacity = String(Math.max(0, Math.min(1, Number(d.opacity) || 0)));
+    } catch (e) { /* ignore */ }
+  }
+
   async function boot() {
     if (!table || !handId) {
       showError("链接缺少牌桌或手牌 ID。");
@@ -486,6 +569,7 @@
       if (!r.ok) { showError("这手牌不存在,可能已随 Beta 测试数据清理。"); return; }
       const d = await r.json();
       build(d.record);
+      loadCloth();
     } catch (e) {
       showError("加载失败:" + e.message);
     }
@@ -504,6 +588,10 @@
   $("#playBtn").onclick = () => (playing ? stopPlay() : startPlay());
   $("#prevHand").onclick = () => goHand(1);
   $("#nextHand").onclick = () => goHand(-1);
+  $("#prevHandLog").onclick = () => goHand(1);
+  $("#nextHandLog").onclick = () => goHand(-1);
+  $("#tabLog").onclick = () => applyTab("log");
+  $("#tabReplay").onclick = () => applyTab("replay");
   $("#rpSlider").oninput = (e) => {
     stopPlay();
     idx = Number(e.target.value);

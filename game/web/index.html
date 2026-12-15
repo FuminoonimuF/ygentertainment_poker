@@ -66,6 +66,7 @@
 
   <div class="table-stage" id="tableStage">
     <div class="felt">
+      <div class="felt-cloth" id="feltCloth"></div>
       <div class="pot" id="potLabel"></div>
       <div class="board" id="board"></div>
       <div class="board-note" id="boardNote"></div>
@@ -102,7 +103,7 @@
     <div class="dlg-row">
       <button class="btn text" id="historyClose">关闭</button>
     </div>
-    <p class="up-hint">点击任意一手进入回放;回放链接可分享给已登录的牌友。</p>
+    <p class="up-hint">点击一手查看文字日志;在手牌页可切到「回放」页签查看画面。</p>
   </div>
 </div>
 
@@ -123,39 +124,67 @@
   </div>
 </div>
 
-<!-- 房主设置 -->
+<!-- 设置:个人桌布 + 房主游戏设置 -->
 <div class="dlg-mask" id="adminMask" hidden>
   <div class="dlg">
-    <h2>游戏设置(房主)</h2>
-    <label class="fld"><span>盲注 BB</span>
-      <select id="cfgBB" class="field">
-        <option value="5">5 / 10</option>
-        <option value="10" selected>10 / 20</option>
-        <option value="20">20 / 40</option>
-        <option value="50">50 / 100</option>
-      </select>
-    </label>
-    <label class="fld"><span>单人累计买入上限</span>
-      <input id="cfgCap" class="field" type="number" min="100" step="100">
-    </label>
-    <label class="fld"><span>跑马</span>
-      <select id="cfgRit" class="field">
-        <option value="once">发一次</option>
-        <option value="twice">发两次</option>
-        <option value="ask" selected>询问玩家</option>
-      </select>
-    </label>
-    <div class="dlg-row">
-      <button class="btn outlined" id="adminPause">暂停游戏</button>
-      <button class="btn outlined" id="adminSeating">按昨日盈亏排座</button>
+    <h2>设置</h2>
+    <div class="cfg-sec">
+      <h3>我的桌布</h3>
+      <div class="cloth-swatches" id="clothSwatches">
+        <button class="cloth-sw none" data-cloth="none">默认</button>
+        <button class="cloth-sw" data-cloth="#2fa763" style="background:#2fa763"></button>
+        <button class="cloth-sw" data-cloth="#1f4f7a" style="background:#1f4f7a"></button>
+        <button class="cloth-sw" data-cloth="#5b2030" style="background:#5b2030"></button>
+        <button class="cloth-sw" data-cloth="#3c2657" style="background:#3c2657"></button>
+        <button class="cloth-sw" data-cloth="#222327" style="background:#222327"></button>
+        <button class="cloth-sw" data-cloth="#155048" style="background:#155048"></button>
+      </div>
+      <div class="cloth-row">
+        <button class="btn outlined" id="clothPick">选择本地图片</button>
+        <input type="file" id="clothFile" accept="image/*" hidden>
+        <button class="btn text" id="clothReset">恢复默认</button>
+      </div>
+      <p class="up-hint" id="clothHint">仅自己可见;图片会压缩后保存在本机。</p>
+      <label class="fld cloth-op"><span>桌布透明度 <b id="clothOpacityVal">0%</b></span>
+        <input type="range" id="clothOpacity" min="0" max="100" value="0">
+      </label>
     </div>
+
+    <div class="cfg-sec" id="hostSettings" hidden>
+      <h3>游戏设置(房主)</h3>
+      <label class="fld"><span>盲注 BB</span>
+        <select id="cfgBB" class="field">
+          <option value="5">5 / 10</option>
+          <option value="10" selected>10 / 20</option>
+          <option value="20">20 / 40</option>
+          <option value="50">50 / 100</option>
+        </select>
+      </label>
+      <label class="fld"><span>单人累计买入上限</span>
+        <input id="cfgCap" class="field" type="number" min="100" step="100">
+      </label>
+      <label class="fld"><span>跑马</span>
+        <select id="cfgRit" class="field">
+          <option value="once">发一次</option>
+          <option value="twice">发两次</option>
+          <option value="ask" selected>询问玩家</option>
+        </select>
+      </label>
+      <div class="dlg-row">
+        <button class="btn outlined" id="adminPause">暂停游戏</button>
+        <button class="btn outlined" id="adminSeating">按昨日盈亏排座</button>
+      </div>
+      <div class="dlg-row">
+        <button class="btn text" id="adminBot">+机器人(测试)</button>
+        <button class="btn primary" id="adminApply">保存游戏设置</button>
+      </div>
+      <p class="up-hint">开始 / 结束游戏在右上角。暂停后当前手结束即停;继续后自动开下一手。
+        盲注与跑马在下一手生效;排座仅在未开始时可用。</p>
+    </div>
+
     <div class="dlg-row">
-      <button class="btn text" id="adminBot">+机器人(测试)</button>
       <button class="btn text" id="adminClose">关闭</button>
-      <button class="btn primary" id="adminApply">保存设置</button>
     </div>
-    <p class="up-hint">开始 / 结束游戏在牌桌下方。暂停后当前手结束即停;继续后自动开下一手。
-      盲注与跑马在下一手生效;排座仅在未开始时可用。</p>
   </div>
 </div>
 

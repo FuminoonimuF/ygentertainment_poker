@@ -29,6 +29,7 @@ from fastapi.staticfiles import StaticFiles
 
 from game.engine.hand import HandError
 from game.engine.table import Table, TableSettings
+from game.textlog import build_text_log
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.path.join(ROOT, "web")
@@ -83,6 +84,9 @@ app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 _SFX_DIR = os.path.join(WEB_DIR, "sfx")
 if os.path.isdir(_SFX_DIR):
     app.mount("/sfx", StaticFiles(directory=_SFX_DIR), name="sfx")
+_FONT_DIR = os.path.join(WEB_DIR, "fonts")
+if os.path.isdir(_FONT_DIR):
+    app.mount("/fonts", StaticFiles(directory=_FONT_DIR), name="fonts")
 
 
 @app.get("/")
@@ -126,11 +130,11 @@ async def api_hands(request: Request, table: str = "", limit: int = 40):
 async def api_hand(request: Request, table: str, hand: str):
     if not await _api_login_ok(request):
         raise HTTPException(status_code=401, detail="需要登录")
-    from game.handlog import find_hand
+    from game.handlog import find_hand, with_text_log
     rec = find_hand(table, hand)
     if rec is None:
         raise HTTPException(status_code=404, detail="手牌不存在或已清理")
-    return {"t": "hand", "record": rec}
+    return {"t": "hand", "record": with_text_log(rec)}
 
 
 @app.get("/hand-replayer/game/{table}/hand/{hand}")
@@ -197,6 +201,19 @@ def _table_id() -> str:
             return tid
 
 
+def _live_hand_dict(hand) -> dict:
+    """供文字日志使用的当前手牌快照(不依赖已结束的历史)。"""
+    return {
+        "players": [{"pid": p.pid, "seat": p.seat,
+                     "stack_before": p.stack_before,
+                     "hole": p.hole, "folded": p.folded,
+                     "committed": p.committed}
+                    for p in hand.players.values()],
+        "actions": hand.actions,
+        "blinds": {"sb": hand.sb, "bb": hand.bb},
+    }
+
+
 class Conn:
     def __init__(self, ws: WebSocket, cid: int, key: str, name: str,
                  identity: str, role: str, avatar: str, cookie: str):
@@ -234,6 +251,7 @@ class Room:
         self.last_result: dict | None = None
         self.last_action: dict | None = None
         self.action_seq = 0
+        self.last_text_log: list[dict] = []
         self.created_at = time.time()
         beta_event("table_create", table=tid, host=host_name,
                    host_key=host_key, settings=self._settings_dict())
@@ -359,6 +377,15 @@ class Room:
             rit_pending = {p.pid: p.rit_choice for p in hand.active()}
         me_p = t.players.get(pid)
         conn = self.conns.get(pid)
+        names = {p.pid: p.name for p in t.players.values()}
+        text_log = self.last_text_log
+        if hand is not None:
+            try:
+                text_log = build_text_log(
+                    _live_hand_dict(hand), names,
+                    in_progress=hand.state != "done")
+            except Exception:                  # noqa: BLE001
+                text_log = self.last_text_log
         return {
             "t": "state",
             "table": self.id,
@@ -387,6 +414,7 @@ class Room:
                         (self.last_result or {}).get("hand_id", "")),
             "action_count": len(hand.actions) if hand else self.action_seq,
             "last_action": self.last_action,
+            "text_log": text_log,
             "log": (hand.actions[-14:] if hand else []),
         }
 
@@ -474,6 +502,7 @@ class Room:
         self.last_result = None
         self.last_action = None
         self.action_seq = 0
+        self.last_text_log = []
         self.hand = self.table.start_hand()
         beta_event("hand_start", table=self.id, hand_id=self.hand.hand_id,
                    button=self.hand.button_seat,
@@ -518,6 +547,11 @@ class Room:
                                          for p in self.table.players.values()]})
         except Exception:                              # noqa: BLE001
             pass
+        try:
+            self.last_text_log = build_text_log(
+                hist, {p.pid: p.name for p in self.table.players.values()})
+        except Exception:                      # noqa: BLE001
+            self.last_text_log = []
         self.last_result = {
             "hand_id": hist["hand_id"], "board": hist["board"],
             "board2": hist["board2"], "pots": hist["pots"],
