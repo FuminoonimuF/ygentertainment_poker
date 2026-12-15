@@ -41,9 +41,10 @@
   function fmtChips(n) { return Number(n || 0).toLocaleString("zh-CN"); }
 
   /* ---------------- 入场 ---------------- */
+  const IN_GAME_PATH = location.pathname.startsWith("/game");
   async function boot() {
     try {
-      ME = await (await fetch("/me")).json();
+      ME = await (await fetch(IN_GAME_PATH ? "/api/me" : "/me")).json();
     } catch (e) { ME = {}; }
     if (ME && ME.logged_in) {
       NAME = ME.username;
@@ -58,7 +59,10 @@
   }
   function absFlask(url) {
     if (!url) return "";
-    return location.protocol + "//" + location.hostname + ":8787" + url;
+    if (location.port === "8001") {
+      return location.protocol + "//" + location.hostname + ":8787" + url;
+    }
+    return url;   // 8787 同源(经 /game/ 桥接)
   }
   function displayName() {
     if (ME && ME.logged_in) return NAME;
@@ -68,7 +72,8 @@
   /* ---------------- WS ---------------- */
   function connect(name) {
     const proto = location.protocol === "https:" ? "wss" : "ws";
-    const url = `${proto}://${location.host}/ws?name=${encodeURIComponent(name || "")}`;
+    const base = IN_GAME_PATH ? "/game" : "";
+    const url = `${proto}://${location.host}${base}/ws?name=${encodeURIComponent(name || "")}`;
     ws = new WebSocket(url);
     ws.onopen = () => {
       reconnectTried = 0;
@@ -104,7 +109,7 @@
     const n = Math.max(1, ordered.length);
     const wide = window.innerWidth > 900;
     const rx = wide ? 44 : 42;
-    const ry = wide ? 40 : 36;
+    const ry = wide ? 34 : 31;
     const map = new Map();
     ordered.forEach((s, i) => {
       const a = (90 + i * 360 / n) * Math.PI / 180;
@@ -170,6 +175,7 @@
       el.classList.toggle("folded", !!s.folded);
       el.classList.toggle("allin", !!s.all_in);
       el.classList.toggle("me", !!s.is_me);
+      el.classList.toggle("out", !!s.sitting_out);
       const av = s.avatar ? `<img src="${absFlask(s.avatar)}">` :
         (s.name || "?").slice(0, 1).toUpperCase();
       const holeKey = (s.hole || []).join(",");
@@ -204,10 +210,18 @@
     $("#raiseWrap").hidden = true;
     $("#waitLabel").textContent = "";
     const startBtn = $("#startBtn");
-    const activeCount = st.seats.filter((s) => s.stack > 0).length;
+    const activeCount = st.seats.filter((s) => s.stack > 0 && !s.sitting_out).length;
     const canStart = st.hand_state !== "betting" && st.hand_state !== "rit" &&
       activeCount >= 2;
     startBtn.style.display = canStart ? "block" : "none";
+    if (!canStart && (st.hand_state === "idle" || st.hand_state === "done")) {
+      const me = st.seats.find((s) => s.pid === st.you);
+      if (me && me.stack <= 0) {
+        $("#waitLabel").textContent = "买入筹码后即可入座参战";
+      } else if (activeCount < 2) {
+        $("#waitLabel").textContent = "等待其他玩家买入";
+      }
+    }
     if (mine) {
       const legal = st.legal;
       bFold.disabled = false;

@@ -350,15 +350,21 @@ def init_db(db_path: str | None = None) -> sqlite3.Connection:
     return conn
 
 
+# 昵称末尾的「序号后缀」:可带任意空白(如 "Rainbow 1"、"Rainbow2"、
+# "Rainbow 01"、中文空格 "毛豆 2"),但必须至少有一位数字;
+# 纯数字昵称(如 "007")去后缀后为空,保留原名,避免误伤
+_RE_TRAILING_SEQ = re.compile(r"\s*\d+$")
+
+
 def display_nick(nick: str) -> str:
-    """显示名:去掉昵称末尾的数字后缀(YG1→YG)。
+    """显示名:去掉昵称末尾的数字序号后缀(含空格分隔,YG1 / YG 1 → YG)。
 
     玩家掉线/重复加入时平台不允许同名上桌,常被迫在昵称后加数字
-    (如 YG→YG1),实为同一人,展示与归一化统一以去后缀的原名为准;
-    全数字昵称(去后缀为空)则保留原样。
+    (YG→YG1、Rainbow→Rainbow 1 / Rainbow2),实为同一人:
+    展示与归一化统一以去后缀的原名为准;全数字昵称(去后缀为空)保留原样。
     """
     raw = (nick or "").strip().strip('"')
-    base = re.sub(r"\d+$", "", raw).strip()
+    base = _RE_TRAILING_SEQ.sub("", raw).strip()
     return base or raw
 
 

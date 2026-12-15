@@ -41,3 +41,7 @@ poker_stats_info.png
 # ===== 系统杂项 =====
 .DS_Store
 *.log
+# SQLite WAL 临时文件
+*.db-shm
+*.db-wal
+*.db-journal

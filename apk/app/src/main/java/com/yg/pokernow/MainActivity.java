@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
     public static final String SERVER = "http://101.34.67.45:8787";
     public static final String DASHBOARD_URL = SERVER + "/ui/";
     /** 自研德州牌桌(2.0 Beta):独立实时服务 */
-    public static final String TABLE_URL = "http://101.34.67.45:8001/";
+    public static final String TABLE_URL = "http://101.34.67.45:8787/game/";
     public static final String UPDATE_MANIFEST = SERVER + "/api/app/manifest";
     public static final String UPDATE_DOWNLOAD = SERVER + "/api/app/download";
 

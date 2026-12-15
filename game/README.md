@@ -44,17 +44,24 @@ python3 -m game.sim.simulate --hands 200 --players 5 --bb 10 --stack-bb 12
 # 实时服务(默认 8001;依赖 fastapi/uvicorn/websockets)
 python3 -m pip install -r game/requirements.txt
 ./game/run.sh            # 或 PORT=8001 ./game/run.sh
+# 牌桌只监听 127.0.0.1 即可,公网统一走 Flask 8787 桥接
+
+# Flask 侧桥接额外依赖(静态页 + /game/ws 转发):
+python3 -m pip install flask-sock websockets
+./service/run.sh 8787
 
 # WebSocket 冒烟测试(两名客户端打完整一手,校验筹码守恒)
-python3 game/tests/ws_smoke.py
+python3 game/tests/ws_smoke.py                          # 直连 8001
+python3 game/tests/ws_smoke.py ws://127.0.0.1:8787/game/ws Br   # 桥接 8787
 ```
 
-访问 `http://101.34.67.45:8001/`;App 内入口:悬浮菜单 →「自研牌桌 Beta」。
+公网入口:`http://101.34.67.45:8787/game/`(腾讯云安全组只放行 8787;8001 仅本机);
+App 内入口:悬浮菜单 →「自研牌桌 Beta」。
 
 ## P1 现状(beta)
 
 - **实时服务** `game/server.py`:FastAPI + WebSocket,单房间;行动计时 30s(超时自动
-  过牌/弃牌,离线玩家同样按超时处理);断线后按昵称重新入座;
+  过牌/弃牌);断线会立即自动弃牌并轮空,同名重连后自动恢复参战;
 - **身份**:浏览器/App 携带 `pn_admin` Cookie(端口无关),服务端调 `/api/me` 验证,
   自动使用看板账号、头像与身份;未登录可用游客昵称;
 - **自助筹码**:面板内买入/卖出(累计买入受房主 `buy_cap` 限制);对局进行中禁止操作;

@@ -42,6 +42,16 @@ def index():
     return FileResponse(os.path.join(WEB_DIR, "index.html"))
 
 
+@app.get("/style.css")
+def style_css():
+    return FileResponse(os.path.join(WEB_DIR, "style.css"))
+
+
+@app.get("/app.js")
+def client_js():
+    return FileResponse(os.path.join(WEB_DIR, "app.js"))
+
+
 @app.get("/me")
 async def me(request: Request):
     """同源身份查询:浏览器会自动带 pn_admin Cookie(端口无关)。"""
@@ -121,13 +131,35 @@ class Room:
                     self.keys[key] = pid
                 self.table.sit(pid, name or f"玩家{pid}", identity)
                 self.table.assign_seats([pid])
+            else:
+                sp = self.table.players[pid]
+                if sp.stack > 0:
+                    sp.sitting_out = False     # 重连恢复参战
             c = Conn(ws, pid, name or f"玩家{pid}", identity, role, avatar, cookie)
             self.conns[pid] = c
         await self.broadcast()
         return c
 
     def leave(self, pid: int):
+        """断开连接:当前手自动弃牌,并轮空(避免占座拖慢对局)。"""
         self.conns.pop(pid, None)
+        p = self.table.players.get(pid)
+        if p is None:
+            return
+        p.sitting_out = True
+        hand = self.hand
+        if hand is not None and pid in hand.players:
+            hp = hand.players[pid]
+            if not hp.folded:
+                try:
+                    if hand.state == "betting" and hand.action_on == pid:
+                        hand.act(pid, "fold")
+                        asyncio.get_event_loop().create_task(self.after_action())
+                    elif hand.state == "rit" and hp.rit_choice is None:
+                        hand.set_rit(pid, False)
+                        asyncio.get_event_loop().create_task(self.after_action())
+                except Exception:
+                    pass
 
     # ---------- 视图 ----------
     def _view(self, pid: int) -> dict:
@@ -159,6 +191,7 @@ class Room:
                 "in_hand": hp is not None,
                 "is_me": p.pid == pid,
                 "online": p.pid in self.conns,
+                "sitting_out": bool(p.sitting_out),
                 "is_bot": p.pid in self.bots,
             })
         legal = hand.legal(pid) if hand and hand.state == "betting" and pid in hand.players else {}

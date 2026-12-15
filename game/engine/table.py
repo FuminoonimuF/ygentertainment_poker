@@ -146,7 +146,7 @@ class Table:
 
     def start_hand(self) -> Hand:
         active = [p for p in self.players.values()
-                  if p.seat is not None and p.stack > 0]
+                  if p.seat is not None and p.stack > 0 and not p.sitting_out]
         if len(active) < 2:
             raise HandError("可行动玩家不足 2 人")
         # 轮流庄位
@@ -154,7 +154,8 @@ class Table:
         s = self.last_button
         for _ in range(self.settings.max_seats):
             s = s % self.settings.max_seats + 1
-            if s in self.seat_owner and self.players[self.seat_owner[s]].stack > 0:
+            if (s in self.seat_owner and self.players[self.seat_owner[s]].stack > 0
+                    and not self.players[self.seat_owner[s]].sitting_out):
                 btn = s
                 break
         self.last_button = btn or 1

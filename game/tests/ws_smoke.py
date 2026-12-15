@@ -1,7 +1,8 @@
 import asyncio, json, sys
 import websockets
 
-URL = "ws://127.0.0.1:8001/ws"
+URL = sys.argv[1] if len(sys.argv) > 1 else "ws://127.0.0.1:8001/ws"
+PREFIX = sys.argv[2] if len(sys.argv) > 2 else ""
 
 class Cli:
     def __init__(self, name):
@@ -25,7 +26,7 @@ class Cli:
         await self.ws.send(json.dumps(o))
 
 async def main():
-    a, b = Cli("Alice"), Cli("Bob")
+    a, b = Cli(PREFIX + "Alice"), Cli(PREFIX + "Bob")
     await a.start(); await b.start()
     await asyncio.sleep(0.6)
     await a.send(t="buyin", amount=1000)
