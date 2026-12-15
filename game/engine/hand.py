@@ -39,7 +39,8 @@ class Hand:
 
     def __init__(self, players: list[HandPlayer], button_seat: int,
                  sb: int, bb: int, seed: int, hand_id: str = "",
-                 rit_enabled: bool = True, decks=None):
+                 rit_enabled: bool = True, decks=None,
+                 rit_mode: str | None = None):
         if len(players) < 2:
             raise HandError("至少需要 2 名玩家")
         self.players = {p.pid: p for p in players}
@@ -55,6 +56,10 @@ class Hand:
         self.seed = seed
         self.hand_id = hand_id
         self.rit_enabled = rit_enabled
+        # 跑马模式: once=只发一次 / twice=全下直接发两次 / ask=询问所有全下玩家
+        self.rit_mode = rit_mode or ("ask" if rit_enabled else "once")
+        if self.rit_mode not in ("once", "twice", "ask"):
+            raise HandError("跑马模式非法")
         self.decks = decks
         self.deck = list(decks[0]) if decks else C.full_deck()
         if not decks:
@@ -278,13 +283,16 @@ class Hand:
             self._pond_all_in()
 
     def _pond_all_in(self):
-        """无人可继续下注:跑完公共牌(可选 RIT)后摊牌。"""
+        """无人可继续下注:按房主设置的跑马模式发牌后摊牌。"""
         if self.board and len(self.active()) >= 2 and len(self.board) < 5:
-            if self.rit_enabled:
+            if self.rit_mode == "ask":
                 self.state = "rit"
                 for p in self.active():
                     p.rit_choice = None
                 self._log("rit_ask", players=[p.pid for p in self.active()])
+                return
+            if self.rit_mode == "twice":
+                self._runout_and_showdown(True)
                 return
         self._runout_and_showdown(False)
 

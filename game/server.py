@@ -1,13 +1,16 @@
 # -*- coding: utf-8 -*-
-"""YGEPN 自研德州 · 实时服务(P1 最小可玩)。
+"""YGEPN 自研德州 · 多桌实时服务(2.0 Beta)。
 
-- FastAPI + WebSocket,单房间(beta):座位/盲注/自助买入卖出/跑马确认
-- 复用现有账号体系:读取 pn_admin Cookie 调 /api/me 验证身份
-- 机器人:房主可添加,自动行动(便于单人测试)
-- 手牌日志追加写入 game/data/rooms/*.jsonl(后续 P4 入库适配)
+- 大厅:创建/列出牌桌;牌桌 ID 沿用 PokerNow `pgl` + 22 位字母数字格式
+- 牌桌:固定 1..12 号座位(顺时针,1 号位于 Dealer 位),按前一日盈亏自动排座
+- 仅房主:开始/结束/暂停游戏、买入上限、盲注、跑马模式(发一次/发两次/询问)、排座
+- 服务端权威:发牌/结算/边池/跑马;客户端只拿自己的底牌与合法动作
+- Beta 数据:所有牌桌事件与手牌写入 game/data/beta/(清理见 tools/beta_cleanup.py)
 
 启动:
     python3 -m uvicorn game.server:app --host 0.0.0.0 --port 8001
+公网入口(经 Flask 桥接):
+    http://101.34.67.45:8787/game/
 """
 from __future__ import annotations
 
@@ -15,9 +18,10 @@ import asyncio
 import json
 import os
 import random
+import secrets
+import string
 import time
 import urllib.request
-from typing import Any
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
@@ -28,10 +32,51 @@ from game.engine.table import Table, TableSettings
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.path.join(ROOT, "web")
-DATA_DIR = os.path.join(ROOT, "data", "rooms")
+BETA_DIR = os.path.join(ROOT, "data", "beta")
 FLASK = "http://127.0.0.1:8787"
+BETA_VERSION = "2.0.0-betaC"
+TURN_SECONDS = 30
+AUTO_NEXT_SECONDS = 3.0
 
-os.makedirs(DATA_DIR, exist_ok=True)
+os.makedirs(BETA_DIR, exist_ok=True)
+
+
+def _init_beta_marker():
+    """Beta 数据起点标记:测试结束后按该目录整体清理。"""
+    path = os.path.join(BETA_DIR, "BETA_START.json")
+    if os.path.exists(path):
+        return
+    rec = {
+        "beta": True,
+        "version": BETA_VERSION,
+        "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "note": "2.0 Beta 测试数据;测试结束后删除 game/data/beta 与 game/data/rooms",
+    }
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(rec, f, ensure_ascii=False, indent=2)
+
+
+_init_beta_marker()
+
+
+def _jsonl(name: str, rec: dict) -> None:
+    day = time.strftime("%Y%m%d")
+    path = os.path.join(BETA_DIR, f"{name}-{day}.jsonl")
+    rec.setdefault("at", time.strftime("%Y-%m-%dT%H:%M:%S"))
+    rec.setdefault("beta", True)
+    rec.setdefault("beta_version", BETA_VERSION)
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+
+def beta_event(kind: str, table: str | None = None, **kw) -> None:
+    rec = {"t": kind, "table": table}
+    rec.update(kw)
+    try:
+        _jsonl("events", rec)
+    except Exception:                                  # noqa: BLE001
+        pass
+
 
 app = FastAPI(title="YGEPN Poker")
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
@@ -54,10 +99,16 @@ def client_js():
 
 @app.get("/me")
 async def me(request: Request):
-    """同源身份查询:浏览器会自动带 pn_admin Cookie(端口无关)。"""
+    """同源身份查询:浏览器/WebView 自动带 pn_admin Cookie(端口无关)。"""
     cookie = request.headers.get("cookie", "")
     info = await asyncio.to_thread(_fetch_me, cookie) if cookie else {}
     return info or {"logged_in": False}
+
+
+@app.get("/api/tables")
+async def api_tables():
+    """大厅列表(调试/外部集成用);客户端走 WebSocket 实时推送。"""
+    return {"t": "lobby", "tables": LOBBY.table_list()}
 
 
 def _fetch_me(cookie: str) -> dict:
@@ -75,91 +126,140 @@ def _fetch_seats() -> dict[str, float]:
     try:
         with urllib.request.urlopen(FLASK + "/api/seats", timeout=4) as r:
             d = json.load(r)
-        return {p["identity"]: float(p.get("net") or 0)
-                for p in d.get("players", [])}
+        return {str(p.get("identity", "")).lower(): float(p.get("net") or 0)
+                for p in d.get("players", []) if p.get("identity")}
     except Exception:
         return {}
 
 
+def _table_id() -> str:
+    """沿用 PokerNow 牌桌 ID 格式:pgl + 22 位字母数字。"""
+    alphabet = string.ascii_letters + string.digits
+    while True:
+        tid = "pgl" + "".join(secrets.choice(alphabet) for _ in range(22))
+        if tid not in LOBBY.rooms:
+            return tid
+
+
 class Conn:
-    def __init__(self, ws: WebSocket, pid: int, name: str, identity: str,
-                 role: str, avatar: str, cookie: str):
+    def __init__(self, ws: WebSocket, cid: int, key: str, name: str,
+                 identity: str, role: str, avatar: str, cookie: str):
         self.ws = ws
-        self.pid = pid
+        self.cid = cid
+        self.key = key
         self.name = name
         self.identity = identity
         self.role = role
         self.avatar = avatar
         self.cookie = cookie
+        self.room: "Room | None" = None
+        self.pid: int | None = None
 
 
 class Room:
-    def __init__(self):
+    """一张牌桌(单房间内多玩家、单一手牌)。"""
+
+    def __init__(self, tid: str, host_key: str, host_name: str):
+        self.id = tid
+        self.host_key = host_key
+        self.host_name = host_name
         self.settings = TableSettings(bb=10, buy_cap=10000, min_buy=100)
         self.table = Table(self.settings)
         self.conns: dict[int, Conn] = {}
         self.keys: dict[str, int] = {}
         self.next_pid = 1
         self.hand = None
+        self.session = "waiting"          # waiting|running|paused
         self.turn_task: asyncio.Task | None = None
-        self.turn_deadline = 0
+        self.auto_task: asyncio.Task | None = None
+        self.turn_deadline = 0.0
         self.bots: set[int] = set()
         self.bot_seq = 0
-        self.lock = asyncio.Lock()
         self.last_result: dict | None = None
+        self.created_at = time.time()
+        beta_event("table_create", table=tid, host=host_name,
+                   host_key=host_key, settings=self._settings_dict())
 
-    # ---------- 连接/座位 ----------
-    async def join(self, ws: WebSocket) -> Conn | None:
-        cookie = ws.headers.get("cookie", "")
-        info = await asyncio.to_thread(_fetch_me, cookie) if cookie else {}
-        await ws.accept()
-        if info.get("logged_in"):
-            identity = info.get("identity") or info.get("username", "").lower()
-            name = info.get("username") or identity
-            role = info.get("role", "player")
-            avatar = info.get("avatar_url", "")
-        else:
-            identity, name, role, avatar = "", "", "guest", ""
-            name = (ws.query_params.get("name") or "").strip()[:14] or "游客"
-        key = (identity or name or "").lower()
-        async with self.lock:
-            pid = self.keys.get(key) if key else None
-            if pid is None or pid not in self.table.players:
-                pid = self.next_pid
-                self.next_pid += 1
-                if key:
-                    self.keys[key] = pid
-                self.table.sit(pid, name or f"玩家{pid}", identity)
-                self.table.assign_seats([pid])
-            else:
-                sp = self.table.players[pid]
-                if sp.stack > 0:
-                    sp.sitting_out = False     # 重连恢复参战
-            c = Conn(ws, pid, name or f"玩家{pid}", identity, role, avatar, cookie)
-            self.conns[pid] = c
-        await self.broadcast()
-        return c
+    # ---------- 设置/排座 ----------
+    def _settings_dict(self) -> dict:
+        return {"bb": self.settings.bb, "sb": self.settings.sb,
+                "buy_cap": self.settings.buy_cap, "min_buy": self.settings.min_buy,
+                "rit_mode": self.settings.rit_mode,
+                "max_seats": self.settings.max_seats}
 
-    def leave(self, pid: int):
-        """断开连接:当前手自动弃牌,并轮空(避免占座拖慢对局)。"""
-        self.conns.pop(pid, None)
-        p = self.table.players.get(pid)
-        if p is None:
+    async def refresh_prev_day(self):
+        net = await asyncio.to_thread(_fetch_seats)
+        if net:
+            self.table.prev_day_net = net
+
+    def reseat_auto(self):
+        """固定座次:按前一日盈亏降序 → 1 号位(Dealer 位)起顺时针。"""
+        pids = sorted(self.table.players.keys())
+        self.table.seat_owner.clear()
+        for p in self.table.players.values():
+            p.seat = None
+        order = self.table.seating_order(pids)
+        self.table.assign_seats(order)
+
+    # ---------- 加入/离开 ----------
+    def join(self, conn: Conn) -> None:
+        key = conn.key
+        pid = self.keys.get(key)
+        existing = pid is not None and pid in self.table.players
+        if not existing:
+            seated = sum(1 for p in self.table.players.values() if p.seat is not None)
+            if seated >= self.settings.max_seats:
+                raise HandError("牌桌已满(12 人)")
+            pid = self.next_pid
+            self.next_pid += 1
+            self.keys[key] = pid
+            self.table.sit(pid, conn.name or f"玩家{pid}", conn.identity)
+            self.table.assign_seats([pid])
+        conn.pid = pid
+        conn.room = self
+        self.conns[pid] = conn
+        p = self.table.players[pid]
+        if p.stack > 0:
+            p.sitting_out = False
+        # 未开桌时随时按昨日盈亏重排;开桌后只补空位
+        if self.session == "waiting" and self.hand is None:
+            self.reseat_auto()
+        beta_event("table_join", table=self.id, pid=pid, name=p.name,
+                   identity=p.identity, session=self.session)
+
+    def leave(self, conn: Conn) -> None:
+        """离开牌桌:当前手自动弃牌,座位保留并轮空(重进可恢复)。"""
+        pid = conn.pid
+        if pid is None:
             return
-        p.sitting_out = True
+        current = self.conns.get(pid)
+        if current is conn:
+            self.conns.pop(pid, None)
+            p = self.table.players.get(pid)
+            if p is not None:
+                p.sitting_out = True
+            self._auto_fold(pid)
+            beta_event("table_leave", table=self.id, pid=pid,
+                       name=(p.name if p else ""), session=self.session)
+        conn.room = None
+        conn.pid = None
+
+    def _auto_fold(self, pid: int) -> None:
         hand = self.hand
-        if hand is not None and pid in hand.players:
-            hp = hand.players[pid]
-            if not hp.folded:
-                try:
-                    if hand.state == "betting" and hand.action_on == pid:
-                        hand.act(pid, "fold")
-                        asyncio.get_event_loop().create_task(self.after_action())
-                    elif hand.state == "rit" and hp.rit_choice is None:
-                        hand.set_rit(pid, False)
-                        asyncio.get_event_loop().create_task(self.after_action())
-                except Exception:
-                    pass
+        if hand is None or pid not in hand.players:
+            return
+        hp = hand.players[pid]
+        if hp.folded:
+            return
+        try:
+            if hand.state == "betting" and hand.action_on == pid:
+                hand.act(pid, "fold")
+                asyncio.get_event_loop().create_task(self.after_action())
+            elif hand.state == "rit" and hp.rit_choice is None:
+                hand.set_rit(pid, False)
+                asyncio.get_event_loop().create_task(self.after_action())
+        except Exception:                              # noqa: BLE001
+            pass
 
     # ---------- 视图 ----------
     def _view(self, pid: int) -> dict:
@@ -167,15 +267,15 @@ class Room:
         hand = self.hand
         seats = []
         for seat in range(1, t.settings.max_seats + 1):
-            pids = t.seat_owner.get(seat)
-            if pids is None:
+            owner = t.seat_owner.get(seat)
+            if owner is None:
                 continue
-            p = t.players[pids]
+            p = t.players[owner]
             c = self.conns.get(p.pid)
             hp = hand.players.get(p.pid) if hand else None
             shown_hole = []
             if hp is not None:
-                reveal = (hp.pid == pid) or hand.went_to_showdown and not hp.folded
+                reveal = (hp.pid == pid) or (hand.went_to_showdown and not hp.folded)
                 if reveal:
                     shown_hole = [f"{r}{s}" for r, s in hp.hole]
             seats.append({
@@ -194,19 +294,23 @@ class Room:
                 "sitting_out": bool(p.sitting_out),
                 "is_bot": p.pid in self.bots,
             })
-        legal = hand.legal(pid) if hand and hand.state == "betting" and pid in hand.players else {}
+        legal = (hand.legal(pid)
+                 if hand and hand.state == "betting" and pid in hand.players else {})
         rit_pending = {}
         if hand and hand.state == "rit":
             rit_pending = {p.pid: p.rit_choice for p in hand.active()}
         me_p = t.players.get(pid)
+        conn = self.conns.get(pid)
         return {
             "t": "state",
+            "table": self.id,
+            "host": self.host_name,
+            "host_key": self.host_key,
+            "is_host": bool(conn and conn.key == self.host_key),
             "you": pid if me_p else -1,
-            "role": self.conns.get(pid).role if pid in self.conns else "",
-            "settings": {"bb": t.settings.bb, "sb": t.settings.sb,
-                         "buy_cap": t.settings.buy_cap,
-                         "min_buy": t.settings.min_buy,
-                         "max_seats": t.settings.max_seats},
+            "role": conn.role if conn else "",
+            "session": self.session,
+            "settings": self._settings_dict(),
             "seats": seats,
             "street": hand.street if hand and hand.state != "done" else -1,
             "board": [f"{r}{s}" for r, s in (hand.board if hand else [])],
@@ -228,21 +332,22 @@ class Room:
         for pid, c in list(self.conns.items()):
             try:
                 await c.ws.send_json(self._view(pid))
-            except Exception:
-                self.leave(pid)
+            except Exception:                          # noqa: BLE001
+                self.leave(c)
+        await LOBBY.broadcast_lobby()
 
     async def send_error(self, pid: int, msg: str):
         c = self.conns.get(pid)
         if c:
             try:
                 await c.ws.send_json({"t": "error", "msg": msg})
-            except Exception:
+            except Exception:                          # noqa: BLE001
                 pass
 
-    # ---------- 计时 ----------
+    # ---------- 计时/推进 ----------
     def _start_turn_timer(self):
         self._cancel_turn_timer()
-        self.turn_deadline = time.time() + 30
+        self.turn_deadline = time.time() + TURN_SECONDS
         self.turn_task = asyncio.create_task(self._turn_loop())
 
     def _cancel_turn_timer(self):
@@ -269,10 +374,52 @@ class Room:
         except asyncio.CancelledError:
             pass
 
-    # ---------- 动作 ----------
+    def _cancel_auto(self):
+        if self.auto_task:
+            self.auto_task.cancel()
+            self.auto_task = None
+
+    def _schedule_next(self):
+        self._cancel_auto()
+        if self.session != "running" or self.hand is not None:
+            return
+        active = [p for p in self.table.players.values()
+                  if p.seat is not None and p.stack > 0 and not p.sitting_out]
+        if len(active) < 2:
+            return
+        self.auto_task = asyncio.create_task(self._auto_next())
+
+    async def _auto_next(self):
+        try:
+            await asyncio.sleep(AUTO_NEXT_SECONDS)
+            if self.session == "running" and self.hand is None:
+                try:
+                    self.start_hand()
+                except HandError:
+                    return
+                await self._after_start()
+        except asyncio.CancelledError:
+            pass
+
+    async def _after_start(self):
+        self._start_turn_timer()
+        await self._maybe_bot_turn()
+        await self.broadcast()
+
+    def start_hand(self):
+        if self.hand and self.hand.state in ("betting", "rit"):
+            raise HandError("本手尚未结束")
+        self.last_result = None
+        self.hand = self.table.start_hand()
+        beta_event("hand_start", table=self.id, hand_id=self.hand.hand_id,
+                   button=self.hand.button_seat,
+                   seats={str(p.seat): p.pid
+                          for p in self.hand.players.values()})
+
     async def after_action(self):
         hand = self.hand
         if hand is None:
+            await self.broadcast()
             return
         if hand.state == "rit":
             self._cancel_turn_timer()
@@ -288,18 +435,25 @@ class Room:
         self._cancel_turn_timer()
         if self.hand is None or self.hand.state != "done":
             return
-        hist = self.table.commit_hand(self.hand)
-        # 落盘:一行一手
-        day = time.strftime("%Y%m%d")
-        path = os.path.join(DATA_DIR, f"main-{day}.jsonl")
-        with open(path, "a", encoding="utf-8") as f:
-            f.write(json.dumps(hist, ensure_ascii=False) + "\n")
+        hand = self.hand
+        hist = self.table.commit_hand(hand)
+        try:
+            _jsonl("hands", {"t": "hand", "table": self.id, "hand": hist,
+                             "settings": self._settings_dict(),
+                             "players": [{"pid": p.pid, "name": p.name,
+                                          "identity": p.identity,
+                                          "buyin": p.total_buyin,
+                                          "buyout": p.total_buyout,
+                                          "stack": p.stack}
+                                         for p in self.table.players.values()]})
+        except Exception:                              # noqa: BLE001
+            pass
         self.last_result = {
             "hand_id": hist["hand_id"], "board": hist["board"],
             "board2": hist["board2"], "pots": hist["pots"],
         }
         self.hand = None
-        # 机器人补码
+        # 机器人补码(测试用)
         for pid in list(self.bots):
             p = self.table.players.get(pid)
             if p and p.stack == 0:
@@ -310,6 +464,7 @@ class Room:
                         self.table.buyin(pid, amt)
                     except HandError:
                         pass
+        self._schedule_next()
 
     # ---------- 机器人 ----------
     async def _maybe_bot_turn(self):
@@ -376,101 +531,324 @@ class Room:
         if amt >= self.settings.min_buy:
             self.table.buyin(pid, amt)
         self.bots.add(pid)
+        beta_event("bot_add", table=self.id, pid=pid, amount=amt)
         return pid
 
     # ---------- 房主操作 ----------
-    def reseat_by_prev_day(self):
-        net = _fetch_seats()
-        pids = [p.pid for p in self.table.players.values()
-                if p.seat is not None or p.stack >= 0]
-        self.table.prev_day_net = net
-        self.table.seat_owner.clear()
-        for p in self.table.players.values():
-            p.seat = None
-        order = self.table.seating_order(pids)
-        self.table.assign_seats(order)
-
-    def start_hand(self):
-        if self.hand and self.hand.state in ("betting", "rit"):
-            raise HandError("本手尚未结束")
-        self.last_result = None
-        self.hand = self.table.start_hand()
-        if self.hand.state == "betting":
-            self._start_turn_timer()
-
-    def apply_config(self, bb: int | None, buy_cap: int | None):
+    def apply_config(self, bb: int | None, buy_cap: int | None,
+                     rit_mode: str | None) -> None:
         if self.hand and self.hand.state in ("betting", "rit"):
             raise HandError("对局进行中不可改设置")
         if bb:
             self.settings.bb = max(2, int(bb))
         if buy_cap:
             self.settings.buy_cap = max(self.settings.min_buy, int(buy_cap))
+        if rit_mode:
+            if rit_mode not in ("once", "twice", "ask"):
+                raise HandError("跑马设置非法")
+            self.settings.rit_mode = rit_mode
+            self.settings.rit_enabled = rit_mode != "once"
+        beta_event("config", table=self.id, settings=self._settings_dict())
+
+    def pause(self):
+        if self.session != "running":
+            raise HandError("游戏未在进行")
+        self.session = "paused"
+        self._cancel_auto()
+        beta_event("game_pause", table=self.id)
+
+    async def resume(self):
+        if self.session != "paused":
+            raise HandError("游戏未暂停")
+        self.session = "running"
+        beta_event("game_resume", table=self.id)
+        if self.hand is None:
+            active = [p for p in self.table.players.values()
+                      if p.seat is not None and p.stack > 0 and not p.sitting_out]
+            if len(active) < 2:
+                raise HandError("可行动玩家不足 2 人")
+            self.start_hand()
+            await self._after_start()
+        else:
+            await self.broadcast()
+
+    async def start_game(self):
+        if self.session == "running":
+            raise HandError("游戏已开始")
+        if self.hand is not None:
+            raise HandError("本手尚未结束")
+        await self.refresh_prev_day()
+        if self.session == "waiting":
+            self.reseat_auto()
+        active = [p for p in self.table.players.values()
+                  if p.seat is not None and p.stack > 0 and not p.sitting_out]
+        if len(active) < 2:
+            raise HandError("至少需要 2 名已买入玩家")
+        self.session = "running"
+        beta_event("game_start", table=self.id)
+        self.start_hand()
+        await self._after_start()
+
+    async def end_game(self) -> dict:
+        if self.hand is not None and self.hand.state in ("betting", "rit"):
+            raise HandError("请等待本手结束再结束游戏")
+        self._cancel_auto()
+        self._cancel_turn_timer()
+        rows = self.table.settlement(cash_out=True)
+        settlement = [{"pid": pid, **row} for pid, row in rows.items()]
+        beta_event("game_end", table=self.id, settlement=settlement,
+                   settings=self._settings_dict(),
+                   hands=self.table.hand_seq)
+        conns = list(self.conns.values())
+        for c in conns:
+            try:
+                await c.ws.send_json({
+                    "t": "table_closed", "table": self.id,
+                    "settlement": settlement,
+                })
+            except Exception:                      # noqa: BLE001
+                pass
+            c.room = None
+            c.pid = None
+        self.conns.clear()
+        self.hand = None
+        LOBBY.rooms.pop(self.id, None)
+        for c in conns:
+            await LOBBY.send_lobby(c)
+        return {"t": "table_closed", "table": self.id,
+                "settlement": settlement}
+
+    # ---------- 消息 ----------
+    async def handle(self, conn: Conn, msg: dict):
+        kind = msg.get("t")
+        pid = conn.pid
+        is_host = conn.key == self.host_key
+        try:
+            if kind in ("buyin", "buyout"):
+                if (self.hand and pid in self.hand.players
+                        and self.hand.state in ("betting", "rit")):
+                    raise HandError("对局进行中不可操作筹码")
+                if kind == "buyin":
+                    amount = int(msg.get("amount") or 0)
+                    self.table.buyin(pid, amount)
+                    beta_event("buyin", table=self.id, pid=pid,
+                               name=self.table.players[pid].name, amount=amount,
+                               stack=self.table.players[pid].stack)
+                    if self.session == "running" and self.hand is None:
+                        self._schedule_next()
+                else:
+                    amt = msg.get("amount")
+                    self.table.buyout(pid, None if amt in (None, "") else int(amt))
+                    beta_event("buyout", table=self.id, pid=pid,
+                               name=self.table.players[pid].name,
+                               amount=self.table.players[pid].total_buyout,
+                               stack=self.table.players[pid].stack)
+            elif kind == "action":
+                if not self.hand or pid != self.hand.action_on:
+                    raise HandError("未轮到你行动")
+                self.hand.act(pid, msg.get("action"), msg.get("amount"))
+                await self.after_action()
+            elif kind == "rit":
+                if not self.hand or self.hand.state != "rit":
+                    raise HandError("当前无需跑马确认")
+                self.hand.set_rit(pid, bool(msg.get("agree")))
+                await self.after_action()
+            elif kind == "start_game":
+                if not is_host:
+                    raise HandError("仅房主可开始游戏")
+                await self.start_game()
+            elif kind == "pause_game":
+                if not is_host:
+                    raise HandError("仅房主可暂停游戏")
+                self.pause()
+            elif kind == "resume_game":
+                if not is_host:
+                    raise HandError("仅房主可继续游戏")
+                await self.resume()
+            elif kind == "end_game":
+                if not is_host:
+                    raise HandError("仅房主可结束游戏")
+                await self.end_game()
+                return
+            elif kind == "config":
+                if not is_host:
+                    raise HandError("仅房主可改设置")
+                self.apply_config(msg.get("bb"), msg.get("buy_cap"),
+                                  msg.get("rit_mode"))
+            elif kind == "seating":
+                if not is_host:
+                    raise HandError("仅房主可排座")
+                if self.session != "waiting" or self.hand is not None:
+                    raise HandError("游戏已开始,座次已锁定")
+                await self.refresh_prev_day()
+                self.reseat_auto()
+                beta_event("seating", table=self.id,
+                           seats={str(s): p
+                                  for s, p in self.table.seat_owner.items()})
+            elif kind == "add_bot":
+                if not is_host:
+                    raise HandError("仅房主可添加机器人")
+                self.add_bot()
+                if self.session == "running" and self.hand is None:
+                    self._schedule_next()
+            else:
+                raise HandError("未知指令")
+            await self.broadcast()
+        except HandError as e:
+            await self.send_error(pid, str(e))
+        except Exception as e:                         # noqa: BLE001
+            await self.send_error(pid, f"服务错误:{e}")
 
 
-ROOM = Room()
+class Lobby:
+    def __init__(self):
+        self.rooms: dict[str, Room] = {}
+        self.conns: dict[int, Conn] = {}
+        self.seq = 0
+
+    async def connect(self, ws: WebSocket) -> Conn:
+        cookie = ws.headers.get("cookie", "")
+        info = await asyncio.to_thread(_fetch_me, cookie) if cookie else {}
+        await ws.accept()
+        if info.get("logged_in"):
+            identity = (info.get("identity") or info.get("username", "")).lower()
+            name = info.get("username") or identity
+            role = info.get("role", "player")
+            avatar = info.get("avatar_url", "")
+        else:
+            identity, role, avatar = "", "guest", ""
+            name = (ws.query_params.get("name") or "").strip()[:14] or "游客"
+        key = (identity or name or "").lower()
+        self.seq += 1
+        conn = Conn(ws, self.seq, key, name, identity, role, avatar, cookie)
+        self.conns[conn.cid] = conn
+        return conn
+
+    def disconnect(self, conn: Conn) -> None:
+        self.conns.pop(conn.cid, None)
+        room = conn.room
+        if room is not None:
+            room.leave(conn)
+            # 空桌(从未开过手且无人有筹码)自动收起,避免大厅堆积
+            if (not room.conns and room.hand is None and room.table.hand_seq == 0
+                    and all(p.stack <= 0 for p in room.table.players.values())):
+                self.rooms.pop(room.id, None)
+                asyncio.get_event_loop().create_task(self.broadcast_lobby())
+            else:
+                asyncio.get_event_loop().create_task(room.broadcast())
+
+    def table_list(self) -> list[dict]:
+        out = []
+        for room in sorted(self.rooms.values(), key=lambda r: r.created_at,
+                           reverse=True):
+            seated = sum(1 for p in room.table.players.values()
+                         if p.seat is not None)
+            active = sum(1 for p in room.table.players.values()
+                         if p.seat is not None and p.stack > 0 and not p.sitting_out)
+            out.append({
+                "id": room.id,
+                "host": room.host_name,
+                "players": seated,
+                "active": active,
+                "in_hand": bool(room.hand and room.hand.state in ("betting", "rit")),
+                "session": room.session,
+                "bb": room.settings.bb,
+                "sb": room.settings.sb,
+                "buy_cap": room.settings.buy_cap,
+                "created_at": int(room.created_at),
+            })
+        return out
+
+    async def send_lobby(self, conn: Conn):
+        try:
+            await conn.ws.send_json({
+                "t": "lobby", "you": conn.key, "name": conn.name,
+                "logged_in": bool(conn.identity), "tables": self.table_list(),
+            })
+        except Exception:                              # noqa: BLE001
+            pass
+
+    async def broadcast_lobby(self):
+        for conn in list(self.conns.values()):
+            if conn.room is None:
+                await self.send_lobby(conn)
+
+    async def handle(self, conn: Conn, msg: dict):
+        kind = msg.get("t")
+        if kind == "list":
+            await self.send_lobby(conn)
+            return
+        if kind == "create":
+            if conn.room is not None:
+                raise HandError("请先离开当前牌桌")
+            tid = _table_id()
+            room = Room(tid, conn.key, conn.name or "房主")
+            self.rooms[tid] = room
+            await room.refresh_prev_day()
+            room.join(conn)
+            beta_event("lobby_create", table=tid, key=conn.key, name=conn.name)
+            await room.broadcast()
+            return
+        if kind == "join":
+            if conn.room is not None:
+                raise HandError("请先离开当前牌桌")
+            tid = str(msg.get("table") or "").strip()
+            room = self.rooms.get(tid)
+            if room is None:
+                raise HandError("牌桌不存在或已结束")
+            await room.refresh_prev_day()
+            room.join(conn)
+            await room.broadcast()
+            return
+        if kind == "leave_table":
+            room = conn.room
+            if room is None:
+                raise HandError("尚未加入牌桌")
+            room.leave(conn)
+            if (not room.conns and room.hand is None and room.table.hand_seq == 0
+                    and all(p.stack <= 0 for p in room.table.players.values())):
+                self.rooms.pop(room.id, None)
+            await room.broadcast()
+            await self.send_lobby(conn)
+            return
+        if conn.room is None or conn.pid is None:
+            raise HandError("请先在主页选择或创建牌桌")
+        await conn.room.handle(conn, msg)
+
+
+LOBBY = Lobby()
 
 
 @app.websocket("/ws")
 async def ws_endpoint(ws: WebSocket):
-    conn = await ROOM.join(ws)
-    if conn is None:
+    try:
+        conn = await LOBBY.connect(ws)
+    except Exception:                              # noqa: BLE001
         return
-    pid = conn.pid
+    await LOBBY.send_lobby(conn)
     try:
         while True:
             raw = await ws.receive_text()
-            msg = json.loads(raw)
-            kind = msg.get("t")
             try:
-                async with ROOM.lock:
-                    if kind in ("buyin", "buyout"):
-                        if (ROOM.hand and pid in ROOM.hand.players
-                                and ROOM.hand.state in ("betting", "rit")):
-                            raise HandError("对局进行中不可操作筹码")
-                    if kind == "buyin":
-                        ROOM.table.buyin(pid, int(msg.get("amount") or 0))
-                    elif kind == "buyout":
-                        amt = msg.get("amount")
-                        ROOM.table.buyout(pid, None if amt in (None, "") else int(amt))
-                    elif kind == "action":
-                        if not ROOM.hand or pid != ROOM.hand.action_on:
-                            raise HandError("未轮到你行动")
-                        ROOM.hand.act(pid, msg.get("action"),
-                                      msg.get("amount"))
-                        await ROOM.after_action()
-                    elif kind == "rit":
-                        if not ROOM.hand or ROOM.hand.state != "rit":
-                            raise HandError("当前无需跑马确认")
-                        ROOM.hand.set_rit(pid, bool(msg.get("agree")))
-                        await ROOM.after_action()
-                    elif kind == "start":
-                        ROOM.start_hand()
-                        if ROOM.hand and ROOM.hand.state == "betting":
-                            await ROOM._maybe_bot_turn()
-                    elif kind == "add_bot":
-                        ROOM.add_bot()   # beta:任何在座玩家都可加机器人,便于单人测试
-                    elif kind == "seating":
-                        if conn.role != "admin":
-                            raise HandError("仅房主可重排座位")
-                        ROOM.reseat_by_prev_day()
-                    elif kind == "config":
-                        if conn.role != "admin":
-                            raise HandError("仅房主可改设置")
-                        ROOM.apply_config(msg.get("bb"), msg.get("buy_cap"))
-                    else:
-                        raise HandError("未知指令")
-                await ROOM.broadcast()
+                msg = json.loads(raw)
+            except Exception:                      # noqa: BLE001
+                continue
+            try:
+                await LOBBY.handle(conn, msg)
             except HandError as e:
-                await ROOM.send_error(pid, str(e))
-            except Exception as e:                     # noqa: BLE001
-                await ROOM.send_error(pid, f"服务错误:{e}")
+                try:
+                    await ws.send_json({"t": "error", "msg": str(e)})
+                except Exception:                  # noqa: BLE001
+                    pass
+            except Exception as e:                 # noqa: BLE001
+                try:
+                    await ws.send_json({"t": "error", "msg": f"服务错误:{e}"})
+                except Exception:                  # noqa: BLE001
+                    pass
     except WebSocketDisconnect:
-        ROOM.leave(pid)
-    except Exception:
-        ROOM.leave(pid)
+        pass
+    except Exception:                              # noqa: BLE001
+        pass
     finally:
-        ROOM.leave(pid)
-        try:
-            await ROOM.broadcast()
-        except Exception:
-            pass
+        LOBBY.disconnect(conn)
+        await LOBBY.broadcast_lobby()

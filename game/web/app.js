@@ -1,5 +1,6 @@
-/* YGEPN 自研牌桌 · 前端(Beta)
- * 移动端优先:座位环绕、发牌/翻牌动画、行动计时、跑马确认、自助买卖。
+/* YGEPN 自研牌桌 · 前端(2.0 Beta)
+ * 主页牌桌列表 / 创建加入;固定 1..12 号座位;房主开始·结束·暂停;
+ * 移动端优先:环绕座位、发牌动画、行动计时、跑马确认、自助买卖。
  */
 (function () {
   "use strict";
@@ -7,11 +8,18 @@
   const SUIT = { s: "♠", h: "♥", d: "♦", c: "♣" };
   const RANK = { 14: "A", 13: "K", 12: "Q", 11: "J", 10: "10" };
 
+  const IN_GAME_PATH = location.pathname.startsWith("/game");
+  const BASE_PATH = IN_GAME_PATH ? "/game/" : "/";
+
   let ws = null;
   let STATE = null;
+  let LOBBY = null;
   let ME = null;
   let NAME = "";
-  let seatEls = new Map();      // pid -> element
+  let currentTable = null;       // 当前牌桌 ID(断线重连用)
+  let pendingTable = null;       // open 后自动 join 的牌桌
+  let inTable = false;
+  let seatEls = new Map();       // seatNo -> element
   let lastBoard = -1;
   let lastResultKey = "";
   let timerTick = null;
@@ -27,7 +35,6 @@
   }
   const cardLabel = (v) => RANK[v] || String(v);
   function cardHtml(str, mini, flip) {
-    // 服务端格式:"14s" / "10h" / "7d"
     const m = /^(\d+)([shdc])$/.exec(str || "");
     if (!m) return "";
     const v = Number(m[1]);
@@ -37,24 +44,30 @@
   }
   const backCards = (n, mini) => Array.from({ length: n },
     () => `<div class="card back${mini ? " mini" : ""}"></div>`).join("");
-
   function fmtChips(n) { return Number(n || 0).toLocaleString("zh-CN"); }
+  function escapeHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, (c) => (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
 
-  /* ---------------- 入场 ---------------- */
-  const IN_GAME_PATH = location.pathname.startsWith("/game");
+  /* ---------------- 身份/入口 ---------------- */
   async function boot() {
     try {
       ME = await (await fetch(IN_GAME_PATH ? "/api/me" : "/me")).json();
     } catch (e) { ME = {}; }
+    const q = new URLSearchParams(location.search).get("table");
+    if (q) pendingTable = q;
     if (ME && ME.logged_in) {
       NAME = ME.username;
-      $("#joinUser").innerHTML = `已登录:<b>${NAME}</b>` +
-        (ME.avatar_url ? ` <img src="${absFlask(ME.avatar_url)}" style="width:22px;height:22px;border-radius:50%;vertical-align:-6px">` : "");
-      $("#joinName").hidden = true;
-      $("#joinHint").textContent = "将使用看板账号身份入座;语音请在 App 内使用。";
+      $("#nameCard").hidden = true;
+      $("#lobbyUser").innerHTML = `已登录:<b>${escapeHtml(NAME)}</b>` +
+        (ME.avatar_url ? ` <img src="${absFlask(ME.avatar_url)}">` : "");
+      $("#refreshBtn").hidden = false;
+      connect("");
     } else {
-      $("#joinUser").textContent = "未登录:可输入昵称以游客身份进入";
-      $("#joinHint").textContent = "提示:在 App 中登录看板账号后进入,可获得头像/身份/数据联动。";
+      $("#lobbyUser").textContent = "游客";
+      $("#joinName").value = localStorage.getItem("ygepn_name") || "";
+      $("#nameCard").hidden = false;
     }
   }
   function absFlask(url) {
@@ -62,11 +75,7 @@
     if (location.port === "8001") {
       return location.protocol + "//" + location.hostname + ":8787" + url;
     }
-    return url;   // 8787 同源(经 /game/ 桥接)
-  }
-  function displayName() {
-    if (ME && ME.logged_in) return NAME;
-    return ($("#joinName").value || "").trim().slice(0, 14);
+    return url;
   }
 
   /* ---------------- WS ---------------- */
@@ -77,23 +86,53 @@
     ws = new WebSocket(url);
     ws.onopen = () => {
       reconnectTried = 0;
-      $("#joinView").classList.add("hidden");
-      $("#tableView").classList.remove("hidden");
-      if (!timerTick) timerTick = setInterval(tickTimer, 500);
+      $("#refreshBtn").hidden = false;
+      if (inTable && currentTable) send({ t: "join", table: currentTable });
+      else if (pendingTable) send({ t: "join", table: pendingTable });
     };
     ws.onmessage = (ev) => {
-      const d = JSON.parse(ev.data);
-      if (d.t === "state") { STATE = d; render(); }
-      else if (d.t === "error") toast(d.msg);
+      let d;
+      try { d = JSON.parse(ev.data); } catch (e) { return; }
+      if (d.t === "lobby") {
+        LOBBY = d;
+        if (!inTable) { showLobby(); renderLobby(); }
+      } else if (d.t === "state") {
+        STATE = d;
+        inTable = true;
+        pendingTable = null;
+        currentTable = d.table;
+        setTableUrl(d.table);
+        showTable();
+        render();
+        if (!timerTick) timerTick = setInterval(tickTimer, 500);
+      } else if (d.t === "table_closed") {
+        inTable = false;
+        STATE = null;
+        currentTable = null;
+        pendingTable = null;
+        setTableUrl(null);
+        showLobby();
+        toast("牌桌已结束,已回到主页");
+      } else if (d.t === "error") {
+        toast(d.msg);
+        if (!STATE && pendingTable &&
+            /牌桌不存在|已结束|牌桌已满/.test(d.msg)) {
+          pendingTable = null;
+          currentTable = null;
+          inTable = false;
+          setTableUrl(null);
+          showLobby();
+        }
+      }
     };
     ws.onclose = () => {
-      toast("连接已断开");
-      if (reconnectTried < 3) {
+      if (!NAME && !(ME && ME.logged_in)) return;
+      if (reconnectTried < 5) {
         reconnectTried++;
-        setTimeout(() => connect(name), 1500);
+        toast("连接已断开,重连中…", 1500);
+        setTimeout(() => connect(NAME || ""), 1200);
       } else {
-        $("#tableView").classList.add("hidden");
-        $("#joinView").classList.remove("hidden");
+        toast("连接失败,请刷新页面");
       }
     };
   }
@@ -102,29 +141,65 @@
     else toast("连接中,请稍候");
   }
 
-  /* ---------------- 渲染 ---------------- */
-  function seatPositions(seats) {
-    // 按在场人数均匀环绕(从正下方顺时针),2 人即上下对坐
-    const ordered = seats.slice().sort((a, b) => a.seat - b.seat);
-    const n = Math.max(1, ordered.length);
+  function setTableUrl(id) {
+    try {
+      const url = id ? BASE_PATH + "?table=" + encodeURIComponent(id) : BASE_PATH;
+      history.replaceState(null, "", url);
+    } catch (e) { /* ignore */ }
+  }
+
+  /* ---------------- 主页 ---------------- */
+  function showLobby() {
+    $("#lobbyView").classList.remove("hidden");
+    $("#tableView").classList.add("hidden");
+  }
+  function showTable() {
+    $("#lobbyView").classList.add("hidden");
+    $("#tableView").classList.remove("hidden");
+  }
+  function sessionLabel(s) {
+    return { waiting: "等待开始", running: "进行中", paused: "已暂停" }[s] || s;
+  }
+  function renderLobby() {
+    if (inTable || !LOBBY) return;
+    const tables = LOBBY.tables || [];
+    $("#emptyBox").hidden = tables.length > 0;
+    $("#listBox").hidden = tables.length === 0;
+    if (!tables.length) return;
+    $("#tableCards").innerHTML = tables.map((t) => `
+      <button class="table-card" data-id="${t.id}">
+        <div class="tc-top">
+          <span class="pill s-${t.session}">${sessionLabel(t.session)}</span>
+          <span class="tc-id">${t.id}</span>
+        </div>
+        <div class="tc-main">${escapeHtml(t.host)} 的牌桌</div>
+        <div class="tc-meta">${t.active} 人可行动 / ${t.players} 人在座 ·
+          BB ${fmtChips(t.bb)}/${fmtChips(t.sb)} · 买入上限 ${fmtChips(t.buy_cap)}</div>
+        <span class="tc-join">点击加入 →</span>
+      </button>`).join("");
+  }
+
+  /* ---------------- 牌桌渲染 ---------------- */
+  function seatPositions(maxSeats) {
     const wide = window.innerWidth > 900;
-    const rx = wide ? 44 : 42;
-    const ry = wide ? 34 : 31;
+    const rx = wide ? 44 : 39;
+    const ry = wide ? 36 : 32;
     const map = new Map();
-    ordered.forEach((s, i) => {
-      const a = (90 + i * 360 / n) * Math.PI / 180;
-      map.set(s.pid, { left: 50 + rx * Math.cos(a), top: 50 + ry * Math.sin(a) });
-    });
+    for (let s = 1; s <= maxSeats; s++) {
+      const a = (90 + (s - 1) * 360 / maxSeats) * Math.PI / 180;
+      map.set(s, { left: 50 + rx * Math.cos(a), top: 50 + ry * Math.sin(a) });
+    }
     return map;
   }
 
   function render() {
     const st = STATE;
     if (!st) return;
-    $("#roomInfo").textContent =
-      `BB ${st.settings.bb}/${st.settings.sb} · 买入上限 ${fmtChips(st.settings.buy_cap)}`;
-    $("#adminBtn").hidden = st.role !== "admin";
-    $("#botBtn").hidden = st.role !== "admin";
+    $("#tableId").textContent = st.table;
+    const pill = $("#sessionPill");
+    pill.textContent = sessionLabel(st.session);
+    pill.className = "pill s-" + st.session;
+    $("#adminBtn").hidden = !st.is_host;
     $("#potLabel").textContent = st.pot > 0 ? `底池 ${fmtChips(st.pot)}` : "";
 
     renderBoard(st);
@@ -146,7 +221,9 @@
     cards.forEach((c, i) => { html += cardHtml(c, false, i >= lastBoard); });
     if (st.board2 && st.board2.length) {
       html += '<span class="board-sep">|</span>';
-      st.board2.forEach((c) => { html += cardHtml(c, false, lastResultKey !== st.result?.hand_id); });
+      st.board2.forEach((c) => {
+        html += cardHtml(c, false, lastResultKey !== (st.result && st.result.hand_id));
+      });
     }
     box.innerHTML = html;
     lastBoard = cards.length;
@@ -156,48 +233,70 @@
 
   function renderSeats(st) {
     const wrap = $("#seats");
+    const maxSeats = (st.settings && st.settings.max_seats) || 12;
+    const posMap = seatPositions(maxSeats);
+    const bySeat = new Map();
+    (st.seats || []).forEach((s) => bySeat.set(s.seat, s));
     const seen = new Set();
-    const posMap = seatPositions(st.seats);
-    st.seats.forEach((s) => {
-      seen.add(s.pid);
-      let el = seatEls.get(s.pid);
+    for (let seat = 1; seat <= maxSeats; seat++) {
+      const s = bySeat.get(seat);
+      let el = seatEls.get(seat);
       if (!el) {
         el = document.createElement("div");
         el.className = "seat";
-        el.dataset.pid = s.pid;
+        el.dataset.seat = String(seat);
         wrap.appendChild(el);
-        seatEls.set(s.pid, el);
+        seatEls.set(seat, el);
       }
-      const pos = posMap.get(s.pid) || { left: 50, top: 50 };
+      seen.add(seat);
+      const pos = posMap.get(seat) || { left: 50, top: 50 };
       el.style.left = pos.left + "%";
       el.style.top = pos.top + "%";
+      el.classList.toggle("empty", !s);
+      if (!s) {
+        const key = "empty-" + seat;
+        if (el.dataset.key !== key) {
+          el.dataset.key = key;
+          el.innerHTML =
+            `<span class="seat-no">${seat}</span>` +
+            `<div class="av empty">+</div>` +
+            `<div class="nm">空位</div>`;
+        }
+        continue;
+      }
       el.classList.toggle("actor", st.actor === s.pid);
       el.classList.toggle("folded", !!s.folded);
       el.classList.toggle("allin", !!s.all_in);
       el.classList.toggle("me", !!s.is_me);
-      el.classList.toggle("out", !!s.sitting_out);
+      el.classList.toggle("out", !!s.sitting_out && !s.in_hand);
       const av = s.avatar ? `<img src="${absFlask(s.avatar)}">` :
-        (s.name || "?").slice(0, 1).toUpperCase();
-      const holeKey = (s.hole || []).join(",");
-      if (el.dataset.holeKey !== holeKey || el.dataset.nm !== s.name) {
-        el.dataset.holeKey = holeKey;
-        el.dataset.nm = s.name;
-        const hole = s.hole && s.hole.length
-          ? `<div class="hole">${s.hole.map((c) => cardHtml(c, true, false)).join("")}</div>`
-          : (s.in_hand && !s.folded && !s.is_me ? `<div class="hole">${backCards(2, true)}</div>` : "");
+        escapeHtml((s.name || "?").slice(0, 1).toUpperCase());
+      const hole = s.hole && s.hole.length
+        ? `<div class="hole">${s.hole.map((c) => cardHtml(c, true, false)).join("")}</div>`
+        : (s.in_hand && !s.folded
+          ? `<div class="hole">${backCards(2, true)}</div>` : "");
+      const key = [seat, s.pid, s.name, s.stack, s.bet, s.folded, s.all_in,
+        s.is_me, s.sitting_out, s.online, s.in_hand, s.hole.join(","),
+        st.button === seat].join("|");
+      if (el.dataset.key !== key) {
+        el.dataset.key = key;
         el.innerHTML =
+          `<span class="seat-no">${seat}</span>` +
           `${s.all_in ? '<span class="badge">ALL IN</span>' : ""}` +
-          (st.button === s.seat ? '<span class="dealer">D</span>' : "") +
+          (st.button === seat ? '<span class="dealer">D</span>' : "") +
           `<div class="av">${av}</div>` +
-          `<div class="nm">${s.name}${s.is_bot ? " · 机器人" : ""}</div>` +
+          `<div class="nm">${escapeHtml(s.name)}${s.is_bot ? " · 机器人" : ""}` +
+          `${s.online ? "" : '<i class="off">离线</i>'}</div>` +
           `<div class="st">${fmtChips(s.stack)}</div>` +
           (s.bet > 0 ? `<span class="bet">${fmtChips(s.bet)}</span>` : "") +
           hole;
+      } else {
+        const stEl = el.querySelector(".st");
+        if (stEl) stEl.textContent = fmtChips(s.stack);
       }
-      el.querySelector(".st").textContent = fmtChips(s.stack);
-    });
-    seatEls.forEach((el, pid) => {
-      if (!seen.has(pid)) { el.remove(); seatEls.delete(pid); }
+    }
+    seatEls.forEach((el, seat) => {
+      if (!seen.has(seat)) { el.remove(); seatEls.delete(seat); }
     });
   }
 
@@ -209,19 +308,6 @@
     [bFold, bCheck, bCall, bRaise].forEach((b) => (b.disabled = true));
     $("#raiseWrap").hidden = true;
     $("#waitLabel").textContent = "";
-    const startBtn = $("#startBtn");
-    const activeCount = st.seats.filter((s) => s.stack > 0 && !s.sitting_out).length;
-    const canStart = st.hand_state !== "betting" && st.hand_state !== "rit" &&
-      activeCount >= 2;
-    startBtn.style.display = canStart ? "block" : "none";
-    if (!canStart && (st.hand_state === "idle" || st.hand_state === "done")) {
-      const me = st.seats.find((s) => s.pid === st.you);
-      if (me && me.stack <= 0) {
-        $("#waitLabel").textContent = "买入筹码后即可入座参战";
-      } else if (activeCount < 2) {
-        $("#waitLabel").textContent = "等待其他玩家买入";
-      }
-    }
     if (mine) {
       const legal = st.legal;
       bFold.disabled = false;
@@ -239,11 +325,44 @@
           $("#raiseVal").textContent = fmtChips(legal.raise.min_to);
         };
       }
-    } else if (st.hand_state === "betting" && st.actor) {
+    }
+
+    // 房主:开始 / 结束放在显眼位置
+    const hostBar = $("#hostBar");
+    hostBar.hidden = !st.is_host;
+    if (st.is_host) {
+      const active = st.seats.filter((s) => s.stack > 0 && !s.sitting_out).length;
+      const startBtn = $("#startGameBtn");
+      const showStart = st.hand_state === "idle" && st.session !== "running";
+      startBtn.hidden = !showStart;
+      startBtn.textContent = st.session === "paused" ? "继续游戏" : "开始游戏";
+      startBtn.disabled = active < 2;
+      const endBtn = $("#endGameBtn");
+      endBtn.hidden = false;
+      endBtn.disabled = st.hand_state === "betting" || st.hand_state === "rit";
+      if (active < 2) {
+        $("#waitLabel").textContent = "至少 2 名玩家买入后可开始";
+      }
+    }
+
+    if (st.hand_state === "betting" && st.actor && st.actor !== st.you) {
       const who = st.seats.find((s) => s.pid === st.actor);
       $("#waitLabel").textContent = who ? `等待 ${who.name} 行动…` : "";
     } else if (st.hand_state === "rit") {
       $("#waitLabel").textContent = "跑马确认中…";
+    } else if (st.hand_state === "idle") {
+      if (!st.is_host) {
+        const msg = st.session === "waiting" ? "等待房主开始游戏" :
+          (st.session === "paused" ? "游戏已暂停,等待房主继续" : "等待下一手…");
+        $("#waitLabel").textContent = msg;
+      } else if (st.session === "running") {
+        $("#waitLabel").textContent = "即将开始下一手…";
+      } else if (st.session === "waiting") {
+        const active = st.seats.filter((s) => s.stack > 0 && !s.sitting_out).length;
+        if (active >= 2) $("#waitLabel").textContent = "点击「开始游戏」发牌";
+      } else if (st.session === "paused") {
+        $("#waitLabel").textContent = "游戏已暂停,点击「继续游戏」恢复";
+      }
     }
   }
 
@@ -259,7 +378,7 @@
     $("#ritStatus").innerHTML = Object.entries(st.rit_pending).map(([pid, v]) => {
       const s = st.seats.find((x) => x.pid === Number(pid));
       const label = v === null || v === undefined ? "未选择" : (v ? "同意" : "拒绝");
-      return `${s ? s.name : pid}:${label}`;
+      return `${s ? escapeHtml(s.name) : pid}:${label}`;
     }).join(" · ");
   }
 
@@ -300,7 +419,8 @@
       const old = el.querySelector(".timer");
       if (old) old.remove();
     });
-    const el = seatEls.get(STATE.actor);
+    const actor = STATE.seats.find((s) => s.pid === STATE.actor);
+    const el = actor ? seatEls.get(actor.seat) : null;
     if (el) {
       const t = document.createElement("div");
       t.className = "timer";
@@ -322,12 +442,49 @@
       "对局进行中不可操作筹码。";
   }
 
+  /* ---------------- 房主设置 ---------------- */
+  function openAdmin() {
+    if (!STATE || !STATE.is_host) return;
+    $("#adminMask").hidden = false;
+    $("#cfgBB").value = String(STATE.settings.bb);
+    $("#cfgCap").value = STATE.settings.buy_cap;
+    $("#cfgRit").value = STATE.settings.rit_mode || "ask";
+    const pauseBtn = $("#adminPause");
+    pauseBtn.textContent = STATE.session === "paused" ? "继续游戏" : "暂停游戏";
+    pauseBtn.disabled = STATE.session === "waiting";
+    $("#adminSeating").disabled =
+      STATE.session !== "waiting" || STATE.hand_state !== "idle";
+  }
+
   /* ---------------- 事件绑定 ---------------- */
   function bind() {
     $("#joinBtn").onclick = () => {
-      const n = displayName();
-      if (!(ME && ME.logged_in) && !n) { toast("请输入昵称"); return; }
-      connect(n);
+      const n = ($("#joinName").value || "").trim().slice(0, 14);
+      if (!n) { toast("请输入昵称"); return; }
+      NAME = n;
+      localStorage.setItem("ygepn_name", n);
+      $("#nameCard").hidden = true;
+      connect(NAME);
+    };
+    $("#refreshBtn").onclick = () => send({ t: "list" });
+    $("#createBtn").onclick = () => send({ t: "create" });
+    $("#tableCards").onclick = (e) => {
+      const card = e.target.closest(".table-card");
+      if (!card) return;
+      const id = card.dataset.id;
+      pendingTable = id;
+      send({ t: "join", table: id });
+    };
+    $("#leaveBtn").onclick = () => {
+      send({ t: "leave_table" });
+      inTable = false;
+      STATE = null;
+      currentTable = null;
+      pendingTable = null;
+      setTableUrl(null);
+      showLobby();
+      renderLobby();
+      setTimeout(() => send({ t: "list" }), 200);
     };
     $("#actFold").onclick = () => send({ t: "action", action: "fold" });
     $("#actCheck").onclick = () => send({ t: "action", action: "check" });
@@ -339,7 +496,22 @@
       send({ t: "action", action: "raise_to", amount: Number($("#raiseSlider").value) });
       $("#raiseWrap").hidden = true;
     };
-    $("#startBtn").onclick = () => send({ t: "start" });
+    $("#startGameBtn").onclick = () => {
+      const t = STATE && STATE.session === "paused" ? "resume_game" : "start_game";
+      send({ t });
+    };
+    $("#endGameBtn").onclick = () => {
+      if (STATE && (STATE.hand_state === "betting" || STATE.hand_state === "rit")) {
+        toast("请等待本手结束再结束游戏");
+        return;
+      }
+      $("#endMask").hidden = false;
+    };
+    $("#endCancel").onclick = () => ($("#endMask").hidden = true);
+    $("#endConfirm").onclick = () => {
+      $("#endMask").hidden = true;
+      send({ t: "end_game" });
+    };
     $("#chipBtn").onclick = () => {
       $("#chipMask").hidden = false;
       if (STATE) renderChipPanel(STATE);
@@ -357,23 +529,34 @@
       const raw = $("#chipAmount").value;
       send({ t: "buyout", amount: raw === "" ? null : Number(raw) });
     };
-    $("#adminBtn").onclick = () => {
-      $("#adminMask").hidden = false;
-      if (STATE) {
-        $("#cfgBB").value = String(STATE.settings.bb);
-        $("#cfgCap").value = STATE.settings.buy_cap;
-      }
-    };
+    $("#adminBtn").onclick = openAdmin;
     $("#adminClose").onclick = () => ($("#adminMask").hidden = true);
     $("#adminMask").onclick = (e) => {
       if (e.target === e.currentTarget) $("#adminMask").hidden = true;
     };
-    $("#adminApply").onclick = () => send({
-      t: "config", bb: Number($("#cfgBB").value),
-      buy_cap: Number($("#cfgCap").value),
-    });
-    $("#adminSeating").onclick = () => send({ t: "seating" });
-    $("#botBtn").onclick = () => send({ t: "add_bot" });
+    $("#adminApply").onclick = () => {
+      send({
+        t: "config", bb: Number($("#cfgBB").value),
+        buy_cap: Number($("#cfgCap").value),
+        rit_mode: $("#cfgRit").value,
+      });
+      $("#adminMask").hidden = true;
+      toast("设置已保存,下一手生效");
+    };
+    $("#adminPause").onclick = () => {
+      const t = STATE && STATE.session === "paused" ? "resume_game" : "pause_game";
+      send({ t });
+      $("#adminMask").hidden = true;
+    };
+    $("#adminSeating").onclick = () => {
+      send({ t: "seating" });
+      $("#adminMask").hidden = true;
+      toast("已按昨日盈亏重新排座");
+    };
+    $("#adminBot").onclick = () => {
+      send({ t: "add_bot" });
+      $("#adminMask").hidden = true;
+    };
     $("#ritYes").onclick = () => { $("#ritMask").hidden = true; send({ t: "rit", agree: true }); };
     $("#ritNo").onclick = () => { $("#ritMask").hidden = true; send({ t: "rit", agree: false }); };
     window.addEventListener("resize", () => { if (STATE) renderSeats(STATE); });

@@ -111,6 +111,34 @@ class TestHandFlow(unittest.TestCase):
         runs = {p["run"] for p in hist["pots"]}
         self.assertEqual(runs, {1, 2})
 
+    def test_rit_mode_once(self):
+        # 房主设置「发一次」:全下直接发一次,不询问
+        players = [HandPlayer(pid=1, seat=1, stack=100),
+                   HandPlayer(pid=2, seat=2, stack=100)]
+        hand = Hand(players, button_seat=1, sb=50, bb=100, seed=11,
+                    rit_mode="once")
+        hand.start()
+        hand.act(hand.action_on, "call")
+        self.assertEqual(hand.state, "done")
+        self.assertFalse(hand.history()["two_runs"])
+        self.assertFalse(hand.history()["board2"])
+        self.assertTrue(hand.chips_ok())
+
+    def test_rit_mode_twice(self):
+        # 房主设置「发两次」:全下自动跑两次,不询问
+        players = [HandPlayer(pid=1, seat=1, stack=100),
+                   HandPlayer(pid=2, seat=2, stack=100)]
+        hand = Hand(players, button_seat=1, sb=50, bb=100, seed=12,
+                    rit_mode="twice")
+        hand.start()
+        hand.act(hand.action_on, "call")
+        self.assertEqual(hand.state, "done")
+        hist = hand.history()
+        self.assertTrue(hist["two_runs"])
+        self.assertTrue(hist["board2"])
+        self.assertEqual({p["run"] for p in hist["pots"]}, {1, 2})
+        self.assertTrue(hand.chips_ok())
+
     def test_rit_declined(self):
         players = [HandPlayer(pid=1, seat=1, stack=100),
                    HandPlayer(pid=2, seat=2, stack=100)]

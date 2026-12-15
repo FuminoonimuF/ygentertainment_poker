@@ -17,7 +17,8 @@ class TableSettings:
     bb: int = 100
     buy_cap: int = 10000       # 每人**累计买入上限**(房主设置,含补码)
     min_buy: int = 100         # 单次买入下限(默认 1BB)
-    rit_enabled: bool = True   # 全下跑马开关(默认询问双方)
+    rit_enabled: bool = True   # 兼容旧字段: False 等价于 rit_mode="once"
+    rit_mode: str = "ask"      # once=发一次 / twice=发两次 / ask=询问全下玩家
     max_seats: int = 12
 
     @property
@@ -165,7 +166,8 @@ class Table:
                     sb=self.settings.sb, bb=self.settings.bb,
                     seed=self.hand_seq * 10007 + 17,
                     hand_id=f"{self.clock()}-{self.hand_seq}",
-                    rit_enabled=self.settings.rit_enabled)
+                    rit_enabled=self.settings.rit_enabled,
+                    rit_mode=self.settings.rit_mode)
         hand.start()
         return hand
 
@@ -188,6 +190,7 @@ class Table:
                          "buy_cap": self.settings.buy_cap,
                          "min_buy": self.settings.min_buy,
                          "rit_enabled": self.settings.rit_enabled,
+                         "rit_mode": self.settings.rit_mode,
                          "max_seats": self.settings.max_seats},
             "seats": {str(s): pid for s, pid in sorted(self.seat_owner.items())},
             "players": [{"pid": p.pid, "name": p.name, "identity": p.identity,

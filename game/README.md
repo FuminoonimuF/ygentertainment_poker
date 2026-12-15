@@ -1,22 +1,23 @@
-# 自研德州游戏(P0 规则引擎)
+# YGEPN 自研德州(2.0 Beta)
 
 目标:摆脱内嵌 PokerNow 页面,自建“服务端权威”的德州对局系统。
-当前为 **P0:纯规则引擎**(无网络/无 UI),已通过全部规则测试与 200 手模拟。
+当前为 **2.0 Beta**:多桌大厅 + 固定座位 + 房主全流程控制 + 跑马模式 + 测试数据留存。
 
-## 已落地规则(对应拍板需求)
+## 2.0 Beta 行为(对应拍板需求)
 
 | 需求 | 实现 |
 | --- | --- |
-| 座次按前一日收益排序,≤12 人 | `Table.seating_order()/assign_seats()`:优先前一日净盈亏降序,无记录者按到场顺序,座位 1..12 |
-| 跑马(all-in 发两次) | `Hand` 内置:全下且未发完公共牌时进入 `rit` 待确认;双方(所有在局者)都同意才发两次;两次各用独立牌堆;每池对半拆、奇数筹码归第一轮;每人可为两轮分别胜出 |
-| 可选 BB | `TableSettings.bb`(SB 自动=BB//2) |
-| 详细日志+直接入库 | 原生结构化手牌历史(JSON):盲注/座次/逐个动作/公共牌/两轮牌面/分池明细/种子;`Table.export_log()` 含账本事件与全部手牌 |
-| 头像与详情 | 引擎不涉及;客户端复用现有 `/ui/avatars`、`/api/player/<identity>` 与玩家详情页 |
-| 翻牌动画等交互 | P2/P3 客户端工作,引擎已提供完整事件流(actions) |
-| PC 迁移 | 计划 Web 客户端(WebView 内嵌 + Electron 复用) |
-| 买入/卖出自助 + 上限 | `Table.buyin()/buyout()`:玩家自助下码/卖出;**累计买入不得超过房主设置的 `buy_cap`**,单次买入 ≥`min_buy`;卖出不超过当前筹码 |
-| 记账沿用现有口径 | 账本事件 `buyin/buyout`;净盈亏 = 累计卖出 + 离桌筹码 − 累计买入;`settlement()` 可一键结算 |
-| 语音 | 不变:继续用 Agora 现有 token/心跳/花名册 |
+| 不再使用 PokerNow 外置网页 | App 启动直达 `/game/`;主页为牌桌大厅,无外置页入口、无剪贴板链接引导 |
+| 没有牌桌时显示创建 | 大厅为空时显示「创建牌桌」;有牌桌时显示列表,点击即可加入 |
+| 牌桌 ID 沿用旧格式 | `pgl` + 22 位字母数字(共 25 位),例:`pgl7hKkTIyRIK52XdTOo5UENp` |
+| 座次不可自调 | 固定 1..12 号;1 号位于 Dealer 位,顺时针编号;空位同样显示号码与「空位」 |
+| 号码由前一日盈亏确定 | 未开桌时每次有人加入/开桌都按 `/api/seats` 前一日净盈亏降序重排(1 号=最高);开桌后锁定,迟到者补空位 |
+| 仅房主控制 | 服务端校验:开始/结束/暂停游戏、盲注、买入上限、跑马设置、排座、机器人仅房主可用 |
+| 开始/结束显眼 | 牌桌下方大按钮「开始游戏 / 结束游戏」;其余在「设置」 |
+| 暂停 | 当前手继续,结束后不再自动开下一手;「继续游戏」恢复 |
+| 结束游戏 | 等待本手结束后,所有人剩余筹码自动卖出、记录净盈亏、关闭牌桌并回到主页(二次确认) |
+| 跑马三模式 | 房主设置:发一次 / 发两次 / 询问玩家;引擎按模式自动执行或弹出确认 |
+| 连续对局 | 开始游戏后每手结束 3 秒自动开下一手,直到暂停/结束 |
 
 ## 目录
 
@@ -27,15 +28,18 @@ game/
 │   ├── evaluator.py  7 选 5(复用 pipeline/handparse.eval5 口径)
 │   ├── pot.py        边池分层、偶数分配与奇数筹码
 │   ├── hand.py       单手状态机(盲注/下注轮/全下/跑马/摊牌)
-│   └── table.py      牌桌:座位、BB/买入上限设置、自助买卖、账本、日志
+│   └── table.py      牌桌:座位、BB/买入上限/跑马设置、自助买卖、账本、日志
+├── server.py         多桌实时服务(FastAPI + WebSocket)
+├── web/              大厅 + 牌桌前端(移动端优先)
 ├── sim/simulate.py   无头模拟器(随机 Bot)
-└── tests/test_engine.py
+├── tests/            引擎测试 + 多桌 WS 冒烟
+└── data/beta/        Beta 测试数据(事件 + 手牌,JSONL)
 ```
 
 ## 运行
 
 ```bash
-# 规则测试(10 项:评估/边池/流程/跑马/买入上限/座位/守恒/回放)
+# 规则测试(12 项:评估/边池/流程/跑马三模式/买入上限/座位/守恒/回放)
 python3 -m unittest discover -s game/tests -v
 
 # 200 手模拟(浅筹码演示跑马;日志输出 JSON)
@@ -44,52 +48,67 @@ python3 -m game.sim.simulate --hands 200 --players 5 --bb 10 --stack-bb 12
 # 实时服务(默认 8001;依赖 fastapi/uvicorn/websockets)
 python3 -m pip install -r game/requirements.txt
 ./game/run.sh            # 或 PORT=8001 ./game/run.sh
-# 牌桌只监听 127.0.0.1 即可,公网统一走 Flask 8787 桥接
+# 牌桌只监听本机即可,公网统一走 Flask 8787 桥接
 
 # Flask 侧桥接额外依赖(静态页 + /game/ws 转发):
 python3 -m pip install flask-sock websockets
 ./service/run.sh 8787
 
-# WebSocket 冒烟测试(两名客户端打完整一手,校验筹码守恒)
+# 多桌 WS 冒烟(创建→大厅可见→加入→权限→一手→暂停→结束结算)
 python3 game/tests/ws_smoke.py                          # 直连 8001
 python3 game/tests/ws_smoke.py ws://127.0.0.1:8787/game/ws Br   # 桥接 8787
 ```
 
 公网入口:`http://101.34.67.45:8787/game/`(腾讯云安全组只放行 8787;8001 仅本机);
-App 内入口:悬浮菜单 →「自研牌桌 Beta」。
+App 内入口:启动即大厅,悬浮菜单 →「牌桌」可随时返回。
 
-## P1 现状(beta)
+## WS 协议(客户端 ↔ 服务端)
 
-- **实时服务** `game/server.py`:FastAPI + WebSocket,单房间;行动计时 30s(超时自动
-  过牌/弃牌);断线会立即自动弃牌并轮空,同名重连后自动恢复参战;
-- **身份**:浏览器/App 携带 `pn_admin` Cookie(端口无关),服务端调 `/api/me` 验证,
-  自动使用看板账号、头像与身份;未登录可用游客昵称;
-- **自助筹码**:面板内买入/卖出(累计买入受房主 `buy_cap` 限制);对局进行中禁止操作;
-- **机器人**:任何在座玩家可添加(beta 放宽),自动行动/自动补码,便于单人测试;
-- **跑马**:全下未完牌时弹窗,全员同意才发两次(动画展示两轮牌面);
-- **座位**:房主「按昨日收益排座」拉取 `/api/seats` 重新分配(≤12);
-- **账本与日志**:每手结束按引擎账本口径结算,并将原生手牌 JSON 追加到
-  `game/data/rooms/main-YYYYMMDD.jsonl`(P4 接入库与看板);
-- **界面**:移动端优先牌桌(环绕座位、发牌/翻牌动画、行动计时、底池、两轮牌面、
-  行动面板、筹码/设置/跑马弹窗),宽屏自适应。
+```jsonc
+// 客户端 → 服务端
+{"t":"create"}                                  // 创建并进入牌桌(房主)
+{"t":"join","table":"pgl..."}                   // 从大厅加入
+{"t":"leave_table"}
+{"t":"buyin","amount":1000} / {"t":"buyout","amount":null}
+{"t":"action","action":"fold|check|call|raise_to","amount":0}
+{"t":"rit","agree":true}
+{"t":"start_game"} / {"t":"pause_game"} / {"t":"resume_game"} / {"t":"end_game"}
+{"t":"config","bb":10,"buy_cap":10000,"rit_mode":"once|twice|ask"}
+{"t":"seating"} / {"t":"add_bot"}
 
-**已知限制**:单房间、HTTP(未上 WSS)、无观战/多桌、语音仍需在 App 内使用 Agora;
-正式上线前需 Nginx 反代 + WSS + systemd 守护 + 数据入库适配(P4/P5)。
+// 服务端 → 客户端
+{"t":"lobby","tables":[{id,host,players,active,session,bb,sb,buy_cap}]}
+{"t":"state", ...}                              // 牌桌快照(含 12 座位/底池/合法动作)
+{"t":"table_closed","settlement":[...]}         // 结束游戏结算
+{"t":"error","msg":"..."}
+```
 
-实测:200 手 / 9 手触发跑马两次 / 每手筹码守恒 / 结算净额恒为 0。
+## Beta 测试数据(重要)
 
-## 关键规则约定(可配置/待产品确认)
+从 2.0.0-betaC 起,所有 Beta 牌桌事件与手牌都会落盘到 `game/data/beta/`:
 
-- 跑马:默认询问,全员同意才发两次;奇数筹码归第一轮;
-- 最小加注:上一次完整加注额;短码全下不足最小加注时不重新开放行动;
-- 买入上限:`buy_cap` 为**累计**口径(含补码),房主开局设置;
-- 座位:开局按前一日净盈亏定向排座,游戏中不重排;空位由迟到者按到场顺序补;
-- 手牌种子入库,可完整回放与审计。
+- `BETA_START.json`:数据起点、版本、清理说明;
+- `events-YYYYMMDD.jsonl`:建桌/加入/买入/卖出/开始/暂停/结束/结算;
+- `hands-YYYYMMDD.jsonl`:每手原生手牌历史、座位、设置与玩家账目快照。
 
-## 下一阶段(P1~P5)
+Beta 结束后删除期间测试数据:
 
-1. **P1 实时服务**:FastAPI + WebSocket,房间 Actor、行动计时、断线重连;接 `/api/seats` 自动排座、接账号会话鉴权;
-2. **P2 Web 牌桌**:WebSocket 事件渲染、下注面板、移动端竖屏布局;
-3. **P3 体验**:发牌/翻牌/筹码/计时环动画、跑马二次发牌动画、头像点击进详情;
-4. **P4 入库**:原生手牌日志适配 `pipeline`(统计/画像/PNPP/看板),灰度期与现有口径对照;
-5. **P5 多端**:Nginx 反代 WSS、Electron PC 包、语音按钮接入 Agora。
+```bash
+python3 tools/beta_cleanup.py          # 预览将删除的文件(默认 dry-run)
+python3 tools/beta_cleanup.py --yes    # 删除 game/data/beta 与 game/data/rooms
+```
+
+清理脚本**不会**动 `poker_ledger.db`(正式账本);2.0 游戏暂未写入正式库。
+
+## 已知限制
+
+- 房间与手牌状态在内存中,重启 8001 会清空当前牌桌(测试期可接受);
+- 单进程、HTTP/WSS 未做 Nginx 反代与 systemd 守护;
+- 语音仍由 App 内 Agora 提供(桌内按钮以牌桌 ID 作为频道);
+- 手牌日志尚未接入 pipeline 统计/画像/看板(P4)。
+
+## 下一阶段
+
+1. **P2 体验**:头像点击详情、发牌/筹码动画细化、桌面语音状态;
+2. **P4 入库**:Beta 手牌日志适配 `pipeline`,与现有口径对账;
+3. **P5 上线**:WSS + Nginx + systemd、房间持久化/崩溃恢复、Electron 复用。
