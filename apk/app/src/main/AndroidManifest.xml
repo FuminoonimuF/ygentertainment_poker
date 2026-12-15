@@ -2,8 +2,8 @@
 <!-- PokerNow 安卓壳应用:单一 WebView 直达 https://www.pokernow.com/start-game -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.yg.pokernow"
-    android:versionCode="19"
-    android:versionName="1.9.1">
+    android:versionCode="20"
+    android:versionName="1.9.2">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
