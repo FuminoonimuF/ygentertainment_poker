@@ -18,7 +18,6 @@
   let idx = 0;
   let timer = null;
   let playing = false;
-  let showAll = false;
   let hands = [];
   let handIdx = -1;
   let currentTab = params.get("tab") === "replay" ? "replay" : "log";
@@ -55,9 +54,15 @@
   const parseCards = (s) => String(s || "").trim().split(/\s+/).filter(Boolean);
   const streetName = (s) => ({ preflop: "翻牌前", flop: "翻牌", turn: "转牌", river: "河牌" }[s] || s || "");
 
+  function tt(msg) {
+    return (window.I18N && I18N.lang !== "zh") ? I18N.translateText(msg) : msg;
+  }
+  function loc(root) {
+    if (window.I18N) I18N.localizeDom(root || document.body);
+  }
   function toast(msg) {
     const t = $("#toast");
-    t.textContent = msg;
+    t.textContent = tt(msg);
     t.hidden = false;
     clearTimeout(t._h);
     t._h = setTimeout(() => (t.hidden = true), 2200);
@@ -263,7 +268,7 @@
 
     $("#rpHandId").textContent = handId || "手牌回放";
     $("#rpMeta").textContent = `${table} · ${record.at || ""}`;
-    document.title = `回放 ${handId} · YGEPN`;
+    document.title = `${tt("手牌回放")} ${handId} · YGEPN`;
     idx = 0;
     renderTextLog(record.text_log || []);
     render(true);
@@ -281,6 +286,7 @@
     box.innerHTML = lines.map((l) =>
       `<div class="lg lg-${escapeHtml(l.t)}">${escapeHtml(l.text)}</div>`).join("");
     box.scrollTop = 0;
+    loc(box);
   }
 
   function applyTab(tab) {
@@ -290,7 +296,6 @@
     $("#logPane").hidden = currentTab !== "log";
     $("#tabLog").classList.toggle("active", currentTab === "log");
     $("#tabReplay").classList.toggle("active", currentTab === "replay");
-    $("#showCardsBtn").hidden = currentTab !== "replay";
     try {
       const u = new URL(location.href);
       u.searchParams.set("tab", currentTab);
@@ -301,6 +306,7 @@
     } else {
       $("#rpTextLog").scrollTop = 0;
     }
+    loc($("#rpApp"));
   }
 
   /* ---------------- 布局 ---------------- */
@@ -311,31 +317,20 @@
     const ordered = frame.players.slice().sort((a, b) => a.seat - b.seat);
     const n = Math.max(1, ordered.length);
     const landscape = w > h;
-    const mx = landscape ? Math.max(44, w * 0.055) : Math.max(38, w * 0.14);
-    const my = landscape ? Math.max(52, h * 0.15) : Math.max(76, h * 0.16);
-    const L = mx, R = w - mx, T = my, B = h - my;
-    const pts = [[w / 2, B], [L, B], [L, T], [R, T], [R, B], [w / 2, B]];
-    const segs = [];
-    let total = 0;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const dx = pts[i + 1][0] - pts[i][0];
-      const dy = pts[i + 1][1] - pts[i][1];
-      const d = Math.hypot(dx, dy);
-      segs.push({ x0: pts[i][0], y0: pts[i][1], dx, dy, d });
-      total += d;
-    }
+    const mx = landscape ? Math.max(44, w * 0.055) : Math.max(44, w * 0.115);
+    const my = landscape ? Math.max(52, h * 0.15) : Math.max(74, h * 0.16);
+    const cx = w / 2, cy = h / 2;
+    const a = Math.max(1, cx - mx), b = Math.max(1, cy - my);
     const map = new Map();
     ordered.forEach((p, idx) => {
-      let dist = total * idx / n;
-      let seg = segs[segs.length - 1];
-      for (const sg of segs) {
-        if (dist <= sg.d) { seg = sg; break; }
-        dist -= sg.d;
-      }
-      const f = seg.d ? dist / seg.d : 0;
+      const ang = (90 + idx * 360 / n) * Math.PI / 180;
+      const cos = Math.cos(ang), sin = Math.sin(ang);
+      const tx = Math.abs(cos) > 1e-6 ? a / Math.abs(cos) : Infinity;
+      const ty = Math.abs(sin) > 1e-6 ? b / Math.abs(sin) : Infinity;
+      const t = Math.min(tx, ty);
       map.set(p.pid, {
-        left: (seg.x0 + seg.dx * f) / w * 100,
-        top: (seg.y0 + seg.dy * f) / h * 100,
+        left: (cx + t * cos) / w * 100,
+        top: (cy + t * sin) / h * 100,
       });
     });
     return map;
@@ -367,22 +362,23 @@
       el.classList.toggle("winner", p.winner);
       el.classList.toggle("actor", f.acting === p.seat);
 
-      const reveal = showAll || f.reveal || p.winner;
+      /* 只显示日志中已 Show 的牌;不再翻看未 Show 底牌 */
+      const reveal = f.reveal || !!f.resultText;
       let hole = "";
-      if (p.hole.length) {
-        if (!p.folded || showAll) {
-          hole = `<div class="hole">` + (reveal
-            ? p.hole.map((c) => cardHtml(c, true)).join("")
-            : p.hole.map(() => backCard(true)).join("")) + `</div>`;
-        }
+      if (p.hole.length && reveal) {
+        hole = `<div class="hole">` + p.hole.map((c) => cardHtml(c, true)).join("") + `</div>`;
       }
+      el.classList.toggle("has-cards", p.hole.length > 0);
       const av = escapeHtml((p.name || "?").slice(0, 1).toUpperCase());
       el.innerHTML =
         `<span class="seat-no">${p.seat}</span>` +
         `${p.allin ? '<span class="badge">ALL IN</span>' : ""}` +
         `${f.button === p.seat ? '<span class="dealer">D</span>' : ""}` +
+        `<div class="pbox">` +
         `<div class="av">${av}</div>` +
-        `<div class="plate"><div class="st">${fmt(p.stack)}</div></div>` +
+        `<div class="info"><div class="nm" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div>` +
+        `<div class="st">${fmt(p.stack)}</div></div>` +
+        `</div>` +
         hole;
     });
     seatEls.forEach((el, pid) => {
@@ -440,7 +436,7 @@
     $("#rpStep").textContent = `${idx + 1} / ${frames.length}`;
     $("#prevStep").disabled = idx <= 0;
     $("#nextStep").disabled = idx >= frames.length - 1;
-    $("#playBtn").textContent = playing ? "暂停" : "播放";
+    $("#playBtn").textContent = playing ? tt("暂停") : tt("播放");
 
     if (!silent && !playing && idx !== lastSoundIdx) {
       lastSoundIdx = idx;
@@ -449,13 +445,14 @@
       lastSoundIdx = idx;
       if (f.sound) playSfx(f.sound);
     }
+    loc($("#rpApp"));
   }
 
   /* ---------------- 播放控制 ---------------- */
   function stopPlay() {
     playing = false;
     if (timer) { clearInterval(timer); timer = null; }
-    $("#playBtn").textContent = "播放";
+    $("#playBtn").textContent = tt("播放");
   }
   function startPlay() {
     if (frames.length < 2) return;
@@ -463,7 +460,7 @@
     playing = true;
     render(true);
     if (frames[idx] && frames[idx].sound) playSfx(frames[idx].sound);
-    $("#playBtn").textContent = "暂停";
+    $("#playBtn").textContent = tt("暂停");
     timer = setInterval(() => {
       if (idx >= frames.length - 1) { stopPlay(); render(true); return; }
       idx += 1;
@@ -496,7 +493,13 @@
       $("#prevHandLog").disabled = !hasPrev;
       $("#nextHandLog").disabled = !hasNext;
       $("#rpHandPos").textContent = handIdx >= 0
-        ? `第 ${handIdx + 1} / ${hands.length} 手` : "";
+        ? (I18N.lang === "en"
+          ? `${handIdx + 1} / ${hands.length}`
+          : (I18N.lang === "ja"
+            ? `${handIdx + 1} / ${hands.length} 手目`
+            : `第 ${handIdx + 1} / ${hands.length} 手`))
+        : "";
+      loc($("#logPane"));
     } catch (e) { /* ignore */ }
   }
   function goHand(delta) {
@@ -531,8 +534,9 @@
     $("#loginMask").hidden = false;
   }
   function showError(msg) {
-    $("#errorText").textContent = msg;
+    $("#errorText").textContent = tt(msg);
     $("#errorMask").hidden = false;
+    loc($("#errorMask"));
   }
 
   async function loadCloth() {
@@ -598,11 +602,6 @@
     stopPlay();
     idx = Number(e.target.value);
     render(false);
-  };
-  $("#showCardsBtn").onclick = () => {
-    showAll = !showAll;
-    $("#showCardsBtn").textContent = showAll ? "隐藏底牌" : "显示底牌";
-    render(true);
   };
   $("#shareBtn").onclick = share;
   window.addEventListener("keydown", (e) => {

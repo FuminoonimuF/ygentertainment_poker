@@ -34,9 +34,15 @@
   const boardView = { hand: "", shown: 0, timer: null, animIdx: -1, ready: false };
 
   /* ---------------- 基础 ---------------- */
+  function tt(msg) {
+    return (window.I18N && I18N.lang !== "zh") ? I18N.translateText(msg) : msg;
+  }
+  function loc(root) {
+    if (window.I18N) I18N.localizeDom(root || document.body);
+  }
   function toast(msg, ms) {
     const t = $("#toast");
-    t.textContent = msg;
+    t.textContent = tt(msg);
     t.hidden = false;
     clearTimeout(t._h);
     t._h = setTimeout(() => (t.hidden = true), ms || 2400);
@@ -200,6 +206,10 @@
       $("#loginBox").hidden = true;
       $("#refreshBtn").hidden = false;
       loadCloth();
+      if (window.I18N) {
+        $("#langSelect").value = I18N.lang;
+        loc($("#lobbyView"));
+      }
       if (!ws || ws.readyState > 1) connect("");
       return;
     }
@@ -238,12 +248,12 @@
       let d = {};
       try { d = await r.json(); } catch (e) { /* ignore */ }
       if (!r.ok) {
-        err.textContent = d.error || ("登录失败 (HTTP " + r.status + ")");
+        err.textContent = tt(d.error || ("登录失败 (HTTP " + r.status + ")"));
         return;
       }
       ME = await (await fetch("/api/me")).json();
       if (!ME || !ME.logged_in) {
-        err.textContent = "登录状态异常,请重试";
+        err.textContent = tt("登录状态异常,请重试");
         return;
       }
       $("#loginPass").value = "";
@@ -251,7 +261,7 @@
       if (next) { location.replace(next); return; }
       applySession();
     } catch (e) {
-      err.textContent = "网络错误,请重试";
+      err.textContent = tt("网络错误,请重试");
     } finally {
       btn.disabled = false;
       btn.textContent = "登录并进入牌桌";
@@ -369,6 +379,7 @@
           BB ${fmtChips(t.bb)}/${fmtChips(t.sb)} · 买入上限 ${fmtChips(t.buy_cap)}</div>
         <span class="tc-join">点击加入 →</span>
       </button>`).join("");
+    loc($("#lobbyView"));
   }
 
   /* ---------------- 牌桌渲染 ---------------- */
@@ -379,31 +390,20 @@
     const ordered = (seats || []).slice().sort((a, b) => a.seat - b.seat);
     const n = Math.max(1, ordered.length);
     const landscape = w > h;
-    const mx = landscape ? Math.max(44, w * 0.055) : Math.max(34, w * 0.12);
+    const mx = landscape ? Math.max(44, w * 0.055) : Math.max(44, w * 0.115);
     const my = landscape ? Math.max(52, h * 0.15) : Math.max(70, h * 0.15);
-    const L = mx, R = w - mx, T = my, B = h - my;
-    const pts = [[w / 2, B], [L, B], [L, T], [R, T], [R, B], [w / 2, B]];
-    const segs = [];
-    let total = 0;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const dx = pts[i + 1][0] - pts[i][0];
-      const dy = pts[i + 1][1] - pts[i][1];
-      const d = Math.hypot(dx, dy);
-      segs.push({ x0: pts[i][0], y0: pts[i][1], dx, dy, d });
-      total += d;
-    }
+    const cx = w / 2, cy = h / 2;
+    const a = Math.max(1, cx - mx), b = Math.max(1, cy - my);
     const map = new Map();
     ordered.forEach((s, idx) => {
-      let dist = total * idx / n;
-      let seg = segs[segs.length - 1];
-      for (const sg of segs) {
-        if (dist <= sg.d) { seg = sg; break; }
-        dist -= sg.d;
-      }
-      const f = seg.d ? dist / seg.d : 0;
+      const ang = (90 + idx * 360 / n) * Math.PI / 180;
+      const cos = Math.cos(ang), sin = Math.sin(ang);
+      const tx = Math.abs(cos) > 1e-6 ? a / Math.abs(cos) : Infinity;
+      const ty = Math.abs(sin) > 1e-6 ? b / Math.abs(sin) : Infinity;
+      const t = Math.min(tx, ty);
       map.set(s.seat, {
-        left: (seg.x0 + seg.dx * f) / w * 100,
-        top: (seg.y0 + seg.dy * f) / h * 100,
+        left: (cx + t * cos) / w * 100,
+        top: (cy + t * sin) / h * 100,
       });
     });
     return map;
@@ -442,6 +442,8 @@
     renderLog(st);
     renderSounds(st);
     renderChipPanel(st);
+    if (!$("#ledgerMask").hidden) renderLedger(st);
+    loc($("#tableView"));
   }
 
   function renderBoard(st) {
@@ -508,6 +510,10 @@
     const list = st.seats || [];
     const posMap = seatPositionsFor(list);
     const seen = new Set();
+    const winPids = new Set();
+    (st.result && st.result.pots || []).forEach((pot) => {
+      (pot.winners || []).forEach((pid) => winPids.add(pid));
+    });
     for (const s of list) {
       const seat = s.seat;
       let el = seatEls.get(seat);
@@ -528,6 +534,8 @@
       el.classList.toggle("allin", !!s.all_in);
       el.classList.toggle("me", !!s.is_me);
       el.classList.toggle("out", !!s.sitting_out && !s.in_hand);
+      el.classList.toggle("has-cards", !!s.hole.length);
+      el.classList.toggle("winner", winPids.has(s.pid));
       const av = s.avatar ? `<img src="${absFlask(s.avatar)}">` :
         escapeHtml((s.name || "?").slice(0, 1).toUpperCase());
       const hole = s.hole && s.hole.length
@@ -543,8 +551,11 @@
           `<span class="seat-no">${seat}</span>` +
           `${s.all_in ? '<span class="badge">ALL IN</span>' : ""}` +
           (st.button === seat ? '<span class="dealer">D</span>' : "") +
+          `<div class="pbox">` +
           `<div class="av">${av}</div>` +
-          `<div class="plate"><div class="st">${fmtChips(s.stack)}</div></div>` +
+          `<div class="info"><div class="nm" title="${escapeHtml(s.name)}">${escapeHtml(s.name)}</div>` +
+          `<div class="st">${fmtChips(s.stack)}</div></div>` +
+          `</div>` +
           hole;
       } else {
         const stEl = el.querySelector(".st");
@@ -741,7 +752,8 @@
           const s = st.seats.find((x) => x.pid === pid);
           return s ? s.name : pid;
         }).join("/");
-        parts.push(`${p.run > 1 ? "第2轮 " : ""}${names} 赢 ${fmtChips(p.amount)}(${p.name || ""})`);
+        parts.push(`${p.run > 1 ? "第2轮 " : ""}${names} 赢 ${fmtChips(p.amount)}` +
+          (p.name ? `(${p.name})` : ""));
       });
       box.innerHTML = escapeHtml("本手结束:" + (parts.join(" · ") || "-")) +
         ` <span class="replay-link" data-hand="${escapeHtml(key)}">回放 ›</span>`;
@@ -765,10 +777,12 @@
     seatEls.forEach((el) => {
       const old = el.querySelector(".timer");
       if (old) old.remove();
+      el.style.removeProperty("--turn");
     });
     const actor = STATE.seats.find((s) => s.pid === STATE.actor);
     const el = actor ? seatEls.get(actor.seat) : null;
     if (el) {
+      el.style.setProperty("--turn", String(Math.max(0, Math.min(1, left / 30))));
       const t = document.createElement("div");
       t.className = "timer";
       t.textContent = left + "s";
@@ -787,6 +801,24 @@
     $("#chipHint").textContent =
       `单次买入 ≥ ${fmtChips(st.settings.min_buy)};补齐/卖出均受房主设置约束;` +
       "对局进行中不可操作筹码。";
+  }
+
+  /* ---------------- 本桌账本 ---------------- */
+  function renderLedger(st) {
+    const box = $("#ledgerList");
+    const rows = st.ledger || [];
+    box.innerHTML = rows.map((r) => {
+      const cls = r.net > 0 ? "pos" : (r.net < 0 ? "neg" : "zero");
+      const sign = r.net > 0 ? "+" : "";
+      return `<div class="ledger-row${r.online ? "" : " offline"}">` +
+        `<span class="lg-name" title="${escapeHtml(r.name)}">${escapeHtml(r.name)}</span>` +
+        `<span class="num">${fmtChips(r.buyin)}</span>` +
+        `<span class="num">${fmtChips(r.buyout)}</span>` +
+        `<span class="num">${fmtChips(r.stack)}</span>` +
+        `<span class="num net ${cls}">${sign}${fmtChips(r.net)}</span>` +
+        `</div>`;
+    }).join("");
+    loc($("#ledgerMask"));
   }
 
   /* ---------------- 手牌历史 / 回放 ---------------- */
@@ -826,6 +858,8 @@
         </button>`).join("");
     } catch (e) {
       $("#historyList").innerHTML = '<p class="up-hint">加载失败,请重试。</p>';
+    } finally {
+      loc($("#historyMask"));
     }
   }
   function cardsInline(str) {
@@ -843,6 +877,7 @@
   function openAdmin() {
     if (!STATE) return;
     $("#adminMask").hidden = false;
+    if (window.I18N) $("#langSelect").value = I18N.lang;
     renderClothControls();
     const host = !!STATE.is_host;
     $("#hostSettings").hidden = !host;
@@ -856,6 +891,7 @@
       $("#adminSeating").disabled =
         STATE.session !== "waiting" || STATE.hand_state !== "idle";
     }
+    loc($("#adminMask"));
   }
 
   /* ---------------- 事件绑定 ---------------- */
@@ -938,6 +974,7 @@
       $("#showCards").innerHTML = showChoices.map((c) =>
         `<button class="show-card" data-card="${escapeHtml(c)}">${cardHtml(c, false)}</button>`).join("");
       $("#showMask").hidden = false;
+      loc($("#showMask"));
     };
     $("#showClose").onclick = () => ($("#showMask").hidden = true);
     $("#showMask").onclick = (e) => {
@@ -948,6 +985,15 @@
       if (!b) return;
       send({ t: "show_card", card: b.dataset.card });
       $("#showMask").hidden = true;
+    };
+    $("#ledgerBtn").onclick = () => {
+      $("#ledgerMask").hidden = false;
+      if (STATE) renderLedger(STATE);
+      loc($("#ledgerMask"));
+    };
+    $("#ledgerClose").onclick = () => ($("#ledgerMask").hidden = true);
+    $("#ledgerMask").onclick = (e) => {
+      if (e.target === e.currentTarget) $("#ledgerMask").hidden = true;
     };
     $("#historyBtn").onclick = openHistory;
     $("#historyClose").onclick = () => ($("#historyMask").hidden = true);
@@ -981,6 +1027,9 @@
       send({ t: "buyout", amount: raw === "" ? null : Number(raw) });
     };
     $("#adminBtn").onclick = openAdmin;
+    $("#langSelect").onchange = (e) => {
+      if (window.I18N) I18N.set(e.target.value);
+    };
     $("#clothSwatches").onclick = (e) => {
       const b = e.target.closest(".cloth-sw");
       if (!b) return;

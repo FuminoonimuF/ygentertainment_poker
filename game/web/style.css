@@ -1,4 +1,11 @@
 @font-face {
+  font-family: "Abril Fatface";
+  src: url("fonts/abril-fatface.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
   font-family: "Mulish";
   src: url("fonts/mulish.woff2") format("woff2");
   font-weight: 200 900;
@@ -178,17 +185,20 @@ body {
   border: 1px solid #cfd4da; user-select: none; flex: 0 0 auto;
 }
 .card .cr {
-  position: absolute; left: 5px; top: 2px; line-height: 1;
-  font-size: 15px; letter-spacing: -.04em;
+  position: absolute; left: 3px; top: 1px; line-height: 1;
+  font-family: "Abril Fatface", "Times New Roman", cursive, serif;
+  font-weight: 400; font-size: 14px; letter-spacing: -.03em;
 }
 .card .cs {
-  position: absolute; left: 50%; top: 56%; transform: translate(-50%, -50%);
-  line-height: 1; font-size: 26px;
+  position: absolute; right: 3px; bottom: 1px; left: auto; top: auto;
+  transform: none; line-height: 1;
+  font-family: "Abril Fatface", "Segoe UI Symbol", "Noto Sans Symbols", serif;
+  font-weight: 400; font-size: 15px;
 }
 .card.red { color: #cf2f2f; }
 .card.mini { width: 28px; height: 40px; border-radius: 5px; }
-.card.mini .cr { font-size: 12px; left: 3px; top: 1px; }
-.card.mini .cs { font-size: 21px; top: 57%; }
+.card.mini .cr { font-size: 9px; left: 2px; top: 0; }
+.card.mini .cs { font-size: 11px; right: 2px; bottom: 0; }
 .card.back {
   background:
     repeating-linear-gradient(45deg, rgba(255,255,255,.16) 0 2px, transparent 2px 8px),
@@ -264,8 +274,10 @@ body {
 .seat.actor .av { box-shadow: 0 0 0 2px #122117, 0 0 0 4px var(--primary); }
 .seat.actor .plate { border-color: var(--primary); box-shadow: 0 0 12px rgba(47,174,102,.55); }
 .seat.winner .plate { border-color: var(--gold); box-shadow: 0 0 14px rgba(240,194,78,.6); }
-.seat.folded { opacity: .45; }
-.seat.folded .hole { display: none; }
+.seat.folded .pbox, .seat.folded .av { opacity: .5; }
+.seat.folded { opacity: 1; }
+.seat.folded.has-cards .hole { opacity: 1; }
+.seat.folded:not(.has-cards) .hole { display: none; }
 .seat.allin .st { color: var(--bad); }
 .seat.me .nm { color: #fff; }
 .seat.me .plate { border-color: rgba(159,231,189,.65); }
@@ -394,7 +406,7 @@ body {
   .seat .st { font-size: 13px; }
   .card { width: 48px; height: 68px; }
   .card .cr { font-size: 17px; }
-  .card .cs { font-size: 30px; }
+  .card .cs { font-size: 19px; }
   .card.mini { width: 30px; height: 42px; }
   .card.mini .cr { font-size: 13px; }
   .card.mini .cs { font-size: 19px; }
@@ -409,8 +421,8 @@ body {
   .seat .st { font-size: 10.5px; }
   .seat .hole { gap: 1px; }
   .card { width: 38px; height: 54px; border-radius: 5px; }
-  .card .cr { font-size: 14px; left: 3px; top: 1px; }
-  .card .cs { font-size: 24px; }
+  .card .cr { font-size: 13px; left: 3px; top: 1px; }
+  .card .cs { font-size: 15px; }
   .card.mini { width: 20px; height: 28px; border-radius: 4px; }
   .card.mini .cr { font-size: 9px; left: 2px; top: 0; }
   .card.mini .cs { font-size: 13px; }
@@ -458,7 +470,7 @@ body {
 .board.two-runs { flex-direction: column; gap: 4px; }
 .board.two-runs .card { width: 36px; height: 52px; border-radius: 5px; }
 .board.two-runs .card .cr { font-size: 12px; left: 3px; top: 1px; }
-.board.two-runs .card .cs { font-size: 20px; }
+.board.two-runs .card .cs { font-size: 14px; }
 .run-tag {
   width: 15px; height: 15px; border-radius: 50%;
   background: rgba(0,0,0,.35); color: rgba(255,255,255,.85);
@@ -571,4 +583,131 @@ body {
   .card.mini { width: 20px; height: 28px; }
   .card.mini .cr { font-size: 9px; }
   .card.mini .cs { font-size: 14px; }
+}
+
+/* ---------- 横向玩家信息条:头像 | 名称/码量;信息列宽=头像直径 ---------- */
+.seat { --av: 30px; width: 84px; }
+.seat .pbox {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 5px 2px 2px; max-width: 100%;
+  background: #2b2b2e; border: 1px solid #3d3d43; border-radius: 8px;
+  box-shadow: 0 2px 7px rgba(0,0,0,.45);
+}
+.seat .av {
+  width: var(--av); height: var(--av); font-size: 12px; margin: 0;
+  flex: 0 0 auto;
+}
+.seat .info {
+  width: var(--av); min-width: var(--av); max-width: var(--av);
+  display: flex; flex-direction: column; justify-content: center;
+  overflow: hidden; text-align: left;
+}
+.seat .nm {
+  font-size: 9px; line-height: 1.15; color: #fff; margin: 0;
+  max-width: 100%; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis;
+}
+.seat .st {
+  font-size: 10px; line-height: 1.15; color: #fff; font-weight: 800;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.seat.actor .pbox { border-color: var(--primary); box-shadow: 0 0 12px rgba(47,174,102,.6); }
+.seat.me .pbox { border-color: rgba(159,231,189,.7); }
+.seat.winner .pbox { border-color: var(--gold); box-shadow: 0 0 15px rgba(240,194,78,.7); }
+.seat.allin .pbox { border-color: #e53935; }
+.seat .hole { margin-top: 3px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .seat { --av: 28px; width: 78px; }
+  .seat .nm { font-size: 8.5px; }
+  .seat .st { font-size: 9.5px; }
+}
+@media (min-width: 900px) {
+  .seat { --av: 32px; width: 92px; }
+  .seat .nm { font-size: 9.5px; }
+  .seat .st { font-size: 10.5px; }
+}
+
+/* 胜者外发光 / 底牌上浮 */
+.seat.winner .pbox {
+  border-color: var(--gold);
+  box-shadow: 0 0 17px rgba(240,194,78,.75);
+}
+.seat.winner .av {
+  box-shadow: 0 0 0 2px #2a220d, 0 0 0 4px var(--gold),
+              0 0 22px rgba(240,194,78,.9) !important;
+}
+.seat.winner .hole {
+  animation: winnerFloat 1.4s ease-in-out infinite alternate;
+}
+.seat.winner .hole .card {
+  border-color: var(--gold);
+  box-shadow: 0 0 16px rgba(240,194,78,.95);
+}
+@keyframes winnerFloat {
+  from { transform: translateY(0); }
+  to   { transform: translateY(-9px); }
+}
+
+/* 倒计时:头像外圈进度环 + 秒数 */
+.seat .av { position: relative; }
+.seat.actor .av::after {
+  content: ""; position: absolute; inset: -4px; border-radius: 50%;
+  background: conic-gradient(var(--good) calc(var(--turn, 0) * 360deg),
+              rgba(255,255,255,.12) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 0);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 0);
+  pointer-events: none;
+}
+.seat .timer {
+  background: rgba(0,0,0,.65); border: 1px solid rgba(255,255,255,.15);
+  border-radius: 999px; padding: 0 5px; font-weight: 700;
+}
+
+/* 下注筹码更接近 PokerNow 的筹码叠 */
+.bet-chip {
+  background: rgba(20,20,23,.82);
+  border: 1px solid #55555c;
+  border-radius: 10px; padding: 2px 8px; font-size: 11.5px;
+}
+.bet-chip::before {
+  width: 10px; height: 10px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffd86a 0%, #e0a928 55%, #a87913 100%);
+  border: 1px solid #7d5a0f;
+  box-shadow: 0 2px 0 #7d5a0f, 0 4px 0 #4c3708;
+}
+
+/* ---------- 本桌账本 ---------- */
+.ledger-dlg { width: min(560px, 100%); }
+.ledger-head, .ledger-row {
+  display: grid;
+  grid-template-columns: minmax(76px, 1.6fr) repeat(4, minmax(52px, 1fr));
+  gap: 4px; align-items: center;
+}
+.ledger-head {
+  font-size: 10.5px; color: var(--ink2); padding: 5px 4px;
+  border-bottom: 1px solid var(--line); position: sticky; top: 0;
+  background: var(--surface); z-index: 1;
+}
+.ledger-list { max-height: 54vh; overflow-y: auto; margin-top: 2px; }
+.ledger-row {
+  font-size: 11.5px; padding: 6px 4px;
+  border-bottom: 1px solid rgba(255,255,255,.05);
+}
+.ledger-row.offline { opacity: .55; }
+.ledger-row .lg-name {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: #fff; font-weight: 600;
+}
+.ledger-row .num { text-align: right; color: #dcdce2; font-variant-numeric: tabular-nums; }
+.ledger-row .net.pos { color: var(--good); font-weight: 700; }
+.ledger-row .net.neg { color: var(--bad); font-weight: 700; }
+.ledger-row .net.zero { color: var(--gold); }
+
+/* 顶栏按钮不换行;手机端收紧,容纳 开始/结束/历史/账本/筹码/设置/离开 */
+.tbtn { white-space: nowrap; }
+@media (max-width: 560px) {
+  .tbtn { padding: 5px 6px; font-size: 11px; }
+}
+@media (max-width: 380px) {
+  .brand .beta-tag { display: none; }
 }

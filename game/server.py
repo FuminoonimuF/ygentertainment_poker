@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 import os
 import random
@@ -30,13 +31,13 @@ from fastapi.staticfiles import StaticFiles
 from game.engine.evaluator import best7, cat_name
 from game.engine.hand import HandError
 from game.engine.table import Table, TableSettings
-from game.textlog import build_text_log
+from game.textlog import build_text_log, fmt_card
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.path.join(ROOT, "web")
 BETA_DIR = os.path.join(ROOT, "data", "beta")
 FLASK = "http://127.0.0.1:8787"
-BETA_VERSION = "2.0.0-betaC"
+BETA_VERSION = "2.0.0-betaH"
 TURN_SECONDS = 30
 SHOW_SECONDS = 5
 AUTO_NEXT_SECONDS = 5.5
@@ -403,6 +404,17 @@ class Room:
                     in_progress=hand.state != "done")
             except Exception:                  # noqa: BLE001
                 text_log = self.last_text_log
+        ledger = []
+        for p in t.players.values():
+            net = p.total_buyout + p.stack - p.total_buyin
+            ledger.append({
+                "pid": p.pid, "name": p.name, "identity": p.identity,
+                "seat": p.seat, "buyin": p.total_buyin,
+                "buyout": p.total_buyout, "stack": p.stack,
+                "net": net, "online": p.pid in self.conns,
+                "is_bot": p.pid in self.bots,
+            })
+        ledger.sort(key=lambda r: (-r["net"], (r["name"] or "").lower()))
         show_choices = []
         if in_show and pid in self.last_hole:
             shown = set(self.last_shown.get(pid, []))
@@ -434,6 +446,7 @@ class Room:
             "rit_pending": rit_pending,
             "show_choices": show_choices,
             "show_remaining": max(0.0, self.show_deadline - now) if in_show else 0,
+            "ledger": ledger,
             "turn_deadline": (self.turn_deadline - time.time())
             if self.turn_deadline else 0,
             "result": self.last_result,
@@ -573,22 +586,7 @@ class Room:
             return
         hand = self.hand
         hist = self.table.commit_hand(hand)
-        try:
-            _jsonl("hands", {"t": "hand", "table": self.id, "hand": hist,
-                             "settings": self._settings_dict(),
-                             "players": [{"pid": p.pid, "name": p.name,
-                                          "identity": p.identity,
-                                          "buyin": p.total_buyin,
-                                          "buyout": p.total_buyout,
-                                          "stack": p.stack}
-                                         for p in self.table.players.values()]})
-        except Exception:                              # noqa: BLE001
-            pass
-        try:
-            self.last_text_log = build_text_log(
-                hist, {p.pid: p.name for p in self.table.players.values()})
-        except Exception:                      # noqa: BLE001
-            self.last_text_log = []
+        names = {p.pid: p.name for p in self.table.players.values()}
         self.last_board = [f"{r}{s}" for r, s in hand.board]
         self.last_board2 = [f"{r}{s}" for r, s in (hand.board2 or [])]
         self.last_hole = {p.pid: [f"{r}{s}" for r, s in p.hole]
@@ -610,11 +608,40 @@ class Room:
                         "cat": cat_name(best),
                     })
         self.show_deadline = time.time() + SHOW_SECONDS
+        try:
+            self.last_text_log = build_text_log(hist, names)
+        except Exception:                      # noqa: BLE001
+            self.last_text_log = []
+        # 摊牌自动亮牌也要记录进文字日志
+        for pid, cards in self.last_shown.items():
+            nm = self.table.players[pid].name if pid in self.table.players else str(pid)
+            self.last_text_log.append({
+                "t": "action",
+                "text": f"{nm} Show " + " ".join(fmt_card(c) for c in cards),
+            })
         self.last_result = {
             "hand_id": hist["hand_id"], "board": hist["board"],
             "board2": hist["board2"], "pots": hist["pots"],
             "showdown_hands": showdown_hands,
         }
+        # 手牌日志脱敏:只写入本手已 Show(含摊牌自动亮牌)的底牌
+        hist_log = copy.deepcopy(hist)
+        for p in hist_log.get("players", []):
+            p.pop("hole", None)
+        hist_log["shown"] = {str(pid): cards
+                             for pid, cards in self.last_shown.items()}
+        hist_log["showdown_hands"] = showdown_hands
+        try:
+            _jsonl("hands", {"t": "hand", "table": self.id, "hand": hist_log,
+                             "settings": self._settings_dict(),
+                             "players": [{"pid": p.pid, "name": p.name,
+                                          "identity": p.identity,
+                                          "buyin": p.total_buyin,
+                                          "buyout": p.total_buyout,
+                                          "stack": p.stack}
+                                         for p in self.table.players.values()]})
+        except Exception:                      # noqa: BLE001
+            pass
         self.hand = None
         # 机器人补码(测试用)
         for pid in list(self.bots):
@@ -791,8 +818,18 @@ class Room:
         if card not in self.last_hole[pid]:
             raise HandError("无效的牌")
         shown = self.last_shown.setdefault(pid, [])
-        if card not in shown:
-            shown.append(card)
+        if card in shown:
+            return
+        shown.append(card)
+        name = self.table.players[pid].name if pid in self.table.players else str(pid)
+        self.last_text_log.append({"t": "action",
+                                   "text": f"{name} Show {fmt_card(card)}"})
+        hand_id = (self.last_result or {}).get("hand_id", "")
+        try:
+            _jsonl("shows", {"t": "show", "table": self.id, "hand_id": hand_id,
+                             "pid": pid, "name": name, "card": card})
+        except Exception:                      # noqa: BLE001
+            pass
         beta_event("show_card", table=self.id, pid=pid, card=card)
 
     # ---------- 消息 ----------
@@ -912,13 +949,8 @@ class Lobby:
         room = conn.room
         if room is not None:
             room.leave(conn)
-            # 空桌(从未开过手且无人有筹码)自动收起,避免大厅堆积
-            if (not room.conns and room.hand is None and room.table.hand_seq == 0
-                    and all(p.stack <= 0 for p in room.table.players.values())):
-                self.rooms.pop(room.id, None)
-                asyncio.get_event_loop().create_task(self.broadcast_lobby())
-            else:
-                asyncio.get_event_loop().create_task(room.broadcast())
+            # 保留牌桌等待房主/玩家重新进入(语言切换、刷新等)
+            asyncio.get_event_loop().create_task(room.broadcast())
 
     def table_list(self) -> list[dict]:
         out = []
@@ -988,9 +1020,6 @@ class Lobby:
             if room is None:
                 raise HandError("尚未加入牌桌")
             room.leave(conn)
-            if (not room.conns and room.hand is None and room.table.hand_seq == 0
-                    and all(p.stack <= 0 for p in room.table.players.values())):
-                self.rooms.pop(room.id, None)
             await room.broadcast()
             await self.send_lobby(conn)
             return
