@@ -43,11 +43,12 @@
     const c = parseCard(str);
     return c ? cardLabel(c.v) + SUIT[c.s] : String(str || "");
   }
-  function cardHtml(str, mini) {
+  function cardHtml(str, mini, extraClass) {
     const c = parseCard(str);
     if (!c) return "";
     const red = c.s === "h" || c.s === "d";
-    return `<div class="card${mini ? " mini" : ""}${red ? " red" : ""}">` +
+    return `<div class="card${mini ? " mini" : ""}${red ? " red" : ""}` +
+      `${extraClass ? " " + extraClass : ""}">` +
       `<span class="cr">${cardLabel(c.v)}</span>` +
       `<span class="cs">${SUIT[c.s]}</span></div>`;
   }
@@ -426,11 +427,24 @@
     const boardEl = $("#rpBoard");
     let boardHtml = "";
     if (f.board2 && f.board2.length) {
+      const common = Math.max(0, Math.min(Number(H.rit_common_len) || 0,
+        f.board.length, f.board2.length));
+      let row1 = "";
+      let row2 = "";
+      for (let i = 0; i < 5; i++) {
+        row1 += i < f.board.length
+          ? cardHtml(f.board[i], false,
+            (common > 0 && i >= common) ? "run1-extra" : "")
+          : '<span class="card-slot"></span>';
+        if (i >= common && i < f.board2.length) {
+          row2 += cardHtml(f.board2[i], false, "run2-extra");
+        } else {
+          row2 += '<span class="card-slot"></span>';
+        }
+      }
       boardEl.classList.add("two-runs");
-      boardHtml = '<div class="run-row">' +
-        f.board.map((c) => cardHtml(c, false)).join("") +
-        '</div><div class="run-row">' +
-        f.board2.map((c) => cardHtml(c, false)).join("") + "</div>";
+      boardHtml = `<div class="run-row run1">${row1}</div>` +
+        `<div class="run-row run2">${row2}</div>`;
     } else {
       boardEl.classList.remove("two-runs");
       boardHtml = f.board.map((c) => cardHtml(c, false)).join("");

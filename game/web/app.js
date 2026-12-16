@@ -65,11 +65,12 @@
     if (!v || v < 2 || v > 14) return null;
     return { v: v, s: m[2].toLowerCase() };
   }
-  function cardHtml(str, mini, flip) {
+  function cardHtml(str, mini, flip, extraClass) {
     const c = parseCard(str);
     if (!c) return "";
     const red = c.s === "h" || c.s === "d";
-    return `<div class="card${mini ? " mini" : ""}${red ? " red" : ""}${flip ? " flip" : ""}">` +
+    return `<div class="card${mini ? " mini" : ""}${red ? " red" : ""}` +
+      `${flip ? " flip" : ""}${extraClass ? " " + extraClass : ""}">` +
       `<span class="cr">${cardLabel(c.v)}</span><span class="cs">${SUIT[c.s]}</span></div>`;
   }
   const backCards = (n, mini) => Array.from({ length: n },
@@ -631,18 +632,29 @@
     const board2 = st.board2 || [];
     let html = "";
     if (board2.length) {
+      const common = Math.min(ritCommonLen, board.length, board2.length);
+      let row1 = "";
+      for (let i = 0; i < 5; i++) {
+        if (i < boardView.shown) {
+          row1 += cardHtml(board[i], false, i === boardView.animIdx,
+            (common > 0 && i >= common) ? "run1-extra" : "");
+        } else {
+          row1 += '<span class="card-slot"></span>';
+        }
+      }
+      let row2 = "";
+      for (let i = 0; i < 5; i++) {
+        if (i >= common && i < boardView.board2Shown) {
+          row2 += cardHtml(board2[i], false,
+            i === boardView.board2Shown - 1 && boardView.board2Shown > common,
+            "run2-extra");
+        } else {
+          row2 += '<span class="card-slot"></span>';
+        }
+      }
       box.classList.add("two-runs");
-      html += '<div class="run-row">';
-      board.slice(0, boardView.shown).forEach((c, i) => {
-        html += cardHtml(c, false, i === boardView.animIdx);
-      });
-      html += '</div><div class="run-row">';
-      board2.slice(0, boardView.board2Shown).forEach((c, i) => {
-        html += cardHtml(c, false,
-          i === boardView.board2Shown - 1 &&
-          boardView.board2Shown > ritCommonLen);
-      });
-      html += "</div>";
+      html = `<div class="run-row run1">${row1}</div>` +
+        `<div class="run-row run2">${row2}</div>`;
     } else {
       box.classList.remove("two-runs");
       board.slice(0, boardView.shown).forEach((c, i) => {
@@ -656,6 +668,7 @@
   function renderSeats(st) {
     const wrap = $("#seats");
     const list = st.seats || [];
+    wrap.classList.toggle("many", list.length >= 9);
     const posMap = seatPositionsFor(viewerOrder(list, st.you));
     const seen = new Set();
     const typesMap = new Map();

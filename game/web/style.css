@@ -1067,3 +1067,196 @@ body {
 @media (orientation: landscape) and (max-height: 520px) {
   .board.two-runs .run-row { gap: 4px; }
 }
+
+/* ---------- BetaN:按 PokerNow 移动端比例重建牌面 ---------- */
+/* 公共牌:更宽的横向比例;移动端基准 54×66,略大于旧版 */
+.board .card {
+  width: 54px; height: 66px; border-radius: 7px;
+  background: #fff; border: 0;
+  box-shadow: 0 2px 7px rgba(0,0,0,.52);
+}
+.board .card .cr { font-size: 26px; left: 6px; top: 1px; }
+.board .card .cs { font-size: 22px; right: 6px; bottom: 3px; }
+.board .card.red { color: #db3131; }
+.board { gap: 5px; }
+
+/* 未开牌底牌:默认接近参考页大小;10 人桌自动缩小避免碰撞 */
+.card.mini {
+  width: 48px; height: 58px; border-radius: 6px;
+  background: #fff; border: 0;
+  box-shadow: 0 2px 6px rgba(0,0,0,.5);
+}
+.card.mini .cr { font-size: 20px; left: 2px; top: 0; }
+.card.mini .cs { font-size: 16px; left: 2px; right: auto; bottom: 2px; }
+.seat .hole { height: 60px; }
+.seat .hole .card:nth-child(1) {
+  transform: rotate(-7deg) translateX(2px); margin-right: -12px;
+}
+.seat .hole .card:nth-child(2) {
+  transform: rotate(7deg) translateX(-2px); margin-left: -12px;
+}
+.seat.me .hole { height: 64px; }
+.seat.me .hole .card.mini { width: 52px; height: 62px; }
+.seat.me .hole .card.mini .cr { font-size: 22px; }
+.seat.me .hole .card.mini .cs { font-size: 18px; }
+
+/* 9+ 人:手牌仍在该玩家铭牌下方,但缩小以保持间距 */
+.seats.many .card.mini { width: 40px; height: 50px; }
+.seats.many .card.mini .cr { font-size: 16px; }
+.seats.many .card.mini .cs { font-size: 13px; }
+.seats.many .seat .hole { height: 52px; }
+.seats.many .seat .hole .card:nth-child(1) { margin-right: -10px; }
+.seats.many .seat .hole .card:nth-child(2) { margin-left: -10px; }
+.seats.many .seat.me .hole { height: 56px; }
+.seats.many .seat.me .hole .card.mini { width: 44px; height: 54px; }
+.seats.many .seat.me .hole .card.mini .cr { font-size: 18px; }
+.seats.many .seat.me .hole .card.mini .cs { font-size: 14px; }
+
+/* 跑马参考 PokerNow:第一轮在公共牌后直接续牌并略微上浮;
+   第二轮只显示新增牌,整体向右下错位叠放 */
+.board.two-runs {
+  --bw: 54px; --bh: 66px; --bgap: 5px; --shift-x: 9px; --shift-y: 24px;
+  display: block; position: relative;
+  width: max-content; height: calc(var(--bh) + var(--shift-y));
+}
+.board.two-runs .run-row {
+  display: flex; align-items: flex-start; gap: var(--bgap);
+  width: max-content; justify-content: flex-start;
+}
+.board.two-runs .run-row.run2 {
+  position: absolute; left: var(--shift-x); top: var(--shift-y);
+}
+.board.two-runs .card { width: var(--bw); height: var(--bh); border-radius: 7px; }
+.board.two-runs .card-slot {
+  width: var(--bw); height: var(--bh); flex: 0 0 auto; visibility: hidden;
+}
+.board.two-runs .card.run1-extra { position: relative; top: -12px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .board .card { width: 48px; height: 58px; }
+  .board .card .cr { font-size: 22px; left: 5px; top: 1px; }
+  .board .card .cs { font-size: 19px; right: 5px; bottom: 3px; }
+  .board.two-runs {
+    --bw: 48px; --bh: 58px; --bgap: 4px; --shift-x: 8px; --shift-y: 21px;
+  }
+  .board .run-row { gap: 4px; }
+  .board.two-runs .card.run1-extra { top: -10px; }
+  .card.mini { width: 38px; height: 46px; }
+  .card.mini .cr { font-size: 16px; }
+  .card.mini .cs { font-size: 13px; }
+  .seat .hole { height: 48px; }
+  .seat .hole .card:nth-child(1) { margin-right: -9px; }
+  .seat .hole .card:nth-child(2) { margin-left: -9px; }
+  .seat.me .hole .card.mini { width: 42px; height: 51px; }
+  .seat.me .hole .card.mini .cr { font-size: 18px; }
+  .seat.me .hole .card.mini .cs { font-size: 14px; }
+  .seats.many .card.mini { width: 34px; height: 43px; }
+  .seats.many .card.mini .cr { font-size: 13px; }
+  .seats.many .card.mini .cs { font-size: 11px; }
+  .seats.many .seat .hole { height: 45px; }
+  .seats.many .seat.me .hole .card.mini { width: 36px; height: 45px; }
+}
+@media (max-width: 360px) {
+  .board .card { width: 46px; height: 56px; }
+  .board .card .cr { font-size: 22px; left: 5px; }
+  .board .card .cs { font-size: 19px; right: 5px; }
+  .board.two-runs {
+    --bw: 46px; --bh: 56px; --bgap: 4px; --shift-x: 7px; --shift-y: 20px;
+  }
+  .board .run-row { gap: 4px; }
+  .card.mini { width: 42px; height: 52px; }
+  .card.mini .cr { font-size: 17px; }
+  .card.mini .cs { font-size: 14px; }
+  .seat .hole { height: 54px; }
+  .seat.me .hole .card.mini { width: 46px; height: 56px; }
+  .seats.many .card.mini { width: 36px; height: 45px; }
+  .seats.many .seat .hole { height: 47px; }
+}
+@media (min-width: 900px) {
+  .board .card { width: 64px; height: 78px; }
+  .board .card .cr { font-size: 30px; left: 7px; }
+  .board .card .cs { font-size: 25px; right: 7px; }
+  .board.two-runs {
+    --bw: 64px; --bh: 78px; --bgap: 5px; --shift-x: 10px; --shift-y: 28px;
+  }
+}
+/* 参考页的牌面比例:更大的点数与右下花色 */
+.board .card .cr { font-size: 28px; left: 6px; top: 1px; }
+.board .card .cs { font-size: 26px; right: 5px; bottom: 2px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .board .card .cr { font-size: 24px; }
+  .board .card .cs { font-size: 22px; }
+}
+@media (max-width: 360px) {
+  .board .card .cr { font-size: 24px; }
+  .board .card .cs { font-size: 22px; }
+}
+@media (min-width: 900px) {
+  .board .card .cr { font-size: 32px; }
+  .board .card .cs { font-size: 29px; }
+}
+/* mini 覆写背景不能把牌背图案冲掉 */
+.card.mini.back {
+  background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.16) 0 2px, transparent 2px 8px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,.10) 0 2px, transparent 2px 8px),
+    linear-gradient(135deg, #db5a55 0%, #b93e3b 100%);
+  border: 2px solid #f2e9e9;
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,.28), 0 2px 8px rgba(0,0,0,.45);
+}
+/* 参考页的点数/花色字号:两者接近同高 */
+.board .card .cr { font-size: 30px; }
+.board .card .cs { font-size: 30px; right: 4px; bottom: 1px; }
+.card.mini .cs { font-size: 18px; }
+.seat.me .hole .card.mini .cs { font-size: 20px; }
+.seats.many .card.mini .cs { font-size: 14px; }
+.seats.many .seat.me .hole .card.mini .cs { font-size: 15px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .board .card .cr { font-size: 26px; }
+  .board .card .cs { font-size: 26px; }
+  .card.mini .cs { font-size: 15px; }
+  .seat.me .hole .card.mini .cs { font-size: 17px; }
+  .seats.many .card.mini .cs { font-size: 12px; }
+}
+@media (max-width: 360px) {
+  .board .card .cr { font-size: 26px; }
+  .board .card .cs { font-size: 26px; }
+  .card.mini .cs { font-size: 16px; }
+}
+@media (min-width: 900px) {
+  .board .card .cr { font-size: 34px; }
+  .board .card .cs { font-size: 34px; }
+}
+/* 跑马牌沿用同一套牌面字号,不能沿用旧版 18/14 的缩小规则 */
+.board.two-runs .card .cr { font-size: 30px; left: 6px; top: 1px; }
+.board.two-runs .card .cs { font-size: 30px; right: 4px; bottom: 1px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .board.two-runs .card .cr { font-size: 26px; left: 5px; }
+  .board.two-runs .card .cs { font-size: 26px; right: 4px; }
+}
+@media (max-width: 360px) {
+  .board.two-runs .card .cr { font-size: 26px; left: 5px; }
+  .board.two-runs .card .cs { font-size: 26px; right: 4px; }
+}
+@media (min-width: 900px) {
+  .board.two-runs .card .cr { font-size: 34px; left: 7px; }
+  .board.two-runs .card .cs { font-size: 34px; right: 6px; }
+}
+/* 矮横屏空间有限:公共牌保持参考比例,底牌收紧避免压住相邻铭牌 */
+@media (orientation: landscape) and (max-height: 520px) {
+  .card.mini { width: 28px; height: 34px; border-radius: 4px; }
+  .card.mini .cr { font-size: 13px; left: 2px; top: 0; }
+  .card.mini .cs { font-size: 11px; left: 2px; right: auto; bottom: 1px; }
+  .seat .hole { height: 37px; }
+  .seat .hole .card:nth-child(1) { margin-right: -7px; }
+  .seat .hole .card:nth-child(2) { margin-left: -7px; }
+  .seat.me .hole { height: 41px; }
+  .seat.me .hole .card.mini { width: 32px; height: 38px; }
+  .seat.me .hole .card.mini .cr { font-size: 15px; }
+  .seat.me .hole .card.mini .cs { font-size: 12px; }
+  .seats.many .card.mini { width: 26px; height: 32px; }
+  .seats.many .card.mini .cr { font-size: 12px; }
+  .seats.many .card.mini .cs { font-size: 10px; }
+  .seats.many .seat .hole { height: 35px; }
+  .seats.many .seat.me .hole { height: 39px; }
+  .seats.many .seat.me .hole .card.mini { width: 30px; height: 36px; }
+}
