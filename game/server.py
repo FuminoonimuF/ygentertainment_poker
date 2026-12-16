@@ -37,7 +37,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.path.join(ROOT, "web")
 BETA_DIR = os.path.join(ROOT, "data", "beta")
 FLASK = "http://127.0.0.1:8787"
-BETA_VERSION = "2.0.0-betaL"
+BETA_VERSION = "2.0.0-betaM"
 TURN_SECONDS = 30
 SHOW_SECONDS = 5
 AUTO_NEXT_SECONDS = 5.5
@@ -265,6 +265,7 @@ class Room:
         self.pending_leave: set[int] = set()
         self.disconnect_tasks: dict[int, asyncio.Task] = {}
         self.disconnect_away: set[int] = set()
+        self.next_hand_pids: set[int] = set()
         self.last_show_button = 0
         self.show_deadline = 0.0
         self.rit_common_len = 0
@@ -321,6 +322,7 @@ class Room:
             self.away.discard(pid)
         if p.stack > 0 and pid not in self.away:
             p.sitting_out = False
+        self._mark_next_hand(pid)
         # 未开桌时随时按昨日盈亏重排;开桌后只补空位
         if self.session == "waiting" and self.hand is None:
             self.reseat_auto()
@@ -329,6 +331,15 @@ class Room:
             self._schedule_next()
         beta_event("table_join", table=self.id, pid=pid, name=p.name,
                    identity=p.identity, session=self.session)
+
+    def _mark_next_hand(self, pid: int) -> None:
+        p = self.table.players.get(pid)
+        if p is None or self.session != "running" or p.stack <= 0 or p.sitting_out:
+            return
+        hp = self.hand.players.get(pid) if self.hand else None
+        if self.hand is not None and hp is not None and not hp.folded:
+            return
+        self.next_hand_pids.add(pid)
 
     def leave(self, conn: Conn) -> None:
         """WS 断开:保留座位;手牌中给短暂重连时间,超时再按暂离处理。"""
@@ -346,6 +357,7 @@ class Room:
                 if not in_live_hand:
                     # 牌局间隙/已弃牌:直接轮空,避免下一手发给离线玩家
                     p.sitting_out = True
+                    self.next_hand_pids.discard(pid)
                 elif pid not in self.away:
                     self._cancel_disconnect(pid)
                     self.disconnect_tasks[pid] = asyncio.create_task(
@@ -416,6 +428,7 @@ class Room:
                 "online": p.pid in self.conns,
                 "sitting_out": bool(p.sitting_out),
                 "away": (p.pid in self.away or p.pid in self.pending_leave),
+                "next_hand": p.pid in self.next_hand_pids,
                 "is_bot": p.pid in self.bots,
             })
         legal = (hand.legal(pid)
@@ -592,6 +605,7 @@ class Room:
         self.last_shown = {}
         self.show_deadline = 0.0
         self.hand = self.table.start_hand()
+        self.next_hand_pids.clear()
         beta_event("hand_start", table=self.id, hand_id=self.hand.hand_id,
                    button=self.hand.button_seat,
                    seats={str(p.seat): p.pid
@@ -673,6 +687,7 @@ class Room:
             "hand_id": hist["hand_id"], "board": hist["board"],
             "board2": hist["board2"], "pots": hist["pots"],
             "showdown_hands": showdown_hands,
+            "showdown": bool(hand.went_to_showdown),
         }
         # 手牌日志脱敏:只写入本手已 Show(含摊牌自动亮牌)的底牌
         hist_log = copy.deepcopy(hist)
@@ -850,6 +865,7 @@ class Room:
         for pid in list(self.disconnect_tasks):
             self._cancel_disconnect(pid)
         self.disconnect_away.clear()
+        self.next_hand_pids.clear()
         rows = self.table.settlement(cash_out=True)
         settlement = [{"pid": pid, **row} for pid, row in rows.items()]
         beta_event("game_end", table=self.id, settlement=settlement,
@@ -880,6 +896,7 @@ class Room:
             raise HandError("玩家不存在")
         if away:
             self.away.add(pid)
+            self.next_hand_pids.discard(pid)
             p.sitting_out = True
             if (self.hand is not None and pid in self.hand.players):
                 hp = self.hand.players[pid]
@@ -898,6 +915,7 @@ class Room:
             self.away.discard(pid)
             if p.stack > 0:
                 p.sitting_out = False
+            self._mark_next_hand(pid)
             beta_event("away", table=self.id, pid=pid, on=False)
         if self.hand is None:
             # 暂离/回座都会改变可开局人数,重新计算下一手
@@ -906,6 +924,7 @@ class Room:
     def _remove_player(self, pid: int) -> None:
         self._cancel_disconnect(pid)
         self.disconnect_away.discard(pid)
+        self.next_hand_pids.discard(pid)
         p = self.table.players.get(pid)
         name = p.name if p else ""
         if p is not None:
@@ -931,6 +950,7 @@ class Room:
             return
         self._cancel_disconnect(pid)
         self.disconnect_away.discard(pid)
+        self.next_hand_pids.discard(pid)
         in_hand = self.hand is not None and pid in self.hand.players
         if in_hand:
             hp = self.hand.players[pid]
@@ -1001,12 +1021,14 @@ class Room:
                 if kind == "buyin":
                     amount = int(msg.get("amount") or 0)
                     self.table.buyin(pid, amount)
+                    self._mark_next_hand(pid)
                     beta_event("buyin", table=self.id, pid=pid,
                                name=self.table.players[pid].name, amount=amount,
                                stack=self.table.players[pid].stack)
                     if self.session == "running" and self.hand is None:
                         self._schedule_next()
                 else:
+                    self.next_hand_pids.discard(pid)
                     amt = msg.get("amount")
                     self.table.buyout(pid, None if amt in (None, "") else int(amt))
                     beta_event("buyout", table=self.id, pid=pid,

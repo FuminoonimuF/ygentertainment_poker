@@ -45,3 +45,5 @@ poker_stats_info.png
 *.db-shm
 *.db-wal
 *.db-journal
+# 用户反馈截图(本地查看,不入库)
+error_img/

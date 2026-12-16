@@ -1016,3 +1016,54 @@ body {
   .raise-line .raise-cancel { flex: 0 0 34px; }
   .raise-preset { overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* 待补码 / 下一手加入:与 AWAY 相同位置的状态徽标 */
+.status-badge {
+  position: absolute; left: 50%; top: -9px; transform: translateX(-50%);
+  z-index: 7; font-size: 9px; font-weight: 800; border-radius: 999px;
+  padding: 1px 6px; white-space: nowrap; color: #1d1d1f;
+  box-shadow: 0 0 9px rgba(0,0,0,.45);
+}
+.rebuy-badge { background: var(--gold); }
+.next-hand-badge { background: var(--good); color: #10251a; }
+
+/* ALL IN:去掉头像红圈,只保留铭牌红色发光 */
+.seat.allin .av { box-shadow: none !important; }
+.seat.allin .pbox {
+  border-color: #e53935;
+  box-shadow: 0 0 13px rgba(229,57,53,.66);
+}
+
+/* 历史弹窗:文字日志 / 回放双 Tab;底栏只保留操作区 */
+.history-dlg { width: min(560px, 100%); }
+.history-tabs {
+  display: flex; gap: 4px; margin: 2px 0 10px;
+  border-bottom: 1px solid var(--line);
+}
+.history-tab {
+  flex: 1; padding: 8px 10px; border: 0; background: transparent;
+  color: var(--ink2); font: inherit; font-size: 13px; cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+.history-tab.active { color: #fff; border-bottom-color: var(--primary); font-weight: 700; }
+.history-pane[hidden] { display: none !important; }
+.history-log {
+  height: min(56vh, 430px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 10px 12px; border-radius: 10px; background: var(--surface2);
+  font-size: 12.5px; line-height: 1.7; color: #dcdce2;
+}
+.history-log .lg-street { color: var(--primary-b); font-weight: 700; margin-top: 4px; }
+.history-log .lg-blind { color: #9a9aa2; }
+.history-log .lg-result { color: var(--gold); font-weight: 700; }
+.history-log .lg-summary { color: #8e8e97; font-size: 11px; }
+#historyReplayPane { min-height: 120px; }
+.bottom-area { display: block; }
+@media (orientation: landscape) {
+  .bottom-area { display: block; }
+  .actionbar { width: 100%; flex: 0 0 auto; }
+  .history-log { height: min(58vh, 240px); }
+}
+.board.two-runs .run-row { gap: 5px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .board.two-runs .run-row { gap: 4px; }
+}

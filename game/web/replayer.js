@@ -395,23 +395,6 @@
         `</div>` +
         holeHtml;
     });
-    if (f.players.length >= 9) {
-      const stage = $("#tableStage");
-      const w = (stage && stage.clientWidth) || 390;
-      const h = (stage && stage.clientHeight) || 560;
-      f.players.forEach((p) => {
-        if (!p.hole.length || !(f.reveal || f.resultText)) return;
-        const cp = posMap.get(p.pid) || { left: 50, top: 50 };
-        const sx = cp.left / 100 * w, sy = cp.top / 100 * h;
-        const dx = sx - w / 2, dy = sy - h / 2;
-        const len = Math.hypot(dx, dy) || 1;
-        const wrapEl = seatEls.get(p.pid)?.querySelector(".hole-wrap");
-        if (wrapEl) {
-          wrapEl.style.setProperty("--hx", `${(-dx / len * 70).toFixed(1)}px`);
-          wrapEl.style.setProperty("--hy", `${(-dy / len * 70 - 19.5).toFixed(1)}px`);
-        }
-      });
-    }
     seatEls.forEach((el, pid) => {
       if (!seen.has(pid)) { el.remove(); seatEls.delete(pid); }
     });
@@ -441,35 +424,16 @@
 
     // 公共牌:跑马时公共部分保持不动,两轮新增牌分列右侧上/下
     const boardEl = $("#rpBoard");
-    const extraEl = $("#rpExtra");
-    const rpFelt = boardEl.closest(".felt");
-    if (rpFelt) rpFelt.classList.toggle("rit-mode", !!(f.board2 && f.board2.length));
-    const common = Math.max(0, Math.min(Number(H.rit_common_len) || 0,
-      f.board.length, (f.board2 || []).length));
     let boardHtml = "";
     if (f.board2 && f.board2.length) {
-      if (common > 0) {
-        boardEl.classList.remove("two-runs");
-        boardHtml = f.board.slice(0, common).map((c) => cardHtml(c, false)).join("");
-        $("#rpRun1").innerHTML = f.board.slice(common)
-          .map((c) => cardHtml(c, false)).join("");
-        $("#rpRun2").innerHTML = f.board2.slice(common)
-          .map((c) => cardHtml(c, false)).join("");
-        extraEl.hidden = false;
-      } else {
-        boardEl.classList.add("two-runs");
-        boardHtml = '<div class="run-row">' +
-          f.board.map((c) => cardHtml(c, false)).join("") +
-          '</div><div class="run-row">' +
-          f.board2.map((c) => cardHtml(c, false)).join("") + "</div>";
-        extraEl.hidden = true;
-      }
+      boardEl.classList.add("two-runs");
+      boardHtml = '<div class="run-row">' +
+        f.board.map((c) => cardHtml(c, false)).join("") +
+        '</div><div class="run-row">' +
+        f.board2.map((c) => cardHtml(c, false)).join("") + "</div>";
     } else {
       boardEl.classList.remove("two-runs");
       boardHtml = f.board.map((c) => cardHtml(c, false)).join("");
-      extraEl.hidden = true;
-      $("#rpRun1").innerHTML = "";
-      $("#rpRun2").innerHTML = "";
     }
     boardEl.innerHTML = boardHtml;
     $("#rpNote").textContent = f.street ? streetName(f.street) : "";

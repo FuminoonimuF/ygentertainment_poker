@@ -38,6 +38,7 @@
   let soundSettle = "";
   let ritCommonLen = 0;
   let autoBuyinHand = "";
+  let histTab = "log";
   const boardView = { hand: "", shown: 0, board2Shown: 0, timer: null,
     timer2: null, animIdx: -1, ready: false };
 
@@ -492,8 +493,8 @@
         const dx = sx - w / 2, dy = sy - h / 2;
         const len = Math.hypot(dx, dy) || 1;
         map.set(seat, {
-          left: (sx - (dx / len) * 125) / w * 100,
-          top: (sy - (dy / len) * 125) / h * 100,
+          left: (sx - (dx / len) * 90) / w * 100,
+          top: (sy - (dy / len) * 90) / h * 100,
         });
       } else {
         map.set(seat, {
@@ -521,7 +522,7 @@
     renderActions(st);
     renderRit(st);
     renderResult(st);
-    renderLog(st);
+    if (!$("#historyMask").hidden && histTab === "log") renderHistoryLog(st);
     renderSounds(st);
     renderChipPanel(st);
     maybeAutoBuyin(st);
@@ -530,12 +531,9 @@
   }
 
   function boardsRevealing(st) {
-    const target = (st.board || []).length;
-    if (boardView.shown < target) return true;
+    if (boardView.shown < (st.board || []).length) return true;
     if (!(st.board2 && st.board2.length)) return false;
-    const common = Math.min(ritCommonLen, target, st.board2.length);
-    const extra2 = st.board2.length - common;
-    return boardView.board2Shown < extra2;
+    return boardView.board2Shown < st.board2.length;
   }
 
   function renderBoard(st) {
@@ -545,12 +543,11 @@
     ritCommonLen = Math.max(0, Math.min(Number(st.rit_common_len) || 0,
       target, target2 || target));
     const common = target2 ? Math.min(ritCommonLen, target2) : 0;
-    const extra2 = target2 - common;
     if (!boardView.ready) {
       boardView.ready = true;
       boardView.hand = handKey;
       boardView.shown = target;
-      boardView.board2Shown = extra2;
+      boardView.board2Shown = target2;
     } else if (handKey !== boardView.hand) {
       if (boardView.timer) { clearTimeout(boardView.timer); boardView.timer = null; }
       if (boardView.timer2) { clearTimeout(boardView.timer2); boardView.timer2 = null; }
@@ -564,7 +561,11 @@
       }
     }
     if (target < boardView.shown) boardView.shown = target;
-    if (extra2 < boardView.board2Shown) boardView.board2Shown = 0;
+    if (target2 < boardView.board2Shown) boardView.board2Shown = target2;
+    // 第二轮公共牌在开跑时静态显示,只让新增牌逐张出现
+    if (target2 && boardView.board2Shown < common) {
+      boardView.board2Shown = common;
+    }
     if (target > boardView.shown && !boardView.timer) {
       const step = () => {
         boardView.timer = null;
@@ -589,7 +590,7 @@
       const rit = !!(st.board2 && st.board2.length);
       boardView.timer = setTimeout(step, rit ? (position >= 3 ? 1000 : 320)
         : (boardView.shown ? 520 : 430));
-    } else if (boardView.shown >= target && extra2 > boardView.board2Shown
+    } else if (boardView.shown >= target && target2 > boardView.board2Shown
                && !boardView.timer2) {
       scheduleBoard2(st);
     }
@@ -602,24 +603,19 @@
       render();
       return;
     }
-    const common = Math.min(ritCommonLen, (st.board || []).length,
-      st.board2.length);
-    const total2 = st.board2.length - common;
+    const total2 = st.board2.length;
     if (boardView.shown < (st.board || []).length ||
         boardView.board2Shown >= total2 || boardView.timer2) return;
     const step2 = () => {
       boardView.timer2 = null;
       const cur = STATE;
       if (!cur || (cur.hand_id || "") !== boardView.hand || !cur.board2) return;
-      const commonNow = Math.min(ritCommonLen, (cur.board || []).length,
-        cur.board2.length);
-      const totalNow = cur.board2.length - commonNow;
-      if (boardView.board2Shown < totalNow) {
+      if (boardView.board2Shown < cur.board2.length) {
         boardView.board2Shown += 1;
         playSfx("deal", 0, 0.5);
         drawBoard(cur);
-        if (boardView.board2Shown < totalNow) {
-          const pos = commonNow + boardView.board2Shown;
+        if (boardView.board2Shown < cur.board2.length) {
+          const pos = boardView.board2Shown;
           boardView.timer2 = setTimeout(step2, pos >= 3 ? 1000 : 300);
         } else {
           render();
@@ -631,55 +627,27 @@
 
   function drawBoard(st) {
     const box = $("#board");
-    const extraBox = $("#ritExtra");
-    const run1 = $("#ritRun1");
-    const run2 = $("#ritRun2");
     const board = st.board || [];
     const board2 = st.board2 || [];
-    const common = board2.length
-      ? Math.min(ritCommonLen, board.length, board2.length) : 0;
-    const felt = box.closest(".felt");
-    if (felt) felt.classList.toggle("rit-mode", !!board2.length);
     let html = "";
     if (board2.length) {
-      if (common > 0) {
-        box.classList.remove("two-runs");
-        box.classList.add("common-run");
-        board.slice(0, Math.min(boardView.shown, common)).forEach((c, i) => {
-          html += cardHtml(c, false, i === boardView.animIdx);
-        });
-        const e1 = board.slice(common, boardView.shown);
-        const e2 = board2.slice(common, common + boardView.board2Shown);
-        run1.innerHTML = e1.map((c, i) =>
-          cardHtml(c, false, i === e1.length - 1 && boardView.animIdx >= common))
-          .join("");
-        run2.innerHTML = e2.map((c, i) =>
-          cardHtml(c, false, i === e2.length - 1)).join("");
-        extraBox.hidden = false;
-      } else {
-        box.classList.remove("common-run");
-        box.classList.add("two-runs");
-        html += '<div class="run-row">';
-        board.slice(0, boardView.shown).forEach((c, i) => {
-          html += cardHtml(c, false, i === boardView.animIdx);
-        });
-        html += '</div><div class="run-row">';
-        board2.slice(0, boardView.board2Shown).forEach((c) => {
-          html += cardHtml(c, false, false);
-        });
-        html += "</div>";
-        extraBox.hidden = true;
-        run1.innerHTML = "";
-        run2.innerHTML = "";
-      }
-    } else {
-      box.classList.remove("two-runs", "common-run");
+      box.classList.add("two-runs");
+      html += '<div class="run-row">';
       board.slice(0, boardView.shown).forEach((c, i) => {
         html += cardHtml(c, false, i === boardView.animIdx);
       });
-      extraBox.hidden = true;
-      run1.innerHTML = "";
-      run2.innerHTML = "";
+      html += '</div><div class="run-row">';
+      board2.slice(0, boardView.board2Shown).forEach((c, i) => {
+        html += cardHtml(c, false,
+          i === boardView.board2Shown - 1 &&
+          boardView.board2Shown > ritCommonLen);
+      });
+      html += "</div>";
+    } else {
+      box.classList.remove("two-runs");
+      board.slice(0, boardView.shown).forEach((c, i) => {
+        html += cardHtml(c, false, i === boardView.animIdx);
+      });
     }
     box.innerHTML = html;
     boardView.animIdx = -1;
@@ -746,16 +714,22 @@
         ).join("")}</div>` : "";
       const holeHtml = (hole || typesHtml)
         ? `<div class="hole-wrap">${hole}${typesHtml}</div>` : "";
+      const needsRebuy = s.stack <= 0 && !s.in_hand;
+      const statusBadge = needsRebuy
+        ? '<span class="status-badge rebuy-badge">待补码</span>'
+        : (s.next_hand
+          ? '<span class="status-badge next-hand-badge">下一手加入</span>'
+          : (s.away ? '<span class="away-badge">AWAY</span>' : ""));
       const key = [seat, s.pid, s.name, s.stack, s.folded, s.all_in,
         s.is_me, s.sitting_out, s.in_hand, s.hole.join(","), s.away,
-        s.online, st.button === seat, typesHtml].join("|");
+        s.online, s.next_hand, st.button === seat, typesHtml].join("|");
       if (el.dataset.key !== key) {
         el.dataset.key = key;
         el.innerHTML =
           `<span class="seat-no">${seat}</span>` +
           `${s.all_in ? '<span class="badge">ALL IN</span>' : ""}` +
+          statusBadge +
           (st.button === seat ? '<span class="dealer">D</span>' : "") +
-          `${s.away ? '<span class="away-badge">AWAY</span>' : ""}` +
           `<div class="pbox">` +
           `<div class="av">${av}</div>` +
           `<div class="info"><div class="nm" title="${escapeHtml(s.name)}">${escapeHtml(s.name)}</div>` +
@@ -766,20 +740,10 @@
         const stEl = el.querySelector(".st");
         if (stEl) stEl.textContent = fmtChips(s.stack);
       }
-      if (list.length >= 9 && holeHtml) {
-        const stageEl = $("#tableStage");
-        const w = (stageEl && stageEl.clientWidth) || 390;
-        const h = (stageEl && stageEl.clientHeight) || 560;
-        const cp = posMap.get(seat) || { left: 50, top: 50 };
-        const sx = cp.left / 100 * w, sy = cp.top / 100 * h;
-        const dx = sx - w / 2, dy = sy - h / 2;
-        const len = Math.hypot(dx, dy) || 1;
-        const ux = dx / len, uy = dy / len;
-        const wrapEl = el.querySelector(".hole-wrap");
-        if (wrapEl) {
-          wrapEl.style.setProperty("--hx", `${(-ux * 70).toFixed(1)}px`);
-          wrapEl.style.setProperty("--hy", `${(-uy * 70 - 19.5).toFixed(1)}px`);
-        }
+      const wrapEl = el.querySelector(".hole-wrap");
+      if (wrapEl) {
+        wrapEl.style.removeProperty("--hx");
+        wrapEl.style.removeProperty("--hy");
       }
     }
     seatEls.forEach((el, seat) => {
@@ -884,7 +848,8 @@
     }
     if (settleKey && settleKey !== soundSettle && !boardsRevealing(st)) {
       soundSettle = settleKey;
-      playSfx("winner", 220, 0.6);
+      // 弃牌收池没有 Show/摊牌:只保留弃牌音效,不播胜者/亮牌音
+      if (st.result && st.result.showdown) playSfx("winner", 220, 0.6);
     }
   }
 
@@ -1150,24 +1115,26 @@
     }
   }
 
-  function renderLog(st) {
-    const box = $("#logBar");
-    const lines = st.text_log || [];
-    const expanded = box.classList.contains("expanded");
-    const head = `<div class="lg-head"><span>本桌日志</span>` +
-      `<span class="lg-toggle">${expanded ? "点击收起 ⌄" : "点击放大 ⌃"}</span></div>`;
-    const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
-    box.innerHTML = head + lines.map((l) =>
-      `<div class="lg lg-${escapeHtml(l.t)}">${escapeHtml(l.text)}</div>`).join("");
-    if (stick) box.scrollTop = box.scrollHeight;
+  function renderHistoryLog(st) {
+    const box = $("#historyLog");
+    if (!box) return;
+    const lines = (st && st.text_log) || [];
+    box.innerHTML = lines.length
+      ? lines.map((l) =>
+        `<div class="lg lg-${escapeHtml(l.t)}">${escapeHtml(l.text)}</div>`).join("")
+      : '<p class="up-hint">暂无文字日志。</p>';
+    box.scrollTop = box.scrollHeight;
+    loc(box);
   }
 
-  function toggleLog() {
-    const box = $("#logBar");
-    box.classList.toggle("expanded");
-    const label = box.querySelector(".lg-toggle");
-    if (label) label.textContent = box.classList.contains("expanded")
-      ? tt("点击收起 ⌄") : tt("点击放大 ⌃");
+  function setHistoryTab(tab) {
+    histTab = tab === "replay" ? "replay" : "log";
+    $("#histLogTab").classList.toggle("active", histTab === "log");
+    $("#histReplayTab").classList.toggle("active", histTab === "replay");
+    $("#historyLogPane").hidden = histTab !== "log";
+    $("#historyReplayPane").hidden = histTab !== "replay";
+    if (histTab === "log") renderHistoryLog(STATE);
+    loc($("#historyMask"));
   }
 
   function tickTimer() {
@@ -1404,9 +1371,8 @@
     if (!handId) return;
     location.href = replayUrl(handId, tab);
   }
-  async function openHistory() {
+  async function loadHistoryList() {
     if (!STATE) return;
-    $("#historyMask").hidden = false;
     $("#historyList").innerHTML = '<p class="up-hint">加载中…</p>';
     try {
       const r = await fetch(API_BASE + "/api/hands?table=" +
@@ -1430,10 +1396,18 @@
         </button>`).join("");
     } catch (e) {
       $("#historyList").innerHTML = '<p class="up-hint">加载失败,请重试。</p>';
-    } finally {
-      loc($("#historyMask"));
     }
   }
+
+  async function openHistory() {
+    if (!STATE) return;
+    $("#historyMask").hidden = false;
+    setHistoryTab(histTab);
+    renderHistoryLog(STATE);
+    await loadHistoryList();
+    loc($("#historyMask"));
+  }
+
   function cardsInline(str) {
     if (!str) return '<span class="up-hint">翻牌前结束</span>';
     return str.split(/\s+/).map((c) => {
@@ -1608,10 +1582,16 @@
     $("#historyMask").onclick = (e) => {
       if (e.target === e.currentTarget) $("#historyMask").hidden = true;
     };
+    $("#historyTabs").onclick = (e) => {
+      const tab = e.target.closest(".history-tab");
+      if (!tab) return;
+      setHistoryTab(tab.dataset.hist);
+      if (histTab === "replay") loadHistoryList().then(() => loc($("#historyMask")));
+    };
     $("#historyList").onclick = (e) => {
       const row = e.target.closest(".history-row");
       if (!row) return;
-      openReplay(row.dataset.hand, "log");
+      openReplay(row.dataset.hand, "replay");
     };
     $("#resultBanner").onclick = (e) => {
       const link = e.target.closest(".replay-link");
@@ -1708,13 +1688,6 @@
     };
     $("#ritYes").onclick = () => send({ t: "rit", agree: true });
     $("#ritNo").onclick = () => send({ t: "rit", agree: false });
-    $("#logBar").onclick = toggleLog;
-    $("#logBar").addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        toggleLog();
-      }
-    });
     const copyTable = () => {
       const tid = (STATE && STATE.table) || currentTable;
       if (!tid) return;
@@ -1749,8 +1722,6 @@
       }
       if (!$("#raiseWrap").hidden) {
         closeRaisePanel();
-      } else if ($("#logBar").classList.contains("expanded")) {
-        toggleLog();
       }
     });
     window.addEventListener("resize", () => {

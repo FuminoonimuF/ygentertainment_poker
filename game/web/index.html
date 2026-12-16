@@ -85,10 +85,6 @@
       <div class="felt-cloth" id="feltCloth"></div>
       <div class="pot" id="potLabel"></div>
       <div class="board" id="board"></div>
-      <div class="rit-extra" id="ritExtra" hidden>
-        <div class="rit-run" id="ritRun1"></div>
-        <div class="rit-run" id="ritRun2"></div>
-      </div>
       <div class="board-note" id="boardNote"></div>
       <div class="rit-bar" id="ritBar" hidden>
         <div class="rit-copy">
@@ -107,8 +103,6 @@
   </div>
 
   <div class="bottom-area">
-    <div class="logbar" id="logBar" role="button" tabindex="0" aria-label="点击放大/收起日志" title="点击放大/收起日志"></div>
-
     <div class="actionbar" id="actionBar">
       <div class="wait" id="waitLabel"></div>
       <div class="act-buttons">
@@ -186,15 +180,24 @@
   </div>
 </div>
 
-<!-- 手牌历史 -->
+<!-- 日志 / 手牌历史回放 -->
 <div class="dlg-mask" id="historyMask" hidden>
-  <div class="dlg">
-    <h2>手牌历史</h2>
-    <div id="historyList" class="history-list"></div>
+  <div class="dlg history-dlg">
+    <h2>日志与回放</h2>
+    <div class="history-tabs" id="historyTabs">
+      <button class="history-tab active" id="histLogTab" data-hist="log">日志</button>
+      <button class="history-tab" id="histReplayTab" data-hist="replay">回放</button>
+    </div>
+    <div class="history-pane" id="historyLogPane">
+      <div class="history-log" id="historyLog"></div>
+    </div>
+    <div class="history-pane" id="historyReplayPane" hidden>
+      <div id="historyList" class="history-list"></div>
+      <p class="up-hint" id="historyHint">点击一手进入回放,可在回放页切换文字日志和画面。</p>
+    </div>
     <div class="dlg-row">
       <button class="btn text" id="historyClose">关闭</button>
     </div>
-    <p class="up-hint">点击一手查看文字日志;在手牌页可切到「回放」页签查看画面。</p>
   </div>
 </div>
 
