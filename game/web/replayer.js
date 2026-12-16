@@ -423,28 +423,29 @@
         `${fmt(p.bet)}</span>`;
     }).join("");
 
-    // 公共牌:跑马时公共部分保持不动,两轮新增牌分列右侧上/下
+    // 公共牌:跑马时已发公共牌不动,两轮新增牌在右侧上下叠放
     const boardEl = $("#rpBoard");
     let boardHtml = "";
     if (f.board2 && f.board2.length) {
       const common = Math.max(0, Math.min(Number(H.rit_common_len) || 0,
         f.board.length, f.board2.length));
-      let row1 = "";
-      let row2 = "";
-      for (let i = 0; i < 5; i++) {
-        row1 += i < f.board.length
-          ? cardHtml(f.board[i], false,
-            (common > 0 && i >= common) ? "run1-extra" : "")
-          : '<span class="card-slot"></span>';
-        if (i >= common && i < f.board2.length) {
-          row2 += cardHtml(f.board2[i], false, "run2-extra");
-        } else {
-          row2 += '<span class="card-slot"></span>';
-        }
+      if (common > 0) {
+        boardHtml = f.board.slice(0, common)
+          .map((c) => cardHtml(c, false)).join("");
+        const run1 = f.board.slice(common)
+          .map((c) => cardHtml(c, false)).join("");
+        const run2 = f.board2.slice(common)
+          .map((c) => cardHtml(c, false)).join("");
+        boardHtml += `<div class="rit-extra">` +
+          `<div class="rit-run run1">${run1}</div>` +
+          `<div class="rit-run run2">${run2}</div></div>`;
+      } else {
+        const row1 = f.board.map((c) => cardHtml(c, false)).join("");
+        const row2 = f.board2.map((c) => cardHtml(c, false)).join("");
+        boardHtml = `<div class="run-row run1">${row1}</div>` +
+          `<div class="run-row run2">${row2}</div>`;
       }
-      boardEl.classList.add("two-runs");
-      boardHtml = `<div class="run-row run1">${row1}</div>` +
-        `<div class="run-row run2">${row2}</div>`;
+      boardEl.classList.toggle("two-runs", common === 0);
     } else {
       boardEl.classList.remove("two-runs");
       boardHtml = f.board.map((c) => cardHtml(c, false)).join("");

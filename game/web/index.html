@@ -50,7 +50,7 @@
     </div>
   </div>
 
-  <p class="lobby-foot">座次按前一日盈亏自动排列:1 号位为 Dealer 位,顺时针至 12 号</p>
+  <p class="lobby-foot">座次按前一日盈亏自动排列:1 号位为 Dealer 位,顺时针至 10 号</p>
 </div>
 
 <!-- 牌桌 -->
@@ -83,20 +83,23 @@
   <div class="table-stage" id="tableStage">
     <div class="felt">
       <div class="felt-cloth" id="feltCloth"></div>
-      <div class="pot" id="potLabel"></div>
-      <div class="board" id="board"></div>
-      <div class="board-note" id="boardNote"></div>
-      <div class="rit-bar" id="ritBar" hidden>
-        <div class="rit-copy">
-          <span class="rit-question" id="ritText">跑马:是否发两次?</span>
-          <span class="rit-status" id="ritStatus"></span>
+      <div class="felt-inner">
+        <div class="pot" id="potLabel"></div>
+        <div class="board" id="board"></div>
+        <div class="board-note" id="boardNote"></div>
+        <div class="rit-bar" id="ritBar" hidden>
+          <div class="rit-copy">
+            <span class="rit-question" id="ritText">跑马:是否发两次?</span>
+            <span class="rit-status" id="ritStatus"></span>
+          </div>
+          <div class="rit-actions">
+            <button class="btn text rit-btn" id="ritNo">只发一次</button>
+            <button class="btn primary rit-btn" id="ritYes">发两次</button>
+          </div>
         </div>
-        <div class="rit-actions">
-          <button class="btn text rit-btn" id="ritNo">只发一次</button>
-          <button class="btn primary rit-btn" id="ritYes">发两次</button>
-        </div>
+        <div class="result" id="resultBanner" hidden></div>
+        <div class="pause-banner" id="pauseBanner" hidden>该局游戏暂停</div>
       </div>
-      <div class="result" id="resultBanner" hidden></div>
     </div>
     <div class="bets" id="bets"></div>
     <div class="seats" id="seats"></div>
@@ -310,7 +313,7 @@
         <button class="btn text" id="adminBot">+机器人(测试)</button>
         <button class="btn primary" id="adminApply">保存游戏设置</button>
       </div>
-      <p class="up-hint">开始 / 结束游戏在右上角。暂停后当前手结束即停;继续后自动开下一手。
+      <p class="up-hint">开始 / 结束游戏在右上角。对局中可随时暂停:立即停牌并禁止所有人操作,继续后恢复本手。
         盲注与跑马在下一手生效;排座仅在未开始时可用。</p>
     </div>
 
@@ -328,6 +331,19 @@
     <div class="dlg-row">
       <button class="btn text" id="endCancel">取消</button>
       <button class="btn danger" id="endConfirm">确认结束</button>
+    </div>
+  </div>
+</div>
+
+<!-- All in 二次确认 -->
+<div class="dlg-mask" id="allinMask" hidden>
+  <div class="dlg dlg-sm">
+    <h2>确认 All in</h2>
+    <p class="dlg-sub">将投入全部筹码,确认要 All in 吗?</p>
+    <p class="allin-amount" id="allinAmount"></p>
+    <div class="dlg-row">
+      <button class="btn text" id="allinCancel">取消</button>
+      <button class="btn danger" id="allinConfirm">确认 All in</button>
     </div>
   </div>
 </div>

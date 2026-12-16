@@ -1,6 +1,6 @@
 /* YGEPN 自研牌桌 · 前端(2.0 Beta)
- * 主页牌桌列表 / 创建加入;固定 1..12 号座位;房主开始·结束·暂停;
- * 移动端优先:环绕座位、发牌动画、行动计时、跑马确认、自助买卖。
+ * 主页牌桌列表 / 创建加入;固定 1..10 号座位;房主开始·结束·暂停;
+ * 移动端优先:座位沿上下两条弧线排布、中央留出发牌区、行动计时、跑马确认、自助买卖。
  */
 (function () {
   "use strict";
@@ -21,6 +21,7 @@
   let pendingTable = null;       // open 后自动 join 的牌桌
   let inTable = false;
   let seatEls = new Map();       // seatNo -> element
+  let emptyEls = [];             // slotIndex -> 空座占位元素
   let lastResultKey = "";
   let timerTick = null;
   let reconnectTried = 0;
@@ -36,6 +37,8 @@
   let turnClock = { key: "", until: 0, total: 30 };
   let showClock = { key: "", until: 0 };
   let actionLockUntil = 0;
+  let allInBypass = false;
+  let allInConfirm = null;
   let soundsReady = false;
   let soundHand = "";
   let soundAction = "";
@@ -43,10 +46,8 @@
   let ritCommonLen = 0;
   let autoBuyinHand = "";
   let histTab = "log";
-  let foldSeen = new Map();
-  let foldHand = "";
   const boardView = { hand: "", shown: 0, board2Shown: 0, timer: null,
-    timer2: null, animIdx: -1, ready: false };
+    animIdx: -1, animIdx2: -1, ready: false };
 
   /* ---------------- 基础 ---------------- */
   function tt(msg) {
@@ -77,7 +78,8 @@
     const red = c.s === "h" || c.s === "d";
     return `<div class="card${mini ? " mini" : ""}${red ? " red" : ""}` +
       ` card-${c.s}${flip ? " flip" : ""}${extraClass ? " " + extraClass : ""}">` +
-      `<span class="cr">${cardLabel(c.v)}</span><span class="cs">${SUIT[c.s]}</span></div>`;
+      `<span class="cr">${cardLabel(c.v)}</span>` +
+      `<span class="cs">${SUIT[c.s]}</span></div>`;
   }
   const backCards = (n, mini) => Array.from({ length: n },
     () => `<div class="card back${mini ? " mini" : ""}"></div>`).join("");
@@ -369,6 +371,8 @@
         setTableUrl(null);
         showLobby();
         toast("牌桌已结束,已回到主页");
+      } else if (d.t === "notice") {
+        toast(tt(d.msg || ""), 2400);
       } else if (d.t === "error") {
         actionLockUntil = 0;
         toast(d.msg);
@@ -419,8 +423,42 @@
     return false;
   }
 
+  /* All in 是敏感操作:全下加注或全下跟注前必须二次确认 */
+  function allInAmount(st, action, amount) {
+    const me = st.seats.find((s) => s.pid === st.you);
+    const legal = st.legal;
+    if (!me || !legal) return 0;
+    const stack = Number(me.stack) || 0;
+    if (action === "call") {
+      const call = Number(legal.call) || 0;
+      return call > 0 && stack > 0 && call >= stack ? stack : 0;
+    }
+    if (action === "raise_to") {
+      const max = legal.raise && Number(legal.raise.max_to);
+      return max && stack > 0 && Number(amount) >= max ? stack : 0;
+    }
+    return 0;
+  }
+
+  function askAllIn(amountText, onConfirm) {
+    allInConfirm = onConfirm;
+    $("#allinAmount").textContent = amountText;
+    $("#allinMask").hidden = false;
+    loc($("#allinMask"));
+  }
+
   function performAction(action, amount) {
     if (Date.now() < actionLockUntil) return false;
+    if (STATE && !allInBypass) {
+      const allin = allInAmount(STATE, action, amount);
+      if (allin > 0) {
+        askAllIn(fmtChips(allin), () => {
+          allInBypass = true;
+          try { performAction(action, amount); } finally { allInBypass = false; }
+        });
+        return false;
+      }
+    }
     const msg = { t: "action", action: action };
     if (amount !== undefined) msg.amount = amount;
     if (!send(msg)) return false;
@@ -500,55 +538,176 @@
     return idx > 0 ? arr.slice(idx).concat(arr.slice(0, idx)) : arr;
   }
 
-  function seatPositionsFor(ordered) {
+  /* UI 缩放:铭牌/头像/字体/牌面随桌布面积增大而增大。
+     横屏矮舞台纵向空间有限,指数压低高度权重,避免座位压住中央发牌区。 */
+  function uiScale(w, h) {
+    const s = Math.pow(w / 390, 0.348) * Math.pow(h / 679, 0.142);
+    return Math.max(0.9, Math.min(1.8, s));
+  }
+
+  /* 牌桌几何:牌面尺寸随 CSS 断点变化,这里实测一次并按舞台尺寸缓存。
+     中央发牌区宽度 = 5 张公共牌 + 间隙,高度 = 1 张牌 + 跑马第二排的叠牌偏移。 */
+  let tableMetricsCache = { key: "", value: null };
+  function tableMetrics() {
     const stage = $("#tableStage");
     const w = (stage && stage.clientWidth) || 390;
     const h = (stage && stage.clientHeight) || 560;
-    ordered = ordered || [];
-    const n = Math.max(1, ordered.length);
-    const landscape = w > h;
-    const mx = landscape ? Math.max(44, w * 0.055) : Math.max(44, w * 0.115);
-    const my = landscape ? Math.max(52, h * 0.15) : Math.max(70, h * 0.15);
-    const cx = w / 2, cy = h / 2;
-    const a = Math.max(1, cx - mx), b = Math.max(1, cy - my);
+    const key = w + "x" + h;
+    if (tableMetricsCache.key === key) return tableMetricsCache.value;
+
+    const s = uiScale(w, h);
+    if (stage) stage.style.setProperty("--ui", String(s));
+
+    let cardW = 54, cardH = 66, gap = 5, runShift = 24;
+    let seatW = 84, seatH = 36, holeW = 86, holeH = 60;
+    if (stage) {
+      const boardProbe = document.createElement("div");
+      boardProbe.className = "board";
+      boardProbe.style.cssText =
+        "position:absolute;left:-9999px;top:-9999px;visibility:hidden;pointer-events:none;";
+      const cardProbe = document.createElement("div");
+      cardProbe.className = "card";
+      boardProbe.appendChild(cardProbe);
+      stage.appendChild(boardProbe);
+      const cardCss = getComputedStyle(cardProbe);
+      cardW = (parseFloat(cardCss.width) || cardW) * s;
+      cardH = (parseFloat(cardCss.height) || cardH) * s;
+      gap = (parseFloat(getComputedStyle(boardProbe).columnGap) || gap) * s;
+      boardProbe.remove();
+
+      const runProbe = document.createElement("div");
+      runProbe.className = "board two-runs";
+      runProbe.style.cssText =
+        "position:absolute;left:-9999px;top:-9999px;visibility:hidden;pointer-events:none;";
+      stage.appendChild(runProbe);
+      const shiftRaw = parseFloat(
+        getComputedStyle(runProbe).getPropertyValue("--shift-y"));
+      runShift = shiftRaw ? shiftRaw * s : Math.round(cardH * 0.36);
+      runProbe.remove();
+
+      const seatProbe = document.createElement("div");
+      seatProbe.className = "seat";
+      seatProbe.style.cssText =
+        "position:absolute;left:-9999px;top:-9999px;visibility:hidden;pointer-events:none;";
+      seatProbe.innerHTML = '<div class="pbox"><div class="av"></div>' +
+        '<div class="info"><div class="nm">W</div><div class="st">0</div></div></div>' +
+        '<div class="hole-wrap"><div class="hole">' +
+        '<div class="card mini"></div><div class="card mini"></div></div></div>';
+      stage.appendChild(seatProbe);
+      // 座位带 --ui 缩放,取变换后的实际尺寸
+      seatW = seatProbe.getBoundingClientRect().width || seatW;
+      seatH = (seatProbe.querySelector(".pbox") || seatProbe).getBoundingClientRect().height || seatH;
+      const holeRect = (seatProbe.querySelector(".hole-wrap") || seatProbe).getBoundingClientRect();
+      holeW = holeRect.width || holeW;
+      holeH = holeRect.height || holeH;
+      seatProbe.remove();
+    }
+
+    const reserveH = cardH + runShift;
+    const value = {
+      w, h, cardW, cardH, gap, seatW, seatH, holeW, holeH, ui: s,
+      cx: w / 2, cy: h / 2,
+      reserveTop: h / 2 - reserveH / 2,
+      reserveBottom: h / 2 + reserveH / 2,
+    };
+    tableMetricsCache = { key, value };
+    return value;
+  }
+
+  /* 固定 10 个座位槽:下半弧 5 个、上半弧 5 个,自己固定在下方正中。
+     deg 为椭圆参数角(90°=正下方),side=+1 在下弧、-1 在上弧;
+     参数顺序即从自己开始顺时针一圈。中央始终留出 5 张牌宽的公共牌区。 */
+  const SEAT_SLOTS = [
+    { deg: 90, side: 1 },    // 自己 · 下弧正中
+    { deg: 54, side: 1 },
+    { deg: 18, side: 1 },
+    { deg: 18, side: -1 },
+    { deg: 54, side: -1 },
+    { deg: 90, side: -1 },   // 上弧正中
+    { deg: 126, side: -1 },
+    { deg: 162, side: -1 },
+    { deg: 162, side: 1 },
+    { deg: 126, side: 1 },
+  ];
+  const SEAT_SLOT_COUNT = SEAT_SLOTS.length;
+
+  let slotCache = { key: "", value: null };
+  function seatSlots() {
+    const m = tableMetrics();
+    const key = m.w + "x" + m.h;
+    if (slotCache.key === key) return slotCache.value;
+
+    // 横向半径按“铭牌 + 外侧底牌”留边,避免底牌被舞台裁掉
+    const a = Math.max(1, m.cx - Math.max(m.seatW, m.holeW) / 2 - 6);
+    const b = Math.max(1, m.cy - m.seatH / 2 - m.holeH - 10);
+    const reserveHalfH = (m.reserveBottom - m.reserveTop) / 2;
+    // 铭牌必须完全落在中央留白带之外;若舞台太矮,以不裁掉底牌为准
+    const fitY = m.h - m.cy - m.seatH / 2 - m.holeH - 4;
+    const clearY = Math.max(reserveHalfH,
+      Math.min(reserveHalfH + m.seatH / 2 + 4, fitY));
+    // 左右两侧上下两槽至少留出半个铭牌的高度,避免重合
+    const sepY = Math.min(m.cy, m.seatH / 2 + 8);
+    // 公共牌区矩形半宽(5 张牌 + 间隙),铭牌与之横向重叠时不得进入留白带
+    const bandHalfW = 2.5 * m.cardW + 2 * m.gap + 8;
+
+    const value = SEAT_SLOTS.map(({ deg, side }) => {
+      const th = deg * Math.PI / 180;
+      const xOff = a * Math.cos(th);
+      let off = Math.max(b * Math.sin(th), sepY);
+      if (Math.abs(xOff) < bandHalfW + m.seatW / 2 + 2) {
+        off = Math.max(off, clearY);
+      }
+      off = Math.min(off, fitY);
+      return {
+        left: (m.cx + xOff) / m.w * 100,
+        top: (m.cy + side * off) / m.h * 100,
+      };
+    });
+    slotCache = { key, value };
+    return value;
+  }
+
+  function seatPositionsFor(ordered) {
+    const slots = seatSlots();
     const map = new Map();
-    ordered.forEach((s, idx) => {
-      const ang = (90 + idx * 360 / n) * Math.PI / 180;
-      const cos = Math.cos(ang), sin = Math.sin(ang);
-      const tx = Math.abs(cos) > 1e-6 ? a / Math.abs(cos) : Infinity;
-      const ty = Math.abs(sin) > 1e-6 ? b / Math.abs(sin) : Infinity;
-      const t = Math.min(tx, ty);
-      map.set(s.seat, {
-        left: (cx + t * cos) / w * 100,
-        top: (cy + t * sin) / h * 100,
-      });
+    (ordered || []).slice(0, SEAT_SLOT_COUNT).forEach((s, i) => {
+      map.set(s.seat, slots[i]);
     });
     return map;
   }
 
-  /* 下注显示在牌桌内:座位到中心的 60% 处 */
+  /* 下注筹码:每个槽位固定在铭牌靠内一侧(方向写死),
+     距铭牌的距离按铭牌/筹码实际尺寸计算,舞台变化时仍保持贴边,留出发牌区。 */
+  const BET_SLOTS = [
+    { ax: 0, ay: -1 },   // 0 自己(下中):向上
+    { ax: 0, ay: -1 },   // 1 右下:向上
+    { ax: -1, ay: 0 },   // 2 右:向左
+    { ax: -1, ay: 0 },   // 3 右上:向左
+    { ax: 0, ay: 1 },    // 4 上右:向下
+    { ax: 0, ay: 1 },    // 5 上中:向下
+    { ax: 0, ay: 1 },    // 6 上左:向下
+    { ax: 1, ay: 0 },    // 7 左:向右
+    { ax: 1, ay: 0 },    // 8 左下:向右
+    { ax: 0, ay: -1 },   // 9 下左:向上
+  ];
   function betPositions(seatList) {
+    const m = tableMetrics();
     const seats = seatPositionsFor(seatList);
-    const n = (seatList || []).length;
-    const stage = $("#tableStage");
-    const w = (stage && stage.clientWidth) || 390;
-    const h = (stage && stage.clientHeight) || 560;
+    const ui = Math.max(0.9, Math.min(1.8, m.ui || 1));
+    const chipW = 64 * ui;   // 筹码胶囊近似宽度(含图标与位数)
+    const chipH = 20 * ui;
+    const pad = 5 * ui;
     const map = new Map();
+    let idx = 0;
     seats.forEach((p, seat) => {
-      if (n >= 9) {
-        const sx = p.left / 100 * w, sy = p.top / 100 * h;
-        const dx = sx - w / 2, dy = sy - h / 2;
-        const len = Math.hypot(dx, dy) || 1;
-        map.set(seat, {
-          left: (sx - (dx / len) * 90) / w * 100,
-          top: (sy - (dy / len) * 90) / h * 100,
-        });
-      } else {
-        map.set(seat, {
-          left: 50 + (p.left - 50) * 0.62,
-          top: 50 + (p.top - 50) * 0.62,
-        });
-      }
+      const d = BET_SLOTS[idx++ % BET_SLOTS.length];
+      let bx = p.left / 100 * m.w;
+      let by = p.top / 100 * m.h;
+      if (d.ax) bx += d.ax * (m.seatW / 2 + chipW / 2 + pad);
+      if (d.ay) by += d.ay * (m.seatH / 2 + chipH / 2 + pad);
+      bx = Math.max(chipW / 2, Math.min(m.w - chipW / 2, bx));
+      by = Math.max(chipH / 2, Math.min(m.h - chipH / 2, by));
+      map.set(seat, { left: bx / m.w * 100, top: by / m.h * 100 });
     });
     return map;
   }
@@ -562,6 +721,8 @@
     pill.className = "pill s-" + st.session;
     $("#adminBtn").hidden = false;
     $("#potLabel").textContent = st.pot > 0 ? fmtChips(st.pot) : "";
+    const pauseBanner = $("#pauseBanner");
+    if (pauseBanner) pauseBanner.hidden = st.session !== "paused";
 
     renderBoard(st);
     renderSeats(st);
@@ -597,11 +758,11 @@
       boardView.board2Shown = target2;
     } else if (handKey !== boardView.hand) {
       if (boardView.timer) { clearTimeout(boardView.timer); boardView.timer = null; }
-      if (boardView.timer2) { clearTimeout(boardView.timer2); boardView.timer2 = null; }
       boardView.hand = handKey;
       boardView.shown = 0;
       boardView.board2Shown = 0;
       boardView.animIdx = -1;
+      boardView.animIdx2 = -1;
       if (st.hand_state === "betting" && soundsReady) {
         playSfx("deal", 0, 0.38);
         playSfx("deal", 430, 0.34);
@@ -613,102 +774,149 @@
     if (target2 && boardView.board2Shown < common) {
       boardView.board2Shown = common;
     }
-    if (target > boardView.shown && !boardView.timer) {
+    if (target2 > 0) {
+      // 跑马:先第一轮、间隔 3 秒后第二轮,各自按翻牌→2s→转牌→2s→河牌发
+      if ((target > boardView.shown || target2 > boardView.board2Shown)
+          && !boardView.timer) {
+        scheduleRunout();
+      }
+    } else if (target > boardView.shown && !boardView.timer) {
       const step = () => {
         boardView.timer = null;
         const cur = STATE;
         if (!cur || (cur.hand_id || "") !== boardView.hand) return;
         const t = (cur.board || []).length;
         if (boardView.shown < t) {
-          const rit = !!(cur.board2 && cur.board2.length);
           boardView.shown += 1;
           boardView.animIdx = boardView.shown - 1;
           playSfx("deal", 0, 0.5);
           drawBoard(cur);
           if (boardView.shown < t) {
-            const pos = boardView.shown;
-            boardView.timer = setTimeout(step, rit ? (pos >= 3 ? 1000 : 300) : 520);
-          } else {
-            scheduleBoard2(cur);
+            boardView.timer = setTimeout(step, 520);
           }
         }
       };
-      const position = boardView.shown;
-      const rit = !!(st.board2 && st.board2.length);
-      boardView.timer = setTimeout(step, rit ? (position >= 3 ? 1000 : 320)
-        : (boardView.shown ? 520 : 430));
-    } else if (boardView.shown >= target && target2 > boardView.board2Shown
-               && !boardView.timer2) {
-      scheduleBoard2(st);
+      boardView.timer = setTimeout(step, boardView.shown ? 520 : 430);
     }
     drawBoard(st);
     $("#boardNote").textContent = "";
   }
 
-  function scheduleBoard2(st) {
-    if (!st || !st.board2 || !st.board2.length) {
-      render();
-      return;
-    }
-    const total2 = st.board2.length;
-    if (boardView.shown < (st.board || []).length ||
-        boardView.board2Shown >= total2 || boardView.timer2) return;
-    const step2 = () => {
-      boardView.timer2 = null;
+  /* 跑马揭晓节奏:先发第一轮(翻牌→2s→转牌→2s→河牌),间隔 3 秒后
+     再发第二轮,同样节奏;第二轮河牌 2 秒后宣布结果(底池全程保持显示)。
+     已经发出的公共牌原地不动,两轮新增牌在右侧上下叠放,后发的下层压住上层。 */
+  function scheduleRunout() {
+    if (boardView.timer) return;
+    const STEP = 2000;
+    const RUN_GAP = 3000;
+    const RESULT_WAIT = 2000;
+    const queue = [];
+    const run1 = [3, 4, 5].filter((n) => n > boardView.shown);
+    run1.forEach((n, i) => queue.push({ at: i * STEP, which: 1, n }));
+    const base2 = (run1.length ? (run1.length - 1) * STEP : 0) + RUN_GAP;
+    const done2 = Math.max(boardView.board2Shown,
+      Math.min(ritCommonLen, (STATE.board || []).length,
+        (STATE.board2 || []).length));
+    [3, 4, 5].filter((n) => n > done2)
+      .forEach((n, i) => queue.push({ at: base2 + i * STEP, which: 2, n }));
+    if (!queue.length) return;
+    const lastAt = queue[queue.length - 1].at;
+
+    const apply = (which, n) => {
       const cur = STATE;
-      if (!cur || (cur.hand_id || "") !== boardView.hand || !cur.board2) return;
-      if (boardView.board2Shown < cur.board2.length) {
-        boardView.board2Shown += 1;
-        playSfx("deal", 0, 0.5);
+      if (!cur) return;
+      if (which === 1) {
+        const t = Math.min(n, (cur.board || []).length);
+        if (t <= boardView.shown) return;
+        boardView.shown = t;
+        boardView.animIdx = t - 1;
+      } else {
+        const t = Math.min(n, (cur.board2 || []).length);
+        if (t <= boardView.board2Shown) return;
+        boardView.board2Shown = t;
+        boardView.animIdx2 = t - 1;
+      }
+      playSfx("deal", 0, 0.5);
+      drawBoard(cur);
+    };
+
+    const step = (idx) => {
+      boardView.timer = null;
+      const cur = STATE;
+      if (!cur || (cur.hand_id || "") !== boardView.hand ||
+          !(cur.board2 && cur.board2.length)) return;
+      if (idx < queue.length) {
+        apply(queue[idx].which, queue[idx].n);
+        const nextAt = idx + 1 < queue.length
+          ? queue[idx + 1].at : lastAt + RESULT_WAIT;
+        boardView.timer = setTimeout(() => step(idx + 1),
+          nextAt - queue[idx].at);
+      } else {
+        boardView.shown = (cur.board || []).length;
+        boardView.board2Shown = (cur.board2 || []).length;
+        boardView.animIdx = -1;
+        boardView.animIdx2 = -1;
         drawBoard(cur);
-        if (boardView.board2Shown < cur.board2.length) {
-          const pos = boardView.board2Shown;
-          boardView.timer2 = setTimeout(step2, pos >= 3 ? 1000 : 300);
-        } else {
-          render();
-        }
+        render();
       }
     };
-    boardView.timer2 = setTimeout(step2, 650);
+    boardView.timer = setTimeout(() => step(0), 350);
   }
 
   function drawBoard(st) {
     const box = $("#board");
+    const felt = box.closest(".felt");
     const board = st.board || [];
     const board2 = st.board2 || [];
     let html = "";
     if (board2.length) {
       const common = Math.min(ritCommonLen, board.length, board2.length);
-      let row1 = "";
-      for (let i = 0; i < 5; i++) {
-        if (i < boardView.shown) {
-          row1 += cardHtml(board[i], false, i === boardView.animIdx,
-            (common > 0 && i >= common) ? "run1-extra" : "");
-        } else {
-          row1 += '<span class="card-slot"></span>';
+      if (common > 0) {
+        // 已发出的公共牌不动,两轮新增牌在右侧上下叠放
+        box.classList.remove("two-runs");
+        for (let i = 0; i < Math.min(boardView.shown, common); i++) {
+          html += cardHtml(board[i], false, i === boardView.animIdx);
         }
-      }
-      let row2 = "";
-      for (let i = 0; i < 5; i++) {
-        if (i >= common && i < boardView.board2Shown) {
-          row2 += cardHtml(board2[i], false,
-            i === boardView.board2Shown - 1 && boardView.board2Shown > common,
-            "run2-extra");
-        } else {
-          row2 += '<span class="card-slot"></span>';
+        const run1Cards = board.slice(common, boardView.shown)
+          .map((c, i, arr) => cardHtml(c, false,
+            i === arr.length - 1 && boardView.animIdx === common + i))
+          .join("");
+        const run2Cards = board2.slice(common, boardView.board2Shown)
+          .map((c, i, arr) => cardHtml(c, false,
+            i === arr.length - 1 && boardView.animIdx2 === common + i))
+          .join("");
+        html += `<div class="rit-extra">` +
+          `<div class="rit-run run1">${run1Cards}</div>` +
+          `<div class="rit-run run2">${run2Cards}</div></div>`;
+      } else {
+        // 还没发出公共牌:两轮各占一整行,后发的下层压住上层
+        box.classList.add("two-runs");
+        let row1 = "";
+        for (let i = 0; i < 5; i++) {
+          row1 += i < boardView.shown
+            ? cardHtml(board[i], false, i === boardView.animIdx)
+            : '<span class="card-slot"></span>';
         }
+        let row2 = "";
+        for (let i = 0; i < 5; i++) {
+          row2 += i < boardView.board2Shown
+            ? cardHtml(board2[i], false, i === boardView.animIdx2)
+            : '<span class="card-slot"></span>';
+        }
+        html = `<div class="run-row run1">${row1}</div>` +
+          `<div class="run-row run2">${row2}</div>`;
       }
-      box.classList.add("two-runs");
-      html = `<div class="run-row run1">${row1}</div>` +
-        `<div class="run-row run2">${row2}</div>`;
+      if (felt) felt.classList.toggle("rit-mode", common > 0);
     } else {
       box.classList.remove("two-runs");
+      if (felt) felt.classList.remove("rit-mode");
       board.slice(0, boardView.shown).forEach((c, i) => {
         html += cardHtml(c, false, i === boardView.animIdx);
       });
     }
     box.innerHTML = html;
     boardView.animIdx = -1;
+    boardView.animIdx2 = -1;
   }
 
   function renderSeats(st) {
@@ -717,10 +925,6 @@
     wrap.classList.toggle("many", list.length >= 9);
     const posMap = seatPositionsFor(viewerOrder(list, st.you));
     const seen = new Set();
-    if (foldHand !== (st.hand_id || "")) {
-      foldHand = st.hand_id || "";
-      foldSeen.clear();
-    }
     const typesMap = new Map();
     if (!boardsRevealing(st)) {
       ((st.result && st.result.showdown_hands) || []).forEach((h) => {
@@ -745,15 +949,10 @@
         seatEls.set(seat, el);
       }
       seen.add(seat);
+      const pend = s.chip_pending;
       const pos = posMap.get(seat) || { left: 50, top: 50 };
-      const stageEl = $("#tableStage");
-      const stageH = (stageEl && stageEl.clientHeight) || 560;
-      const landscape = stageEl && stageEl.clientWidth > stageEl.clientHeight;
-      // 竖屏把上半区的牌放到铭牌外侧后,整体下移一点,避免穿过桌布上边框
-      const topPct = (!landscape && pos.top < 50)
-        ? pos.top + (16 / stageH) * 100 : pos.top;
       el.style.left = pos.left + "%";
-      el.style.top = topPct + "%";
+      el.style.top = pos.top + "%";
       el.classList.remove("empty");
       el.classList.toggle("upper", pos.top < 50);
       el.classList.toggle("timer-left", pos.left > 58);
@@ -762,26 +961,22 @@
       el.classList.toggle("allin", !!s.all_in);
       el.classList.toggle("me", !!s.is_me);
       el.classList.toggle("out", !!s.sitting_out && !s.in_hand);
-      el.classList.toggle("has-cards", !!s.hole.length);
+      el.classList.toggle("has-cards",
+        !!s.in_hand || !!(s.hole && s.hole.length));
       el.classList.toggle("winner", winPids.has(s.pid));
       el.classList.toggle("away", !!s.away);
       el.classList.toggle("offline", !s.online);
+      el.classList.toggle("has-pending", !!(pend && (pend.buyin || pend.buyout)));
       el.title = s.online ? "" : "离线";
       el.dataset.identity = s.identity || "";
       el.dataset.name = s.name || "";
       el.dataset.avatar = s.avatar || "";
       const av = s.avatar ? `<img src="${absFlask(s.avatar)}">` :
         escapeHtml((s.name || "?").slice(0, 1).toUpperCase());
-      let cardsVisible = true;
-      if (s.folded) {
-        if (!foldSeen.has(s.pid)) foldSeen.set(s.pid, st.street);
-        cardsVisible = st.hand_state === "betting" && st.street >= 0 &&
-          st.street === foldSeen.get(s.pid);
-      }
-      const hole = cardsVisible && s.hole && s.hole.length
+      // 弃牌后不清空底牌:自己仍看到自己的牌,其他人保留牌背,统一置灰
+      const hole = s.hole && s.hole.length
         ? `<div class="hole">${s.hole.map((c) => cardHtml(c, true, false)).join("")}</div>`
-        : (s.in_hand && !s.folded
-          ? `<div class="hole">${backCards(2, true)}</div>` : "");
+        : (s.in_hand ? `<div class="hole">${backCards(2, true)}</div>` : "");
       const types = typesMap.get(s.pid) || [];
       const multiRun = types.some((h) => h.run === 2);
       const typesHtml = types.length
@@ -796,9 +991,21 @@
         : (s.next_hand
           ? '<span class="status-badge next-hand-badge">下一手加入</span>'
           : (s.away ? '<span class="away-badge">AWAY</span>' : ""));
+      let pendHtml = "";
+      if (pend && (pend.buyin || pend.buyout)) {
+        const rows = [];
+        if (pend.buyin) rows.push(`Buy in ${fmtChips(pend.buyin)}`);
+        if (pend.buyout === -1) rows.push("Buy out all");
+        else if (pend.buyout) rows.push(`Buy out ${fmtChips(pend.buyout)}`);
+        if (rows.length) {
+          pendHtml = `<div class="chip-pending">${rows.map(escapeHtml).join("<br>")}` +
+            `<span class="cp-next">${tt("下一手生效")}</span></div>`;
+        }
+      }
       const key = [seat, s.pid, s.name, s.stack, s.folded, s.all_in,
         s.is_me, s.sitting_out, s.in_hand, s.hole.join(","), s.away,
-        s.online, s.next_hand, cardsVisible, st.button === seat, typesHtml].join("|");
+        s.online, s.next_hand, st.button === seat, typesHtml,
+        pendHtml].join("|");
       if (el.dataset.key !== key) {
         el.dataset.key = key;
         el.innerHTML =
@@ -811,6 +1018,7 @@
           `<div class="info"><div class="nm" title="${escapeHtml(s.name)}">${escapeHtml(s.name)}</div>` +
           `<div class="st">${fmtChips(s.stack)}</div></div>` +
           `</div>` +
+          pendHtml +
           holeHtml;
       } else {
         const stEl = el.querySelector(".st");
@@ -825,6 +1033,26 @@
     seatEls.forEach((el, seat) => {
       if (!seen.has(seat)) { el.remove(); seatEls.delete(seat); }
     });
+
+    // 固定 10 槽:未坐人的槽位保留一个浅色「空座」占位
+    const slots = seatSlots();
+    for (let i = list.length; i < slots.length; i++) {
+      let ph = emptyEls[i];
+      if (!ph) {
+        ph = document.createElement("div");
+        ph.className = "seat empty";
+        ph.innerHTML = '<div class="pbox"><div class="av">空座</div></div>';
+        wrap.appendChild(ph);
+        emptyEls[i] = ph;
+      }
+      ph.style.left = slots[i].left + "%";
+      ph.style.top = slots[i].top + "%";
+      ph.classList.toggle("upper", slots[i].top < 50);
+    }
+    for (let i = 0; i < Math.min(list.length, emptyEls.length); i++) {
+      const ph = emptyEls[i];
+      if (ph) { ph.remove(); emptyEls[i] = null; }
+    }
   }
 
   function renderShowGroup(st) {
@@ -1018,13 +1246,14 @@
     const awayWaiting = (st.seats || []).some((x) => x.away && x.stack > 0);
     const bustedWaiting = (st.seats || []).some((x) => x.stack <= 0 && !x.is_bot);
     const locked = Date.now() < actionLockUntil;
-    const mine = st.actor === st.you && st.hand_state === "betting" &&
+    const paused = st.session === "paused";
+    const mine = !paused && st.actor === st.you && st.hand_state === "betting" &&
       st.legal && Object.keys(st.legal).length && !locked;
     $("#actionBar").classList.toggle("your-turn", !!mine && !dealing);
     $("#actionBar").classList.toggle("pre-mode",
       st.hand_state === "betting" && inHand && !mine && !meAway);
     if (st.hand_id !== preHand) { preHand = st.hand_id || ""; preAction = null; }
-    if (!inHand || meAway || st.hand_state !== "betting") preAction = null;
+    if (!inHand || meAway || st.hand_state !== "betting" || paused) preAction = null;
     const bFold = $("#actFold"), bCheck = $("#actCheck"),
       bCall = $("#actCall"), bRaise = $("#actRaise");
     [bFold, bCheck, bCall, bRaise].forEach((b) => (b.disabled = true));
@@ -1056,7 +1285,8 @@
           bRaise.onclick = () => openRaisePanel(st);
         }
       }
-    } else if (st.hand_state === "betting" && inHand && !meAway && !dealing && !locked) {
+    } else if (st.hand_state === "betting" && inHand && !meAway && !dealing &&
+               !locked && !paused) {
       // 预输入:未轮到时可提前选择 弃牌/过牌/跟注(互斥)
       bFold.disabled = false;
       bCheck.disabled = false;
@@ -1097,9 +1327,8 @@
       endBtn.title = tt("结束");
       endBtn.setAttribute("aria-label", tt("结束"));
       const handBusy = st.hand_state === "betting" || st.hand_state === "rit";
-      sessionBtn.disabled = st.session === "running"
-        ? false
-        : (handBusy || active < 2);
+      // 对局中暂停时房主仍可点「继续」恢复本手,只有等待开始才需满足人数
+      sessionBtn.disabled = st.session === "waiting" && (handBusy || active < 2);
       endBtn.disabled = handBusy;
       if (st.session === "waiting" && active < 2) {
         $("#waitLabel").textContent = "至少 2 名玩家买入后可开始";
@@ -1108,6 +1337,10 @@
 
     if (meAway) {
       $("#waitLabel").textContent = "已暂离,点击「回座」返回牌桌";
+    } else if (paused) {
+      $("#waitLabel").textContent = st.is_host
+        ? "游戏已暂停,点击右上角「继续」恢复"
+        : "游戏已暂停,等待房主继续";
     } else if (locked && st.hand_state === "betting" && st.actor === st.you) {
       $("#waitLabel").textContent = "行动已提交…";
     } else if (mine && !dealing && !preSent) {
@@ -1169,8 +1402,12 @@
       const label = v === null || v === undefined ? "未选择" : (v ? "同意" : "拒绝");
       return `${s ? s.name : pid}:${label}`;
     }).join(" · ");
+    const paused = st.session === "paused";
     $("#ritNo").hidden = !pending;
     $("#ritYes").hidden = !pending;
+    $("#ritNo").disabled = paused;
+    $("#ritYes").disabled = paused;
+    if (paused) $("#ritStatus").textContent = "游戏已暂停,等待房主继续";
   }
 
   function renderResult(st) {
@@ -1226,7 +1463,8 @@
       el.querySelectorAll(".turn-timer").forEach((x) => x.remove());
       el.style.removeProperty("--turn");
     });
-    if (!STATE || STATE.hand_state !== "betting" || !STATE.actor) return;
+    if (!STATE || STATE.session === "paused" ||
+        STATE.hand_state !== "betting" || !STATE.actor) return;
     const key = `${STATE.hand_id || ""}:${STATE.action_count || 0}:${STATE.actor}`;
     const total = Number(STATE.settings && STATE.settings.turn_seconds) || 30;
     if (turnClock.key !== key) {
@@ -1240,12 +1478,14 @@
     const actor = STATE.seats.find((s) => s.pid === STATE.actor);
     const el = actor ? seatEls.get(actor.seat) : null;
     if (!el) return;
+    const secs = Math.max(0, Math.ceil(left));
     const timer = document.createElement("div");
     timer.className = "turn-timer";
+    if (secs <= 10) timer.classList.add(secs <= 5 ? "crit" : "warn");
     timer.style.setProperty("--turn",
       String(Math.max(0, Math.min(1, left / (turnClock.total || 30)))));
     const num = document.createElement("span");
-    num.textContent = String(Math.max(0, Math.ceil(left)));
+    num.textContent = String(secs);
     timer.appendChild(num);
     el.classList.toggle("timer-left", parseFloat(el.style.left) > 58);
     el.appendChild(timer);
@@ -1253,8 +1493,10 @@
 
   /* ---------------- 筹码面板 ---------------- */
   function chipAmounts(st, me) {
+    const pc = me.chip_pending;
+    const pendingIn = (pc && !pc.applied) ? (Number(pc.buyin) || 0) : 0;
     const remaining = Math.max(0, (Number(st.settings.buy_cap) || 0) -
-      (Number(me.buyin) || 0));
+      (Number(me.buyin) || 0) - pendingIn);
     const min = Number(st.settings.min_buy) || 1;
     const standard = Math.min(remaining, (Number(st.settings.bb) || 10) * 100);
     return { remaining, min, standard };
@@ -1278,7 +1520,7 @@
     const me = st.seats.find((s) => s.pid === st.you);
     if (!me) return;
     const amounts = chipAmounts(st, me);
-    const chipLocked = (st.hand_state === "betting" || st.hand_state === "rit") && me.in_hand;
+    const pend = me.chip_pending;
     $("#chipBig").innerHTML =
       `<span>当前筹码</span><b>${fmtChips(me.stack)}</b>`;
     $("#chipRows").innerHTML =
@@ -1302,13 +1544,20 @@
       const value = kind === "min" ? amounts.min
         : (kind === "cap" ? amounts.remaining : amounts.standard);
       b.textContent = labels[kind];
-      b.disabled = chipLocked || value < amounts.min || value <= 0;
+      b.disabled = value < amounts.min || value <= 0;
     });
-    $("#chipIn").disabled = chipLocked || amounts.remaining < amounts.min;
-    $("#chipOut").disabled = chipLocked || me.stack <= 0;
-    $("#chipHint").textContent =
-      `单次买入 ≥ ${fmtChips(st.settings.min_buy)}; 补齐/卖出均受房主设置约束; ` +
-      "对局进行中不可操作筹码。";
+    $("#chipIn").disabled = amounts.remaining < amounts.min;
+    $("#chipOut").disabled = me.stack <= 0;
+    let hint = `单次买入 ≥ ${fmtChips(st.settings.min_buy)}; ` +
+      "补齐/卖出均受房主设置约束; 对局中买入/卖出将在下一手生效。";
+    if (pend && (pend.buyin || pend.buyout)) {
+      const bits = [];
+      if (pend.buyin) bits.push(`Buy in ${fmtChips(pend.buyin)}`);
+      if (pend.buyout === -1) bits.push("Buy out all");
+      else if (pend.buyout) bits.push(`Buy out ${fmtChips(pend.buyout)}`);
+      hint += ` ${bits.join(" · ")} · ${tt("下一手生效")}`;
+    }
+    $("#chipHint").textContent = hint;
     loc($("#chipMask"));
   }
 
@@ -1547,7 +1796,7 @@
       const hit = e.target.closest(".seat .av, .seat .pbox");
       if (!hit) return;
       const seat = hit.closest(".seat");
-      if (!seat) return;
+      if (!seat || seat.classList.contains("empty")) return;
       openPlayer(seat.dataset.identity, seat.dataset.name, seat.dataset.avatar);
     };
     $("#playerClose").onclick = () => ($("#playerMask").hidden = true);
@@ -1784,6 +2033,21 @@
     };
     $("#ritYes").onclick = () => send({ t: "rit", agree: true });
     $("#ritNo").onclick = () => send({ t: "rit", agree: false });
+    $("#allinCancel").onclick = () => {
+      allInConfirm = null;
+      $("#allinMask").hidden = true;
+    };
+    $("#allinConfirm").onclick = () => {
+      const cb = allInConfirm;
+      allInConfirm = null;
+      $("#allinMask").hidden = true;
+      if (cb) cb();
+    };
+    $("#allinMask").onclick = (e) => {
+      if (e.target !== e.currentTarget) return;
+      allInConfirm = null;
+      $("#allinMask").hidden = true;
+    };
     const copyTable = () => {
       const tid = (STATE && STATE.table) || currentTable;
       if (!tid) return;

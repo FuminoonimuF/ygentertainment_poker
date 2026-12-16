@@ -163,7 +163,7 @@ async def main():
 
     seats = {s["seat"] for s in st["seats"]}
     assert seats == {1, 2}, f"座位号应为 1,2, 实际 {seats}"
-    assert st["settings"]["max_seats"] == 12
+    assert st["settings"]["max_seats"] == 10
 
     await a.send(t="end_game")
     closed = await wait_for(lambda: a.closed)

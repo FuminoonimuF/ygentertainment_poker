@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 
 from . import cards as C
 from . import pot as P
-from .evaluator import best7, cat_name
+from .evaluator import best7, cat_label
 
 STREETS = ["preflop", "flop", "turn", "river"]
 
@@ -78,6 +78,7 @@ class Hand:
         self.results: dict | None = None
         self.pots_result: list[dict] = []
         self.went_to_showdown = False
+        self.shown_pids: list[int] = []   # 摊牌时按顺位应亮牌的玩家
 
     # ---------------- 工具 ----------------
     def _draw(self, n: int, deck=None):
@@ -387,9 +388,16 @@ class Hand:
                 self.pots_result.append({
                     "amount": shares[idx], "run": idx + 1,
                     "winners": winners, "best": list(best),
-                    "name": cat_name(best),
+                    "name": cat_label(best),
                     "awards": dist,
                 })
+        # 摊牌只亮必要手牌:按顺位(按钮后第一位起)亮到最后一个赢家为止;
+        # 前位赢 → 后位盖牌;后位赢 → 前后位都亮。
+        winners_all = {pid for pot in self.pots_result for pid in pot["winners"]}
+        win_idx = [i for i, pid in enumerate(order) if pid in winners_all]
+        last = max(win_idx) if win_idx else len(order) - 1
+        self.shown_pids = [pid for pid in order[:last + 1]
+                           if not self.players[pid].folded]
         for pid, amt in awards.items():
             self.players[pid].stack += amt
         self._log("showdown", boards=[C.cards_str(b) for b in boards],

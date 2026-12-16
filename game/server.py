@@ -2,7 +2,7 @@
 """YGEPN 自研德州 · 多桌实时服务(2.0 Beta)。
 
 - 大厅:创建/列出牌桌;牌桌 ID 沿用 PokerNow `pgl` + 22 位字母数字格式
-- 牌桌:固定 1..12 号座位(顺时针,1 号位于 Dealer 位),按前一日盈亏自动排座
+- 牌桌:固定 1..10 号座位(顺时针,1 号位于 Dealer 位),按前一日盈亏自动排座
 - 仅房主:开始/结束/暂停游戏、买入上限、盲注、跑马模式(发一次/发两次/询问)、排座
 - 服务端权威:发牌/结算/边池/跑马;客户端只拿自己的底牌与合法动作
 - Beta 数据:所有牌桌事件与手牌写入 game/data/beta/(清理见 tools/beta_cleanup.py)
@@ -28,7 +28,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from game.engine.evaluator import best7, cat_name
+from game.engine.evaluator import best7, cat_label
 from game.engine.hand import HandError
 from game.engine.table import Table, TableSettings
 from game.textlog import build_text_log, fmt_card
@@ -253,6 +253,7 @@ class Room:
         self.bots: set[int] = set()
         self.bot_seq = 0
         self.last_result: dict | None = None
+        self.last_pot = 0
         self.last_action: dict | None = None
         self.action_seq = 0
         self.last_text_log: list[dict] = []
@@ -266,8 +267,11 @@ class Room:
         self.disconnect_tasks: dict[int, asyncio.Task] = {}
         self.disconnect_away: set[int] = set()
         self.next_hand_pids: set[int] = set()
+        # 对局中提交的买入/卖出:本手结束后结算,下一手开始前清空展示
+        self.pending_chip: dict[int, dict] = {}
         self.last_show_button = 0
         self.show_deadline = 0.0
+        self.show_delay = 0.0
         self.rit_common_len = 0
         self.last_was_rit = False
         self.auto_delay = AUTO_NEXT_SECONDS
@@ -306,7 +310,7 @@ class Room:
         if not existing:
             seated = sum(1 for p in self.table.players.values() if p.seat is not None)
             if seated >= self.settings.max_seats:
-                raise HandError("牌桌已满(12 人)")
+                raise HandError("牌桌已满(10 人)")
             pid = self.next_pid
             self.next_pid += 1
             self.keys[key] = pid
@@ -389,6 +393,22 @@ class Room:
                 self.disconnect_tasks.pop(pid, None)
 
     # ---------- 视图 ----------
+    def _chip_pending(self, pid: int):
+        ent = self.pending_chip.get(pid)
+        if not ent:
+            return None
+        applied = ent.get("applied")
+        if applied is not None:
+            bi = int(applied.get("buyin") or 0)
+            bo = int(applied.get("buyout") or 0)
+        else:
+            bi = int(ent.get("buyin") or 0)
+            bo = -1 if ent.get("buyout") == "all" else int(ent.get("buyout") or 0)
+        if not bi and not bo:
+            return None
+        # buyout=-1 表示卖出全部;applied=True 表示本手已结算,仅保留展示
+        return {"buyin": bi, "buyout": bo, "applied": applied is not None}
+
     def _view(self, pid: int) -> dict:
         t = self.table
         hand = self.hand
@@ -405,7 +425,8 @@ class Room:
             hp = hand.players.get(p.pid) if hand else None
             shown_hole = []
             if hp is not None:
-                reveal = (hp.pid == pid) or (hand.went_to_showdown and not hp.folded)
+                reveal = (hp.pid == pid) or (hand.went_to_showdown
+                                             and hp.pid in hand.shown_pids)
                 if reveal:
                     shown_hole = [f"{r}{s}" for r, s in hp.hole]
             elif p.pid in self.last_hole:
@@ -417,7 +438,8 @@ class Room:
                 "seat": seat, "pid": p.pid, "name": p.name,
                 "identity": p.identity,
                 "avatar": (c.avatar if c else ""),
-                "stack": p.stack, "buyin": p.total_buyin,
+                "stack": hp.stack if hp is not None else p.stack,
+                "buyin": p.total_buyin,
                 "buyout": p.total_buyout,
                 "bet": hp.bet if hp else 0,
                 "folded": hp.folded if hp else self.last_folded.get(p.pid, False),
@@ -430,9 +452,12 @@ class Room:
                 "away": (p.pid in self.away or p.pid in self.pending_leave),
                 "next_hand": p.pid in self.next_hand_pids,
                 "is_bot": p.pid in self.bots,
+                "chip_pending": self._chip_pending(p.pid),
             })
         legal = (hand.legal(pid)
-                 if hand and hand.state == "betting" and pid in hand.players else {})
+                 if (hand and hand.state == "betting"
+                     and self.session == "running" and pid in hand.players)
+                 else {})
         rit_pending = {}
         if hand and hand.state == "rit":
             rit_pending = {p.pid: p.rit_choice for p in hand.active()}
@@ -480,7 +505,7 @@ class Room:
             "street": hand.street if hand and hand.state != "done" else -1,
             "board": [f"{r}{s}" for r, s in board],
             "board2": [f"{r}{s}" for r, s in board2],
-            "pot": hand.pot_total() if hand else 0,
+            "pot": hand.pot_total() if hand else self.last_pot,
             "button": (hand.button_seat if hand else self.last_show_button),
             "actor": hand.action_on if hand and hand.state == "betting" else None,
             "legal": legal,
@@ -516,6 +541,14 @@ class Room:
         if c:
             try:
                 await c.ws.send_json({"t": "error", "msg": msg})
+            except Exception:                          # noqa: BLE001
+                pass
+
+    async def send_notice(self, pid: int, msg: str, kind: str = ""):
+        c = self.conns.get(pid)
+        if c:
+            try:
+                await c.ws.send_json({"t": "notice", "msg": msg, "kind": kind})
             except Exception:                          # noqa: BLE001
                 pass
 
@@ -562,9 +595,9 @@ class Room:
                   if p.seat is not None and p.stack > 0 and not p.sitting_out]
         if len(active) < 2:
             return
-        # 跑马逐张翻牌需要更长时间,至少留 8 秒再开下一手
+        # 跑马逐张翻牌耗时较长,展示窗口按发牌时长整体延后
         self.auto_delay = max(5.0, float(self.settings.show_seconds),
-                              8.0 if self.last_was_rit else 0.0)
+                              self.show_delay)
         self.auto_task = asyncio.create_task(self._auto_next())
 
     async def _auto_next(self):
@@ -606,6 +639,8 @@ class Room:
         self.show_deadline = 0.0
         self.hand = self.table.start_hand()
         self.next_hand_pids.clear()
+        self.pending_chip.clear()
+        self.last_pot = 0
         beta_event("hand_start", table=self.id, hand_id=self.hand.hand_id,
                    button=self.hand.button_seat,
                    seats={str(p.seat): p.pid
@@ -633,6 +668,31 @@ class Room:
             await self._finish_hand()
         await self.broadcast()
 
+    def _apply_pending_chip(self):
+        """本手结算后执行对局中提交的买入/卖出(下一手生效)。"""
+        for pid, ent in self.pending_chip.items():
+            p = self.table.players.get(pid)
+            if p is None:
+                continue
+            act = {}
+            buyin = int(ent.get("buyin") or 0)
+            if buyin > 0:
+                try:
+                    self.table.buyin(pid, buyin)
+                    act["buyin"] = buyin
+                except HandError:
+                    pass
+            if "buyout" in ent:
+                bo = ent.get("buyout")
+                amt = p.stack if bo == "all" else min(int(bo or 0), p.stack)
+                if amt > 0:
+                    try:
+                        self.table.buyout(pid, amt)
+                        act["buyout"] = amt
+                    except HandError:
+                        pass
+            ent["applied"] = act
+
     async def _finish_hand(self):
         self._cancel_turn_timer()
         if self.hand is None or self.hand.state != "done":
@@ -640,7 +700,9 @@ class Room:
         hand = self.hand
         self.rit_common_len = int(getattr(hand, "rit_common_len", 0) or 0)
         self.last_was_rit = bool(hand.board2)
+        self.last_pot = hand.pot_total()
         hist = self.table.commit_hand(hand)
+        self._apply_pending_chip()
         names = {p.pid: p.name for p in self.table.players.values()}
         self.last_board = [f"{r}{s}" for r, s in hand.board]
         self.last_board2 = [f"{r}{s}" for r, s in (hand.board2 or [])]
@@ -651,8 +713,9 @@ class Room:
         self.last_show_button = hand.button_seat
         showdown_hands = []
         if hand.went_to_showdown:
+            shown = set(hand.shown_pids)
             for p in hand.players.values():
-                if p.folded:
+                if p.folded or p.pid not in shown:
                     continue
                 self.last_shown[p.pid] = [f"{r}{s}" for r, s in p.hole]
                 if len(p.hole + hand.board) >= 5:
@@ -660,7 +723,7 @@ class Room:
                     showdown_hands.append({
                         "pid": p.pid,
                         "name": self.table.players[p.pid].name,
-                        "cat": cat_name(best),
+                        "cat": cat_label(best),
                         "run": 1,
                     })
                 if hand.board2 and len(p.hole + hand.board2) >= 5:
@@ -668,10 +731,19 @@ class Room:
                     showdown_hands.append({
                         "pid": p.pid,
                         "name": self.table.players[p.pid].name,
-                        "cat": cat_name(best2),
+                        "cat": cat_label(best2),
                         "run": 2,
                     })
-        self.show_deadline = time.time() + max(5, int(self.settings.show_seconds))
+        self.show_delay = 0.0
+        if self.last_was_rit:
+            common = max(0, min(self.rit_common_len, len(hand.board),
+                                len(hand.board2 or [])))
+            streets = sum(1 for n in (3, 4, 5) if n > common)
+            # 与前端 scheduleRunout 一致:0.35s 首张,每街 2s,两轮间隔 3s,末尾留 2s
+            runout = 0.35 + (streets - 1) * 2 + 3 + (streets - 1) * 2 + 2
+            self.show_delay = runout + max(5, int(self.settings.show_seconds))
+        self.show_deadline = time.time() + (self.show_delay
+                                            or max(5, int(self.settings.show_seconds)))
         try:
             self.last_text_log = build_text_log(hist, names)
         except Exception:                      # noqa: BLE001
@@ -709,9 +781,9 @@ class Room:
         except Exception:                      # noqa: BLE001
             pass
         self.hand = None
-        # 已经离线的玩家不再进入下一手;重连时 join 会恢复
+        # 已经离线的人类玩家不再进入下一手;重连时 join 会恢复(机器人始终在线)
         for pid, p in self.table.players.items():
-            if pid not in self.conns:
+            if pid not in self.conns and pid not in self.bots:
                 p.sitting_out = True
         # 离桌玩家在本手结算后自动卖码并移除
         for pid in list(self.pending_leave):
@@ -732,7 +804,7 @@ class Room:
     # ---------- 机器人 ----------
     async def _maybe_bot_turn(self):
         hand = self.hand
-        if hand is None or hand.state != "betting":
+        if hand is None or hand.state != "betting" or self.session != "running":
             return
         pid = hand.action_on
         if pid not in self.bots:
@@ -742,7 +814,8 @@ class Room:
     async def _bot_act(self, pid: int):
         try:
             await asyncio.sleep(random.uniform(0.7, 1.6))
-            if self.hand is None or self.hand.state != "betting":
+            if (self.hand is None or self.hand.state != "betting"
+                    or self.session != "running"):
                 return
             if self.hand.action_on != pid:
                 return
@@ -769,20 +842,30 @@ class Room:
             pass
 
     async def _maybe_bots_rit(self):
-        if self.hand is None or self.hand.state != "rit":
+        if (self.hand is None or self.hand.state != "rit"
+                or self.session != "running"):
             return
         for p in self.hand.active():
             if p.rit_choice is None and p.pid in self.bots:
                 await asyncio.sleep(0.3)
-                if self.hand and self.hand.state == "rit":
+                if (self.hand and self.hand.state == "rit"
+                        and self.session == "running"):
                     self.hand.set_rit(p.pid, random.random() < 0.6)
-        if self.hand and self.hand.state == "rit":
-            pending_humans = [p for p in self.hand.active()
-                              if p.rit_choice is None]
-            if not pending_humans:
+        if self.hand is None:
+            return
+        if self.hand.state == "done":
+            # 最后一位确认者是机器人:set_rit 已直接跑完并进入结算
+            await self._finish_hand()
+        elif self.hand.state == "rit":
+            pending = [p for p in self.hand.active()
+                       if p.rit_choice is None]
+            if not pending:
                 await self.after_action()
 
     def add_bot(self) -> int:
+        seated = sum(1 for p in self.table.players.values() if p.seat is not None)
+        if seated >= self.settings.max_seats:
+            raise HandError("牌桌已满(10 人)")
         self.bot_seq += 1
         pid = self.next_pid
         self.next_pid += 1
@@ -823,6 +906,8 @@ class Room:
             raise HandError("游戏未在进行")
         self.session = "paused"
         self._cancel_auto()
+        # 对局中暂停:停掉行动计时,所有玩家与机器人均禁止操作
+        self._cancel_turn_timer()
         beta_event("game_pause", table=self.id)
 
     async def resume(self):
@@ -838,6 +923,11 @@ class Room:
             self.start_hand()
             await self._after_start()
         else:
+            if self.hand.state == "betting":
+                self._start_turn_timer()
+                await self._maybe_bot_turn()
+            elif self.hand.state == "rit":
+                await self._maybe_bots_rit()
             await self.broadcast()
 
     async def start_game(self):
@@ -1008,33 +1098,74 @@ class Room:
             pass
         beta_event("show_card", table=self.id, pid=pid, card=card)
 
+    async def _stage_chip_change(self, pid: int, kind: str, msg: dict):
+        """对局进行中提交买入/卖出,本手结束后执行。"""
+        p = self.table.players[pid]
+        ent = self.pending_chip.setdefault(pid, {})
+        if kind == "buyin":
+            amount = int(msg.get("amount") or 0)
+            if amount <= 0:
+                raise HandError("买入金额需 > 0")
+            if amount < self.settings.min_buy:
+                raise HandError(f"单次买入不得低于 {self.settings.min_buy}")
+            staged = int(ent.get("buyin") or 0)
+            if p.total_buyin + staged + amount > self.settings.buy_cap:
+                raise HandError(
+                    f"超出买入上限:累计已买 {p.total_buyin + staged},"
+                    f"上限 {self.settings.buy_cap}")
+            ent["buyin"] = staged + amount
+            ent.pop("applied", None)
+            await self.send_notice(pid, "买入已提交,下一手生效", "buyin")
+        else:
+            hp = self.hand.players[pid]
+            amt = msg.get("amount")
+            bo = "all" if amt in (None, "") else int(amt)
+            if bo != "all" and bo <= 0:
+                raise HandError("卖出金额需 > 0")
+            if bo != "all" and bo > hp.stack:
+                raise HandError("卖出金额超过当前筹码")
+            ent["buyout"] = bo
+            ent.pop("applied", None)
+            self.next_hand_pids.discard(pid)
+            await self.send_notice(pid, "卖出已提交,下一手生效", "buyout")
+
     # ---------- 消息 ----------
     async def handle(self, conn: Conn, msg: dict):
         kind = msg.get("t")
         pid = conn.pid
         is_host = conn.key == self.host_key
         try:
+            if self.session == "paused" and kind in ("action", "rit"):
+                raise HandError("游戏已暂停")
             if kind in ("buyin", "buyout"):
-                if (self.hand and pid in self.hand.players
-                        and self.hand.state in ("betting", "rit")):
-                    raise HandError("对局进行中不可操作筹码")
-                if kind == "buyin":
+                p = self.table.players.get(pid)
+                if p is None:
+                    raise HandError("玩家不存在")
+                hp = self.hand.players.get(pid) if self.hand else None
+                in_live = (self.hand is not None and hp is not None
+                           and self.hand.state in ("betting", "rit"))
+                if in_live:
+                    await self._stage_chip_change(pid, kind, msg)
+                elif kind == "buyin":
+                    self.pending_chip.pop(pid, None)
                     amount = int(msg.get("amount") or 0)
                     self.table.buyin(pid, amount)
+                    # 买入即视为想入局:清掉断线遗留的轮空标记(主动暂离除外)
+                    if pid not in self.away:
+                        p.sitting_out = False
                     self._mark_next_hand(pid)
                     beta_event("buyin", table=self.id, pid=pid,
-                               name=self.table.players[pid].name, amount=amount,
-                               stack=self.table.players[pid].stack)
+                               name=p.name, amount=amount, stack=p.stack)
                     if self.session == "running" and self.hand is None:
                         self._schedule_next()
                 else:
+                    self.pending_chip.pop(pid, None)
                     self.next_hand_pids.discard(pid)
                     amt = msg.get("amount")
                     self.table.buyout(pid, None if amt in (None, "") else int(amt))
                     beta_event("buyout", table=self.id, pid=pid,
-                               name=self.table.players[pid].name,
-                               amount=self.table.players[pid].total_buyout,
-                               stack=self.table.players[pid].stack)
+                               name=p.name,
+                               amount=p.total_buyout, stack=p.stack)
             elif kind == "action":
                 if not self.hand or pid != self.hand.action_on:
                     raise HandError("未轮到你行动")

@@ -21,7 +21,7 @@ class TableSettings:
     rit_mode: str = "ask"      # once=发一次 / twice=发两次 / ask=询问全下玩家
     turn_seconds: int = 30     # 行动倒计时(房主可设置)
     show_seconds: int = 5      # 每手 Show / 两手牌之间的间隔(房主可设置)
-    max_seats: int = 12
+    max_seats: int = 10
 
     @property
     def sb(self) -> int:
