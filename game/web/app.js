@@ -26,6 +26,10 @@
   let reconnectTried = 0;
   let raiseLimits = null;
   let cloth = { type: "none", value: "", opacity: 0 };
+  let cardFace = "classic";
+  let cardBack = "red";
+  const CARD_FACES = ["classic", "cream", "midnight", "four"];
+  const CARD_BACKS = ["red", "blue", "green", "black"];
   let showChoices = [];
   let preAction = null;
   let preHand = "";
@@ -39,6 +43,8 @@
   let ritCommonLen = 0;
   let autoBuyinHand = "";
   let histTab = "log";
+  let foldSeen = new Map();
+  let foldHand = "";
   const boardView = { hand: "", shown: 0, board2Shown: 0, timer: null,
     timer2: null, animIdx: -1, ready: false };
 
@@ -70,7 +76,7 @@
     if (!c) return "";
     const red = c.s === "h" || c.s === "d";
     return `<div class="card${mini ? " mini" : ""}${red ? " red" : ""}` +
-      `${flip ? " flip" : ""}${extraClass ? " " + extraClass : ""}">` +
+      ` card-${c.s}${flip ? " flip" : ""}${extraClass ? " " + extraClass : ""}">` +
       `<span class="cr">${cardLabel(c.v)}</span><span class="cs">${SUIT[c.s]}</span></div>`;
   }
   const backCards = (n, mini) => Array.from({ length: n },
@@ -100,6 +106,45 @@
     const q = new URLSearchParams(location.search).get("table");
     if (q) pendingTable = q;
     applySession();
+  }
+
+  /* ---------------- 本机个性化外观 ---------------- */
+  function appearanceKey(kind) {
+    return "ygepn_" + kind + "_" + (NAME || "").toLowerCase();
+  }
+  function loadCardAppearance() {
+    cardFace = "classic";
+    cardBack = "red";
+    if (NAME) {
+      try {
+        const face = localStorage.getItem(appearanceKey("card_face"));
+        const back = localStorage.getItem(appearanceKey("card_back"));
+        if (CARD_FACES.includes(face)) cardFace = face;
+        if (CARD_BACKS.includes(back)) cardBack = back;
+      } catch (e) { /* ignore */ }
+    }
+    applyCardAppearance();
+    renderCardStyleControls();
+  }
+  function applyCardAppearance() {
+    document.body.dataset.cardFace = cardFace;
+    document.body.dataset.cardBack = cardBack;
+  }
+  function renderCardStyleControls() {
+    const fs = $("#faceSwatches");
+    const bs = $("#backSwatches");
+    if (fs) fs.querySelectorAll("[data-face]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.face === cardFace);
+    });
+    if (bs) bs.querySelectorAll("[data-back]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.back === cardBack);
+    });
+  }
+  function saveCardAppearance(kind, value, valid) {
+    if (!NAME || !valid.includes(value)) return;
+    try {
+      localStorage.setItem(appearanceKey(kind), value);
+    } catch (e) { /* ignore */ }
   }
 
   /* ---------------- 个人桌布 ---------------- */
@@ -217,6 +262,7 @@
       $("#loginBox").hidden = true;
       $("#refreshBtn").hidden = false;
       loadCloth();
+      loadCardAppearance();
       if (window.I18N) {
         $("#langSelect").value = I18N.lang;
         loc($("#lobbyView"));
@@ -671,6 +717,10 @@
     wrap.classList.toggle("many", list.length >= 9);
     const posMap = seatPositionsFor(viewerOrder(list, st.you));
     const seen = new Set();
+    if (foldHand !== (st.hand_id || "")) {
+      foldHand = st.hand_id || "";
+      foldSeen.clear();
+    }
     const typesMap = new Map();
     if (!boardsRevealing(st)) {
       ((st.result && st.result.showdown_hands) || []).forEach((h) => {
@@ -696,9 +746,16 @@
       }
       seen.add(seat);
       const pos = posMap.get(seat) || { left: 50, top: 50 };
+      const stageEl = $("#tableStage");
+      const stageH = (stageEl && stageEl.clientHeight) || 560;
+      const landscape = stageEl && stageEl.clientWidth > stageEl.clientHeight;
+      // 竖屏把上半区的牌放到铭牌外侧后,整体下移一点,避免穿过桌布上边框
+      const topPct = (!landscape && pos.top < 50)
+        ? pos.top + (16 / stageH) * 100 : pos.top;
       el.style.left = pos.left + "%";
-      el.style.top = pos.top + "%";
+      el.style.top = topPct + "%";
       el.classList.remove("empty");
+      el.classList.toggle("upper", pos.top < 50);
       el.classList.toggle("timer-left", pos.left > 58);
       el.classList.toggle("actor", st.actor === s.pid);
       el.classList.toggle("folded", !!s.folded);
@@ -715,7 +772,13 @@
       el.dataset.avatar = s.avatar || "";
       const av = s.avatar ? `<img src="${absFlask(s.avatar)}">` :
         escapeHtml((s.name || "?").slice(0, 1).toUpperCase());
-      const hole = s.hole && s.hole.length
+      let cardsVisible = true;
+      if (s.folded) {
+        if (!foldSeen.has(s.pid)) foldSeen.set(s.pid, st.street);
+        cardsVisible = st.hand_state === "betting" && st.street >= 0 &&
+          st.street === foldSeen.get(s.pid);
+      }
+      const hole = cardsVisible && s.hole && s.hole.length
         ? `<div class="hole">${s.hole.map((c) => cardHtml(c, true, false)).join("")}</div>`
         : (s.in_hand && !s.folded
           ? `<div class="hole">${backCards(2, true)}</div>` : "");
@@ -735,7 +798,7 @@
           : (s.away ? '<span class="away-badge">AWAY</span>' : ""));
       const key = [seat, s.pid, s.name, s.stack, s.folded, s.all_in,
         s.is_me, s.sitting_out, s.in_hand, s.hole.join(","), s.away,
-        s.online, s.next_hand, st.button === seat, typesHtml].join("|");
+        s.online, s.next_hand, cardsVisible, st.button === seat, typesHtml].join("|");
       if (el.dataset.key !== key) {
         el.dataset.key = key;
         el.innerHTML =
@@ -789,7 +852,10 @@
     const cards = me.hole || [];
     const mk = (btn, card) => {
       btn.dataset.card = card || "";
-      btn.innerHTML = card ? cardHtml(card, true) : "";
+      const parsed = parseCard(card);
+      btn.innerHTML = parsed
+        ? `<span class="show-card-label${(parsed.s === "h" || parsed.s === "d") ? " red" : ""}">` +
+          `${cardLabel(parsed.v)}${SUIT[parsed.s]}</span>` : "";
       btn.disabled = !card || !showChoices.includes(card);
       btn.title = card ? `Show ${card}` : "";
     };
@@ -1438,6 +1504,7 @@
     $("#adminMask").hidden = false;
     if (window.I18N) $("#langSelect").value = I18N.lang;
     renderClothControls();
+    renderCardStyleControls();
     const host = !!STATE.is_host;
     $("#hostSettings").hidden = !host;
     if (host) {
@@ -1637,6 +1704,22 @@
     $("#adminBtn").onclick = openAdmin;
     $("#langSelect").onchange = (e) => {
       if (window.I18N) I18N.set(e.target.value);
+    };
+    $("#faceSwatches").onclick = (e) => {
+      const b = e.target.closest("[data-face]");
+      if (!b) return;
+      cardFace = b.dataset.face;
+      saveCardAppearance("card_face", cardFace, CARD_FACES);
+      applyCardAppearance();
+      renderCardStyleControls();
+    };
+    $("#backSwatches").onclick = (e) => {
+      const b = e.target.closest("[data-back]");
+      if (!b) return;
+      cardBack = b.dataset.back;
+      saveCardAppearance("card_back", cardBack, CARD_BACKS);
+      applyCardAppearance();
+      renderCardStyleControls();
     };
     $("#clothSwatches").onclick = (e) => {
       const b = e.target.closest(".cloth-sw");

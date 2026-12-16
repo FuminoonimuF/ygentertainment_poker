@@ -1260,3 +1260,229 @@ body {
   .seats.many .seat.me .hole { height: 39px; }
   .seats.many .seat.me .hole .card.mini { width: 30px; height: 36px; }
 }
+
+/* ---------- BetaO:牌在铭牌后、中间留出发牌区 ---------- */
+/* 牌面不再挤在手牌下方堆向桌心:名次牌固定,牌绝对定位到铭牌外侧 */
+.seat .pbox { position: relative; z-index: 3; }
+.seat .hole-wrap {
+  position: absolute; left: 50%; top: 100%;
+  margin-top: 3px; z-index: 2;
+  transform: translateX(-50%);
+}
+.seat.upper .hole-wrap {
+  top: auto; bottom: 100%;
+  margin-top: 0; margin-bottom: 3px;
+}
+/* 手牌与公共牌同一套牌面:点数左上、花色右下;叠牌间距保证第一张可见 */
+.card.mini .cr { font-size: 20px; left: 3px; top: 0; }
+.card.mini .cs { font-size: 18px; right: 3px; left: auto; bottom: 1px; }
+.seat.me .hole .card.mini .cr { font-size: 22px; }
+.seat.me .hole .card.mini .cs { font-size: 20px; }
+.seats.many .card.mini .cr { font-size: 16px; }
+.seats.many .card.mini .cs { font-size: 14px; }
+.seats.many .seat.me .hole .card.mini .cr { font-size: 18px; }
+.seats.many .seat.me .hole .card.mini .cs { font-size: 15px; }
+.seat .hole .card:nth-child(1) { margin-right: -10px; }
+.seat .hole .card:nth-child(2) { margin-left: -10px; }
+.seats.many .seat .hole .card:nth-child(1) { margin-right: -8px; }
+.seats.many .seat .hole .card:nth-child(2) { margin-left: -8px; }
+
+/* Show 单张按钮只显示数字+花色 */
+.show-btn .card { display: none; }
+.show-card-label {
+  font-size: 16px; line-height: 1; font-weight: 800; color: #fff;
+  letter-spacing: -.02em; white-space: nowrap;
+}
+.show-card-label.red { color: #ff9a95; }
+
+/* 手机横屏高度有限:牌仍贴铭牌,但改为向内紧凑展开,避免超出舞台 */
+@media (orientation: landscape) and (max-height: 520px) {
+  .seat.upper .hole-wrap {
+    top: 100%; bottom: auto;
+    margin-top: 3px; margin-bottom: 0;
+  }
+  .card.mini .cs { right: 2px; left: auto; bottom: 1px; font-size: 11px; }
+  .seat.me .hole .card.mini .cs { font-size: 12px; }
+  .seats.many .card.mini .cs { font-size: 10px; }
+  .show-card-label { font-size: 13px; }
+}
+/* 弃牌玩家置灰;当街仍可看到自己的牌,进入下一条街后牌直接移除 */
+.seat.folded .pbox, .seat.folded .av { opacity: .42; filter: grayscale(1); }
+.seat.folded .hole-wrap { opacity: .42; filter: grayscale(1); }
+.seat.folded.winner .pbox, .seat.folded.winner .av { opacity: 1; filter: none; }
+
+/* ---------- 本机个性化外观:牌面 / 牌背 / 桌布 ---------- */
+.style-options { display: flex; flex-wrap: wrap; gap: 7px; }
+.style-sw {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 46px; padding: 4px 9px 4px 5px;
+  background: var(--surface2); color: var(--ink2);
+  border: 1px solid var(--line); border-radius: 10px;
+  font: inherit; font-size: 11px; cursor: pointer;
+}
+.style-sw.active { color: #fff; border-color: var(--primary-b); box-shadow: 0 0 0 1px var(--primary); }
+.face-chip {
+  width: 32px; height: 40px; border-radius: 5px; background: #fff;
+  color: #1d1f24; display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 13px; box-shadow: 0 1px 4px rgba(0,0,0,.4);
+}
+.style-sw[data-face="cream"] .face-chip { background: #f2e8d2; color: #2c2417; }
+.style-sw[data-face="midnight"] .face-chip { background: #252c38; color: #f4f6fb; }
+.style-sw[data-face="four"] .face-chip { color: #168a51; }
+.back-chip {
+  width: 32px; height: 40px; border-radius: 5px;
+  border: 2px solid #f2e9e9; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25);
+  background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.16) 0 2px, transparent 2px 7px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,.10) 0 2px, transparent 2px 7px),
+    linear-gradient(135deg, #db5a55 0%, #b93e3b 100%);
+}
+.style-sw[data-back="blue"] .back-chip {
+  border-color: #eaf0ff;
+  background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.18) 0 2px, transparent 2px 7px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,.10) 0 2px, transparent 2px 7px),
+    linear-gradient(135deg, #4d7cff 0%, #24479c 100%);
+}
+.style-sw[data-back="green"] .back-chip {
+  border-color: #e9fff3;
+  background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.16) 0 2px, transparent 2px 7px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,.10) 0 2px, transparent 2px 7px),
+    linear-gradient(135deg, #3ab879 0%, #176844 100%);
+}
+.style-sw[data-back="black"] .back-chip {
+  border-color: #d9bd64;
+  background:
+    repeating-linear-gradient(45deg, rgba(217,189,100,.28) 0 2px, transparent 2px 7px),
+    repeating-linear-gradient(-45deg, rgba(217,189,100,.16) 0 2px, transparent 2px 7px),
+    linear-gradient(135deg, #303038 0%, #111115 100%);
+}
+.cfg-sec h3 + .style-options + h3 { margin-top: 12px; }
+
+/* 牌面主题:只改自己的显示,服务端与其他玩家不受影响 */
+body[data-card-face="classic"] .card:not(.back) { background: #fff; color: #1d1f24; }
+body[data-card-face="classic"] .card.red:not(.back) { color: #db3131; }
+body[data-card-face="cream"] .card:not(.back) {
+  background: #f2e8d2; color: #2c2417; border-color: #c8b995;
+}
+body[data-card-face="cream"] .card.red:not(.back) { color: #b8332f; }
+body[data-card-face="midnight"] .card:not(.back) {
+  background: #252c38; color: #f4f6fb; border-color: #4b586b;
+  box-shadow: 0 2px 8px rgba(0,0,0,.65);
+}
+body[data-card-face="midnight"] .card.red:not(.back) { color: #ff8982; }
+body[data-card-face="four"] .card:not(.back) { background: #fff; color: #17181c; }
+body[data-card-face="four"] .card.red:not(.back) { color: #d62f2f; }
+body[data-card-face="four"] .card.card-d:not(.back) { color: #2563eb; }
+body[data-card-face="four"] .card.card-c:not(.back) { color: #168a51; }
+
+/* 牌背主题 */
+body[data-card-back="red"] .card.back {
+  background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.16) 0 2px, transparent 2px 8px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,.10) 0 2px, transparent 2px 8px),
+    linear-gradient(135deg, #db5a55 0%, #b93e3b 100%);
+  border-color: #f2e9e9;
+}
+body[data-card-back="blue"] .card.back {
+  background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.18) 0 2px, transparent 2px 8px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,.10) 0 2px, transparent 2px 8px),
+    linear-gradient(135deg, #4d7cff 0%, #24479c 100%);
+  border-color: #eaf0ff;
+}
+body[data-card-back="green"] .card.back {
+  background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.16) 0 2px, transparent 2px 8px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,.10) 0 2px, transparent 2px 8px),
+    linear-gradient(135deg, #3ab879 0%, #176844 100%);
+  border-color: #e9fff3;
+}
+body[data-card-back="black"] .card.back {
+  background:
+    repeating-linear-gradient(45deg, rgba(217,189,100,.30) 0 2px, transparent 2px 8px),
+    repeating-linear-gradient(-45deg, rgba(217,189,100,.16) 0 2px, transparent 2px 8px),
+    linear-gradient(135deg, #303038 0%, #111115 100%);
+  border-color: #d9bd64;
+}
+
+/* ---------- 外观主题的纹理层 ---------- */
+.card:not(.back) > .cr, .card:not(.back) > .cs { position: absolute; z-index: 2; }
+.card:not(.back)::before {
+  content: ""; position: absolute; inset: 0; z-index: 0;
+  border-radius: inherit; pointer-events: none; opacity: 0;
+}
+body[data-card-face="cream"] .card:not(.back)::before {
+  opacity: 1;
+  background:
+    repeating-linear-gradient(0deg, rgba(115,85,35,.055) 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.22) 0 1px, transparent 1px 9px);
+}
+body[data-card-face="midnight"] .card:not(.back)::before {
+  opacity: 1;
+  background:
+    radial-gradient(circle at 1px 1px, rgba(255,255,255,.15) 1px, transparent 1.5px) 0 0/8px 8px,
+    repeating-linear-gradient(135deg, rgba(255,255,255,.04) 0 1px, transparent 1px 7px);
+}
+body[data-card-face="four"] .card:not(.back)::before {
+  opacity: 1;
+  background:
+    linear-gradient(90deg, rgba(214,47,47,.20) 0 2px, transparent 2px calc(100% - 2px), rgba(22,138,81,.20) calc(100% - 2px)),
+    linear-gradient(0deg, rgba(37,99,235,.16) 0 2px, transparent 2px calc(100% - 2px), rgba(23,24,28,.12) calc(100% - 2px));
+}
+/* 主题预览也带纹理 */
+.style-sw[data-face="cream"] .face-chip {
+  background:
+    repeating-linear-gradient(0deg, rgba(115,85,35,.055) 0 1px, transparent 1px 5px),
+    #f2e8d2;
+}
+.style-sw[data-face="midnight"] .face-chip {
+  background:
+    radial-gradient(circle at 1px 1px, rgba(255,255,255,.18) 1px, transparent 1.5px) 0 0/7px 7px,
+    #252c38;
+}
+.style-sw[data-face="four"] .face-chip {
+  background:
+    linear-gradient(90deg, rgba(214,47,47,.25) 0 2px, transparent 2px calc(100% - 2px), rgba(22,138,81,.25) calc(100% - 2px)),
+    linear-gradient(0deg, rgba(37,99,235,.20) 0 2px, transparent 2px calc(100% - 2px), rgba(23,24,28,.14) calc(100% - 2px)),
+    #fff;
+}
+
+/* 牌背花纹:四套不同纹理与中心符号 */
+.card.back::after {
+  content: "♠"; position: absolute; inset: 0; z-index: 1;
+  display: flex; align-items: center; justify-content: center;
+  color: rgba(255,255,255,.78); font-size: 17px; line-height: 1;
+  text-shadow: 0 1px 3px rgba(0,0,0,.4); pointer-events: none;
+}
+body[data-card-back="red"] .card.back {
+  background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.18) 0 2px, transparent 2px 8px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,.10) 0 2px, transparent 2px 8px),
+    linear-gradient(135deg, #db5a55 0%, #b93e3b 100%);
+}
+body[data-card-back="blue"] .card.back {
+  background:
+    radial-gradient(circle at 50% 0, transparent 5px, rgba(255,255,255,.18) 6px 7px, transparent 8px) 0 0/16px 12px,
+    radial-gradient(circle at 0 50%, transparent 5px, rgba(255,255,255,.10) 6px 7px, transparent 8px) 0 0/16px 12px,
+    linear-gradient(135deg, #4d7cff 0%, #24479c 100%);
+}
+body[data-card-back="blue"] .card.back::after { content: "♦"; }
+body[data-card-back="green"] .card.back {
+  background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.20) 0 1px, transparent 1px 9px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,.12) 0 1px, transparent 1px 9px),
+    linear-gradient(135deg, #3ab879 0%, #176844 100%);
+}
+body[data-card-back="green"] .card.back::after { content: "♣"; }
+body[data-card-back="black"] .card.back {
+  background:
+    repeating-linear-gradient(90deg, rgba(217,189,100,.24) 0 1px, transparent 1px 9px),
+    repeating-linear-gradient(0deg, rgba(217,189,100,.14) 0 1px, transparent 1px 9px),
+    radial-gradient(circle at 50% 50%, rgba(217,189,100,.18), transparent 62%),
+    linear-gradient(135deg, #303038 0%, #111115 100%);
+}
+body[data-card-back="black"] .card.back::after { content: "★"; color: #e6cc7b; }
+/* 小牌背中心符号随尺寸缩放 */
+.card.mini.back::after { font-size: 14px; }

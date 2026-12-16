@@ -48,7 +48,7 @@
     if (!c) return "";
     const red = c.s === "h" || c.s === "d";
     return `<div class="card${mini ? " mini" : ""}${red ? " red" : ""}` +
-      `${extraClass ? " " + extraClass : ""}">` +
+      ` card-${c.s}${extraClass ? " " + extraClass : ""}">` +
       `<span class="cr">${cardLabel(c.v)}</span>` +
       `<span class="cs">${SUIT[c.s]}</span></div>`;
   }
@@ -579,6 +579,17 @@
       } catch (e) { /* try next */ }
     }
     if (!me || !me.logged_in || !me.username) return;
+    const lower = me.username.toLowerCase();
+    try {
+      const face = localStorage.getItem("ygepn_card_face_" + lower);
+      const back = localStorage.getItem("ygepn_card_back_" + lower);
+      if (["classic", "cream", "midnight", "four"].includes(face)) {
+        document.body.dataset.cardFace = face;
+      }
+      if (["red", "blue", "green", "black"].includes(back)) {
+        document.body.dataset.cardBack = back;
+      }
+    } catch (e) { /* ignore */ }
     try {
       const raw = localStorage.getItem("ygepn_cloth_" + me.username.toLowerCase());
       if (!raw) return;
