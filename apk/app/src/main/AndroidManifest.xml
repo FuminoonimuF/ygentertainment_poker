@@ -2,7 +2,7 @@
 <!-- PokerNow 安卓壳应用:单一 WebView 直达 https://www.pokernow.com/start-game -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.yg.pokernow"
-    android:versionCode="32"
+    android:versionCode="33"
     android:versionName="2.0.0">
 
     <uses-permission android:name="android.permission.INTERNET" />
