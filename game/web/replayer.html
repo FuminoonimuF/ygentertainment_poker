@@ -17,6 +17,11 @@
       <small id="rpMeta"></small>
     </div>
     <div class="spacer"></div>
+    <select id="rpLang" class="lang-mini" aria-label="语言" title="语言">
+      <option value="zh">中</option>
+      <option value="en">EN</option>
+      <option value="ja">日</option>
+    </select>
     <button class="tbtn" id="shareBtn">分享</button>
   </header>
 
@@ -55,6 +60,14 @@
       <button class="btn primary" id="playBtn">播放</button>
       <button class="btn" id="nextStep">下一步</button>
       <button class="btn" id="nextHand">下一手</button>
+      <label class="rp-speed" title="播放速度"><span>速度</span>
+        <select id="rpSpeed" aria-label="播放速度">
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="1.5">1.5×</option>
+          <option value="2">2×</option>
+        </select>
+      </label>
     </div>
   </div>
   </div>

@@ -18,6 +18,7 @@
   let idx = 0;
   let timer = null;
   let playing = false;
+  let playSpeed = Number(localStorage.getItem("ygepn_replay_speed")) || 1;
   let hands = [];
   let handIdx = -1;
   let currentTab = params.get("tab") === "replay" ? "replay" : "log";
@@ -517,7 +518,7 @@
       if (idx >= frames.length - 1) { stopPlay(); render(true); return; }
       idx += 1;
       render(false);
-    }, 850);
+    }, 850 / playSpeed);
   }
   function go(delta) {
     stopPlay();
@@ -565,7 +566,7 @@
     const url = location.href;
     try {
       if (navigator.share) {
-        await navigator.share({ title: "YGEPN 手牌回放", url: url });
+        await navigator.share({ title: "YGEPN " + tt("手牌回放"), url: url });
         return;
       }
     } catch (e) { /* fall through */ }
@@ -656,6 +657,14 @@
     render(false);
   };
   $("#shareBtn").onclick = share;
+  $("#rpLang").value = (window.I18N && I18N.lang) || "zh";
+  $("#rpLang").onchange = (e) => { if (window.I18N) I18N.set(e.target.value); };
+  $("#rpSpeed").value = String(playSpeed);
+  $("#rpSpeed").onchange = (e) => {
+    playSpeed = Number(e.target.value) || 1;
+    localStorage.setItem("ygepn_replay_speed", String(playSpeed));
+    if (playing) { stopPlay(); startPlay(); }
+  };
   window.addEventListener("keydown", (e) => {
     if (e.key === "ArrowLeft") go(-1);
     else if (e.key === "ArrowRight") go(1);

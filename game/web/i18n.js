@@ -33,6 +33,7 @@
     [" 内 Show 底牌", " Show a card", " Showできます"],
     ["等待 ", "Waiting for ", "待機中: "],
     [" 行动…", " to act…", " のアクション…"],
+    [" · 可预输入"," · pre-action available"," · プリアクション可"],
     ["我的桌布", "My table felt", "マイテーブルクロス"],
     ["选择本地图片", "Choose local image", "ローカル画像を選択"],
     ["恢复默认", "Reset to default", "デフォルトに戻す"],
@@ -122,6 +123,9 @@
     ["连接中,请稍候", "Connecting, please wait", "接続中です。お待ちください"],
     ["连接已断开,重连中…", "Disconnected, reconnecting…", "切断されました。再接続中…"],
     ["连接失败,请刷新页面", "Connection failed, please refresh", "接続に失敗しました。再読み込みしてください"],
+    ["网络已断开,正在重连…","Connection lost, reconnecting…","接続が切れました。再接続中…"],
+    ["网络异常,点击刷新页面","Network error. Tap to refresh.","ネットワークエラー。タップで再読み込み。"],
+    ["离线","Offline","オフライン"],
     ["设置已保存,下一手生效", "Settings saved for the next hand", "設定を保存しました(次ハンドから)"],
     ["已按昨日盈亏重新排座", "Reseated by yesterday's profit", "前日損益で着席し直しました"],
     ["请选择图片文件", "Please choose an image file", "画像ファイルを選択してください"],
@@ -137,6 +141,8 @@
     ["金额", "Amount", "金額"],
     ["买入", "Buy in", "バイイン"],
     ["Show / 两手牌间隔(秒)", "Show / hand interval (sec)", "Show / ハンド間隔(秒)"],
+    ["等待玩家回座…","Waiting for players to return…","プレイヤーの戻り待ち…"],
+    ["等待玩家回座或补码…","Waiting for players to return or rebuy…","プレイヤーの戻りまたはリバイ待ち…"],
     ["等待玩家补码,人数足够后自动继续", "Waiting for rebuys; will continue with enough players", "リバイ待ち。人数が揃えば自動再開します"],
     ["等待玩家补码…", "Waiting for rebuys…", "リバイ待ち…"],
     ["筹码已清空,请补码后继续", "Out of chips — rebuy to continue", "チップがなくなりました。リバイしてください"],
@@ -251,6 +257,86 @@
     ["开始游戏", "Start game", "ゲーム開始"],
     ["结束游戏", "End game", "ゲーム終了"],
     ["关闭", "Close", "閉じる"],
+    ["请输入用户名和密码", "Please enter your username and password", "ユーザー名とパスワードを入力してください"],
+    ["登录中…", "Signing in…", "ログイン中…"],
+    ["登录失败", "Sign-in failed", "ログイン失敗"],
+    ["用户名或密码错误", "Incorrect username or password", "ユーザー名またはパスワードが違います"],
+    ["图片处理失败", "Failed to process the image", "画像の処理に失敗しました"],
+    ["轮到你行动", "Your turn", "あなたの番です"],
+    ["行动已提交…", "Action submitted…", "アクションを送信しました…"],
+    ["最小", "Min", "最小"],
+    ["加注金额", "Raise amount", "レイズ額"],
+    ["加注至", "Raise to", "レイズ:"],
+    ["取消加注", "Cancel raise", "レイズをキャンセル"],
+    ["½ 底池", "½ Pot", "½ ポット"],
+    ["¾ 底池", "¾ Pot", "¾ ポット"],
+    ["1 底池", "Pot", "1 ポット"],
+    ["已按最小加注", "Using minimum raise", "最小レイズに合わせました"],
+    ["已按最大加注", "Using maximum raise", "最大レイズに合わせました"],
+    ["快捷买入金额", "Quick buy-in amounts", "クイックバイイン金額"],
+    ["最低买入", "Minimum buy-in", "最小バイイン"],
+    ["最低", "Min", "最小"],
+    ["补至上限", "Up to cap", "上限まで"],
+    ["还可买入", "Remaining buy-in", "追加バイイン可能"],
+    ["已达累计买入上限,请联系房主调整或结束本场", "Cumulative buy-in cap reached. Ask the host to adjust it or end the session.", "累計バイイン上限です。ホストに相談するか、セッションを終了してください。"],
+    ["本桌日志", "Table log", "テーブルログ"],
+    ["点击放大/收起日志", "Tap to expand/collapse the log", "タップでログを展開/折りたたみ"],
+    ["点击放大 ⌃", "Expand ⌃", "展開 ⌃"],
+    ["点击收起 ⌄", "Collapse ⌄", "折りたたみ ⌄"],
+    ["牌桌链接已复制", "Table link copied", "テーブルリンクをコピーしました"],
+    ["点击复制牌桌链接", "Tap to copy the table link", "タップでテーブルリンクをコピー"],
+    ["离开牌桌?", "Leave table?", "テーブルを退出しますか?"],
+    ["离开后会自动卖出剩余筹码并释放座位;若本手仍在进行,将先弃牌并在结算后离开。", "Your remaining chips will be cashed out and your seat released. If a hand is active, you will fold and leave after settlement.", "残りチップは精算され、座席が解放されます。ハンド中の場合はフォールドし、精算後に退出します。"],
+    ["确认离开", "Confirm leave", "退出を確認"],
+    ["播放速度", "Playback speed", "再生速度"],
+    ["速度", "Speed", "速度"],
+    ["登录已失效,请刷新页面重新登录。", "Your session expired. Refresh and sign in again.", "ログイン期限が切れました。再読み込みしてログインしてください。"],
+    ["本桌暂无已结束的手牌。", "No completed hands at this table yet.", "このテーブルには終了したハンドがありません。"],
+    ["跑马两次", "Run it twice", "2回配牌"],
+    ["人 · 查看 ›", "players · View ›", "人 · 表示 ›"],
+    ["翻牌前结束", "Ended preflop", "プリフロップで終了"],
+    ["手牌开始", "Hand starts", "ハンド開始"],
+    ["手牌结束", "Hand ends", "ハンド終了"],
+    ["盲注 ", "Blinds ", "ブラインド "],
+    ["跑马第二轮", "Run 2", "2回目"],
+    ["本手结束:", "Hand over:", "ハンド終了:"],
+    ["开始 / 结束游戏在右上角。暂停后当前手结束即停;继续后自动开下一手。", "Start / End are at the top right. Pause stops after the current hand; Resume starts the next hand.", "開始/終了は右上。一時停止は現ハンド終了後に停止し、再開で次のハンドを開始します。"],
+    ["盲注与跑马在下一手生效;排座仅在未开始时可用。", "Blinds and Run-it-twice apply from the next hand. Seating is available before the game starts.", "ブラインドとランニングは次ハンドから有効。着席変更は開始前のみ。"],
+    ["请输入金额","Please enter an amount","金額を入力してください"],
+    ["买入金额需 > 0", "Buy-in must be greater than 0", "バイインは0より大きい必要があります"],
+    ["单次买入不得低于", "Minimum single buy-in is", "1回の最小バイイン:"],
+    ["超出买入上限:累计已买", "Buy-in cap exceeded: already bought", "バイイン上限超過。累計バイイン:"],
+    ["卖出金额需 > 0", "Cash-out must be greater than 0", "キャッシュアウトは0より大きい必要があります"],
+    ["卖出金额超过当前筹码", "Cash-out exceeds your stack", "キャッシュアウトが現在のチップを超えています"],
+    ["未轮到你行动", "It is not your turn", "あなたの番ではありません"],
+    ["当前不可行动", "No action is available now", "現在アクションできません"],
+    ["不能过牌", "Check is not available", "チェックできません"],
+    ["无需跟注", "No call is needed", "コールは不要です"],
+    ["不能加注", "Raise is not available", "レイズできません"],
+    ["加注额需高于当前注", "Raise must exceed the current bet", "レイズは現在のベットより高い必要があります"],
+    ["超出筹码", "Not enough chips", "チップ不足です"],
+    ["加注不足最小加注", "Raise is below the minimum", "最小レイズ未満です"],
+    ["未知动作", "Unknown action", "不明なアクション"],
+    ["无资格确认", "You cannot confirm this", "確認権限がありません"],
+    ["本手未结束", "The hand is not over", "ハンドは終了していません"],
+    ["手牌尚未结束", "The hand is not over", "ハンドは終了していません"],
+    ["至少需要 2 名玩家", "At least 2 players are required", "2人以上のプレイヤーが必要です"],
+    ["至少需要 2 名已买入玩家", "At least 2 players must buy in", "2人以上のバイインが必要です"],
+    ["尚未加入牌桌", "You have not joined a table", "テーブルに参加していません"],
+    ["游戏已开始,座次已锁定", "The game has started and seats are locked", "ゲーム開始済み。座席は固定されています"],
+    ["仅房主可添加机器人", "Only the host can add bots", "ホストのみボットを追加できます"],
+    ["仅房主可排座", "Only the host can change seating", "ホストのみ座席を変更できます"],
+    ["仅房主可改设置", "Only the host can change settings", "ホストのみ設定を変更できます"],
+    ["仅房主可开始游戏", "Only the host can start the game", "ホストのみゲームを開始できます"],
+    ["仅房主可暂停游戏", "Only the host can pause the game", "ホストのみゲームを一時停止できます"],
+    ["仅房主可继续游戏", "Only the host can resume the game", "ホストのみゲームを再開できます"],
+    ["仅房主可结束游戏", "Only the host can end the game", "ホストのみゲームを終了できます"],
+    ["Show 还可进行", "Show available for", "Show可能時間:あと"],
+    [" 秒", "s", "秒"],
+    ["牌堆不足", "Not enough cards in the deck", "デッキのカードが不足しています"],
+    ["跑马设置非法", "Invalid Run-it-twice setting", "ランニング設定が無効です"],
+    ["跑马模式非法", "Invalid Run-it-twice mode", "ランニングモードが無効です"],
+    ["玩家不存在", "Player not found", "プレイヤーが見つかりません"],
   ];
 
   // 长短语优先,避免部分覆盖
@@ -283,6 +369,15 @@
     }
     if (node.nodeType !== 1) return;
     if (node.tagName === "SCRIPT" || node.tagName === "STYLE") return;
+    if (!node.classList.contains("nm") && !node.classList.contains("no-i18n")) {
+      for (const attr of ["title", "aria-label"]) {
+        if (node.hasAttribute && node.hasAttribute(attr)) {
+          const value = node.getAttribute(attr);
+          const next = translateText(value);
+          if (next !== value) node.setAttribute(attr, next);
+        }
+      }
+    }
     if (node.tagName === "INPUT" || node.tagName === "TEXTAREA") {
       if (node.placeholder) node.placeholder = translateText(node.placeholder);
       return;
@@ -300,15 +395,18 @@
   function apply() {
     document.documentElement.lang = lang === "zh" ? "zh-CN" : lang;
     if (document.body) localizeDom(document.body);
-    const titles = {
+    const replay = document.getElementById("rpApp") ||
+      location.pathname.includes("hand-replayer");
+    const titles = replay ? {
+      zh: "YGEPN 手牌回放",
+      en: "YGEPN Hand Replay",
+      ja: "YGEPN ハンドリプレイ",
+    } : {
       zh: "YGEPN 牌桌",
       en: "YGEPN Poker",
       ja: "YGEPN ポーカー",
     };
-    if (document.title && !document.title.includes("回放") &&
-        !document.title.includes("replay") && !document.title.includes("リプレイ")) {
-      document.title = titles[lang];
-    }
+    document.title = titles[lang];
   }
 
   function setLang(next) {

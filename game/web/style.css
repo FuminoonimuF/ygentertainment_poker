@@ -867,3 +867,152 @@ body {
 .seat.out .pbox, .seat.out .av { opacity: .55; }
 .seat.out { opacity: 1; }
 .seat.out.has-cards .hole { opacity: 1; }
+
+/* ---------- BetaL:可读性、触控与快捷操作 ---------- */
+/* 底牌两张有叠放:点数/花色都靠左,避免第二张遮住第一张的花色 */
+.card.mini .cs { left: 2px; right: auto; bottom: 2px; }
+.seat .hole .card:nth-child(1) {
+  transform: rotate(-5deg) translateX(2px); margin-right: -2px;
+}
+.seat .hole .card:nth-child(2) {
+  transform: rotate(5deg) translateX(-2px); margin-left: -2px;
+}
+@media (orientation: portrait) {
+  .seat.me .hole { height: 49px; }
+  .seat.me .hole .card.mini { width: 32px; height: 46px; }
+  .seat.me .hole .card.mini .cr { font-size: 15px; }
+  .seat.me .hole .card.mini .cs { font-size: 12px; left: 2px; bottom: 3px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .seat.me .hole { height: 36px; }
+  .seat.me .hole .card.mini { width: 24px; height: 34px; }
+  .seat.me .hole .card.mini .cr { font-size: 11px; }
+  .seat.me .hole .card.mini .cs { font-size: 9px; left: 2px; bottom: 2px; }
+}
+
+/* 行动状态:当前玩家明确高亮,预输入状态保持可见 */
+.actionbar.your-turn { box-shadow: inset 0 2px 0 var(--primary); }
+.actionbar.your-turn .wait { color: var(--primary-b); font-weight: 700; }
+.actionbar.pre-mode .act:not(:disabled):not(.pre) { opacity: .82; }
+.wait { min-height: 16px; }
+.wait:empty { display: none; }
+.act { min-height: 44px; }
+.show-two { min-height: 24px; }
+.show-one { min-height: 40px; }
+.rit-bar .rit-btn { min-height: 32px; padding: 5px 14px !important; }
+.tid { cursor: pointer; }
+.tid:hover { color: var(--primary-b); }
+
+/* 加注:快捷底池比例 + 滑杆/数字 + 确认/全下 + 取消 */
+.raise-wrap { flex-direction: column; align-items: stretch; gap: 6px; }
+.raise-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.raise-preset {
+  min-height: 32px; padding: 5px 4px; font-size: 11px; white-space: nowrap;
+  background: #343439; border-color: #4b4b53;
+}
+.raise-preset:active { border-color: var(--gold); }
+.raise-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.raise-line input[type=range] { flex: 1 1 auto; min-width: 40px; accent-color: var(--primary); }
+.raise-wrap .raise-input { flex: 0 0 62px; width: 62px; }
+.raise-line .btn { padding: 7px 8px; font-size: 12px; white-space: nowrap; }
+.raise-line .raise-cancel {
+  flex: 0 0 30px; padding: 2px; font-size: 20px; line-height: 1;
+  color: var(--ink2); background: transparent;
+}
+.raise-hint { color: var(--primary-b); }
+
+/* 补码:默认合理金额,一键选择最低/100BB/累计上限 */
+.chip-quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.chip-quick .btn {
+  min-width: 0; padding: 8px 4px; font-size: 10.5px; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.chip-limit { margin: 6px 0 0; text-align: right; color: var(--ink2); font-size: 11px; }
+.chip-rows { line-height: 1.7; overflow-wrap: anywhere; }
+
+/* 日志提供明确 affordance,不再只是一个不可发现的点击区域 */
+.logbar:focus-visible, .tid:focus-visible, button:focus-visible {
+  outline: 2px solid var(--primary-b); outline-offset: 1px;
+}
+.logbar .lg-head {
+  position: sticky; top: -5px; z-index: 2;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: -2px 0 3px; padding: 1px 0 3px;
+  background: #1d1d1f; border-bottom: 1px solid rgba(255,255,255,.07);
+  color: #8f9b95; font-size: 10px; line-height: 1.3;
+}
+.logbar .lg-toggle { color: var(--primary-b); white-space: nowrap; }
+.logbar.expanded { max-height: min(48vh, 420px); }
+
+/* 所有弹窗统一右上角关闭 */
+.dlg { position: relative; }
+.dlg h2 { padding-right: 34px; }
+.dlg-x {
+  position: absolute; top: 8px; right: 8px; z-index: 3;
+  width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--ink2); font-size: 24px; line-height: 1;
+  cursor: pointer;
+}
+.dlg-x:active { background: var(--surface2); }
+.dlg-row .btn { min-height: 40px; }
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .act { min-height: 34px; }
+  .show-two { min-height: 19px; }
+  .show-one { min-height: 30px; }
+  .raise-presets { gap: 3px; }
+  .raise-preset { min-height: 26px; padding: 3px 2px; font-size: 9px; }
+  .raise-line { gap: 4px; }
+  .raise-line .btn { padding: 5px 6px; font-size: 10.5px; }
+  .raise-wrap .raise-input { flex-basis: 52px; width: 52px; }
+  .logbar.expanded { max-height: 66vh; }
+  .dlg-row .btn { min-height: 34px; }
+}
+.actionbar.raising .act-buttons { display: none; }
+.actionbar.raising { gap: 5px; }
+.chip-rows { display: block; }
+.seat .pbox { cursor: pointer; }
+/* 信息条略加宽:名称/码量不再只剩头像宽度,长名称仍以省略号收束 */
+.seat .info {
+  width: calc(var(--av) + 8px);
+  min-width: calc(var(--av) + 8px);
+  max-width: calc(var(--av) + 8px);
+}
+
+/* 断网提示与离线玩家标记 */
+.net-banner {
+  position: fixed; top: calc(6px + env(safe-area-inset-top)); left: 50%;
+  transform: translateX(-50%); z-index: 120;
+  padding: 7px 14px; border-radius: 999px;
+  background: rgba(168,58,52,.96); color: #fff; font-size: 11.5px;
+  font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,.45);
+  cursor: pointer; white-space: nowrap; max-width: 92vw;
+}
+.net-banner.error { background: #8f2b26; }
+.seat .av { position: relative; }
+.seat.offline .av { filter: grayscale(.55); }
+.seat.offline .av::after {
+  content: ""; position: absolute; right: -1px; bottom: -1px;
+  width: 9px; height: 9px; border-radius: 50%; background: #8b8b93;
+  border: 2px solid #1d1d1f;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+  }
+}
+.lang-mini {
+  width: 46px; height: 30px; padding: 0 3px; flex: 0 0 auto;
+  background: #2b2b2e; color: var(--ink); border: 1px solid #3a3a3f;
+  border-radius: 7px; font-size: 11px; cursor: pointer;
+}
+@media (max-width: 360px) {
+  .raise-line { flex-wrap: wrap; }
+  .raise-line input[type=range] { flex: 1 1 100%; }
+  .raise-line .raise-input { flex: 1 1 56px; }
+  .raise-line .btn { flex: 1 1 auto; }
+  .raise-line .raise-cancel { flex: 0 0 34px; }
+  .raise-preset { overflow: hidden; text-overflow: ellipsis; }
+}

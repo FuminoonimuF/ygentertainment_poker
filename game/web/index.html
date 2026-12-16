@@ -7,12 +7,18 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div class="net-banner" id="netBanner" hidden role="alert">网络已断开,正在重连…</div>
 
 <!-- 主页:牌桌列表 / 创建牌桌 -->
 <div id="lobbyView" class="lobby">
   <header class="topbar lobby-top">
     <div class="brand">♠ <span>YGEPN</span> <em class="beta-tag">Beta</em></div>
     <div class="spacer"></div>
+    <select id="lobbyLang" class="lang-mini" aria-label="语言" title="语言">
+      <option value="zh">中</option>
+      <option value="en">EN</option>
+      <option value="ja">日</option>
+    </select>
     <div id="lobbyUser" class="lobby-user"></div>
     <button class="tbtn" id="refreshBtn" hidden>刷新</button>
   </header>
@@ -64,7 +70,7 @@
       <button class="tbtn" id="leaveGameBtn">离开</button>
     </div>
     <div class="table-meta">
-      <span id="tableId" class="tid"></span>
+      <span id="tableId" class="tid" role="button" tabindex="0" title="点击复制牌桌链接"></span>
       <span id="sessionPill" class="pill"></span>
     </div>
     <div class="tc-right">
@@ -101,9 +107,10 @@
   </div>
 
   <div class="bottom-area">
-    <div class="logbar" id="logBar" title="点击放大/收起日志"></div>
+    <div class="logbar" id="logBar" role="button" tabindex="0" aria-label="点击放大/收起日志" title="点击放大/收起日志"></div>
 
     <div class="actionbar" id="actionBar">
+      <div class="wait" id="waitLabel"></div>
       <div class="act-buttons">
         <button class="btn act" id="actFold">弃牌</button>
         <button class="btn act" id="actCheck">过牌</button>
@@ -116,13 +123,21 @@
         </div>
       </div>
       <div class="raise-wrap" id="raiseWrap" hidden>
-        <input type="range" id="raiseSlider" min="0" max="100" value="0">
-        <input type="number" id="raiseInput" class="raise-input" inputmode="numeric" step="1">
-        <button class="btn primary" id="raiseConfirm">加注</button>
-        <button class="btn danger" id="raiseAllIn">ALL IN</button>
+        <div class="raise-presets" id="raisePresets">
+          <button class="btn raise-preset" data-raise="min">最小</button>
+          <button class="btn raise-preset" data-pot="0.5">½ 底池</button>
+          <button class="btn raise-preset" data-pot="0.75">¾ 底池</button>
+          <button class="btn raise-preset" data-pot="1">1 底池</button>
+        </div>
+        <div class="raise-line">
+          <input type="range" id="raiseSlider" min="0" max="100" value="0" aria-label="加注金额">
+          <input type="number" id="raiseInput" class="raise-input" inputmode="numeric" step="1" aria-label="加注至">
+          <button class="btn primary" id="raiseConfirm">加注</button>
+          <button class="btn danger" id="raiseAllIn">ALL IN</button>
+          <button class="btn raise-cancel" id="raiseCancel" aria-label="取消加注" title="取消加注">×</button>
+        </div>
       </div>
       <div class="raise-hint" id="raiseHint" hidden></div>
-      <div class="wait" id="waitLabel"></div>
     </div>
   </div>
 </div>
@@ -191,8 +206,14 @@
     <div class="chip-rows" id="chipRows"></div>
     <p class="chip-notice" id="chipNotice" hidden></p>
     <label class="fld"><span>金额</span>
-      <input id="chipAmount" class="field" type="number" min="1" placeholder="买入/卖出金额">
+      <input id="chipAmount" class="field" type="number" min="1" inputmode="numeric" placeholder="买入/卖出金额">
     </label>
+    <div class="chip-quick" id="chipQuick" aria-label="快捷买入金额">
+      <button class="btn outlined" data-chip="min">最低买入</button>
+      <button class="btn outlined" data-chip="bb">100 BB</button>
+      <button class="btn outlined" data-chip="cap">补至上限</button>
+    </div>
+    <p class="chip-limit" id="chipLimit"></p>
     <div class="dlg-row">
       <button class="btn text" id="chipClose">关闭</button>
       <button class="btn outlined" id="chipOut">卖出(默认全部)</button>
@@ -289,6 +310,18 @@
     <div class="dlg-row">
       <button class="btn text" id="endCancel">取消</button>
       <button class="btn danger" id="endConfirm">确认结束</button>
+    </div>
+  </div>
+</div>
+
+<!-- 离开牌桌确认 -->
+<div class="dlg-mask" id="leaveMask" hidden>
+  <div class="dlg dlg-sm">
+    <h2>离开牌桌?</h2>
+    <p class="dlg-sub">离开后会自动卖出剩余筹码并释放座位;若本手仍在进行,将先弃牌并在结算后离开。</p>
+    <div class="dlg-row">
+      <button class="btn text" id="leaveCancel">取消</button>
+      <button class="btn danger" id="leaveConfirm">确认离开</button>
     </div>
   </div>
 </div>

@@ -37,10 +37,11 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.path.join(ROOT, "web")
 BETA_DIR = os.path.join(ROOT, "data", "beta")
 FLASK = "http://127.0.0.1:8787"
-BETA_VERSION = "2.0.0-betaK"
+BETA_VERSION = "2.0.0-betaL"
 TURN_SECONDS = 30
 SHOW_SECONDS = 5
 AUTO_NEXT_SECONDS = 5.5
+DISCONNECT_GRACE_SECONDS = 8.0
 
 os.makedirs(BETA_DIR, exist_ok=True)
 
@@ -262,6 +263,8 @@ class Room:
         self.last_shown: dict[int, list[str]] = {}
         self.away: set[int] = set()
         self.pending_leave: set[int] = set()
+        self.disconnect_tasks: dict[int, asyncio.Task] = {}
+        self.disconnect_away: set[int] = set()
         self.last_show_button = 0
         self.show_deadline = 0.0
         self.rit_common_len = 0
@@ -311,17 +314,24 @@ class Room:
         conn.pid = pid
         conn.room = self
         self.conns[pid] = conn
+        self._cancel_disconnect(pid)
         p = self.table.players[pid]
-        if p.stack > 0:
+        if pid in self.disconnect_away:
+            self.disconnect_away.discard(pid)
+            self.away.discard(pid)
+        if p.stack > 0 and pid not in self.away:
             p.sitting_out = False
         # 未开桌时随时按昨日盈亏重排;开桌后只补空位
         if self.session == "waiting" and self.hand is None:
             self.reseat_auto()
+        elif self.session == "running" and self.hand is None:
+            # 断开期间自动开桌可能因人数不足失败;重连后重新排下一手
+            self._schedule_next()
         beta_event("table_join", table=self.id, pid=pid, name=p.name,
                    identity=p.identity, session=self.session)
 
     def leave(self, conn: Conn) -> None:
-        """离开牌桌:当前手自动弃牌,座位保留并轮空(重进可恢复)。"""
+        """WS 断开:保留座位;手牌中给短暂重连时间,超时再按暂离处理。"""
         pid = conn.pid
         if pid is None:
             return
@@ -330,29 +340,41 @@ class Room:
             self.conns.pop(pid, None)
             p = self.table.players.get(pid)
             if p is not None:
-                p.sitting_out = True
-            self._auto_fold(pid)
+                hp = self.hand.players.get(pid) if self.hand else None
+                in_live_hand = bool(self.hand and self.hand.state in ("betting", "rit")
+                                    and hp is not None and not hp.folded)
+                if not in_live_hand:
+                    # 牌局间隙/已弃牌:直接轮空,避免下一手发给离线玩家
+                    p.sitting_out = True
+                elif pid not in self.away:
+                    self._cancel_disconnect(pid)
+                    self.disconnect_tasks[pid] = asyncio.create_task(
+                        self._disconnect_later(pid))
             beta_event("table_leave", table=self.id, pid=pid,
                        name=(p.name if p else ""), session=self.session)
         conn.room = None
         conn.pid = None
 
-    def _auto_fold(self, pid: int) -> None:
-        hand = self.hand
-        if hand is None or pid not in hand.players:
-            return
-        hp = hand.players[pid]
-        if hp.folded:
-            return
+    def _cancel_disconnect(self, pid: int) -> None:
+        task = self.disconnect_tasks.pop(pid, None)
+        if task:
+            task.cancel()
+
+    async def _disconnect_later(self, pid: int) -> None:
+        task = asyncio.current_task()
         try:
-            if hand.state == "betting" and hand.action_on == pid:
-                hand.act(pid, "fold")
-                asyncio.get_event_loop().create_task(self.after_action())
-            elif hand.state == "rit" and hp.rit_choice is None:
-                hand.set_rit(pid, False)
-                asyncio.get_event_loop().create_task(self.after_action())
-        except Exception:                              # noqa: BLE001
+            await asyncio.sleep(DISCONNECT_GRACE_SECONDS)
+            if pid in self.conns or pid not in self.table.players:
+                return
+            self.disconnect_away.add(pid)
+            await self.set_away(pid, True)
+            beta_event("disconnect_away", table=self.id, pid=pid)
+            await self.broadcast()
+        except asyncio.CancelledError:
             pass
+        finally:
+            if self.disconnect_tasks.get(pid) is task:
+                self.disconnect_tasks.pop(pid, None)
 
     # ---------- 视图 ----------
     def _view(self, pid: int) -> dict:
@@ -672,6 +694,10 @@ class Room:
         except Exception:                      # noqa: BLE001
             pass
         self.hand = None
+        # 已经离线的玩家不再进入下一手;重连时 join 会恢复
+        for pid, p in self.table.players.items():
+            if pid not in self.conns:
+                p.sitting_out = True
         # 离桌玩家在本手结算后自动卖码并移除
         for pid in list(self.pending_leave):
             self._remove_player(pid)
@@ -821,6 +847,9 @@ class Room:
             raise HandError("请等待本手结束再结束游戏")
         self._cancel_auto()
         self._cancel_turn_timer()
+        for pid in list(self.disconnect_tasks):
+            self._cancel_disconnect(pid)
+        self.disconnect_away.clear()
         rows = self.table.settlement(cash_out=True)
         settlement = [{"pid": pid, **row} for pid, row in rows.items()]
         beta_event("game_end", table=self.id, settlement=settlement,
@@ -864,12 +893,19 @@ class Room:
                     await self.after_action()
             beta_event("away", table=self.id, pid=pid, on=True)
         else:
+            self._cancel_disconnect(pid)
+            self.disconnect_away.discard(pid)
             self.away.discard(pid)
             if p.stack > 0:
                 p.sitting_out = False
             beta_event("away", table=self.id, pid=pid, on=False)
+        if self.hand is None:
+            # 暂离/回座都会改变可开局人数,重新计算下一手
+            self._schedule_next()
 
     def _remove_player(self, pid: int) -> None:
+        self._cancel_disconnect(pid)
+        self.disconnect_away.discard(pid)
         p = self.table.players.get(pid)
         name = p.name if p else ""
         if p is not None:
@@ -893,6 +929,8 @@ class Room:
         pid = conn.pid
         if pid is None:
             return
+        self._cancel_disconnect(pid)
+        self.disconnect_away.discard(pid)
         in_hand = self.hand is not None and pid in self.hand.players
         if in_hand:
             hp = self.hand.players[pid]
