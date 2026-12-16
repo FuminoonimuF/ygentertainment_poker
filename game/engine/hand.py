@@ -67,6 +67,7 @@ class Hand:
         self.deck_ptr = 0
         self.board: list = []
         self.board2: list | None = None
+        self.rit_common_len = 0      # 跑马确认前已经发出的公共牌数(确认前不再发新牌)
         self.street = -1
         self.current_bet = 0
         self.min_raise = bb
@@ -261,6 +262,11 @@ class Hand:
         if self.street >= 3:
             self._begin_showdown()
             return
+        # 无人或仅一人还能下注 → 先询问跑马,确认前不发出任何新公共牌
+        can_act = [p for p in self.active() if not p.all_in and p.stack > 0]
+        if len(can_act) <= 1:
+            self._pond_all_in()
+            return
         # 进入下一条街
         self.street += 1
         deal_n = 3 if self.street == 1 else 1
@@ -272,19 +278,15 @@ class Hand:
             p.acted = False
         self.current_bet = 0
         self.min_raise = self.last_full_raise = self.bb
-        can_act = [p for p in self.active() if not p.all_in]
-        if len(can_act) <= 1:
-            # 无人或仅一人可行动 → 无后续下注,进入发牌/跑马
-            self._pond_all_in()
-            return
         self.action_on = self._next_seat(self.button_seat, lambda p: (not p.folded and not p.all_in and p.stack > 0))
         # 若 action_on 恰好是唯一可行动的一人,补位
         if self.action_on is None:
             self._pond_all_in()
 
     def _pond_all_in(self):
-        """无人可继续下注:按房主设置的跑马模式发牌后摊牌。"""
-        if self.board and len(self.active()) >= 2 and len(self.board) < 5:
+        """无人可继续下注:确认跑马方式后再发剩余公共牌并摊牌。"""
+        if len(self.active()) >= 2 and len(self.board) < 5:
+            self.rit_common_len = len(self.board)
             if self.rit_mode == "ask":
                 self.state = "rit"
                 for p in self.active():

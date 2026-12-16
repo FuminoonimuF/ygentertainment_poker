@@ -372,7 +372,15 @@
       if (p.hole.length && reveal) {
         hole = `<div class="hole">` + p.hole.map((c) => cardHtml(c, true)).join("") + `</div>`;
       }
-      const holeHtml = hole ? `<div class="hole-wrap">${hole}</div>` : "";
+      const myTypes = reveal
+        ? ((REC && REC.showdown_hands) || []).filter((h) => h.pid === p.pid) : [];
+      const multiRun = myTypes.some((h) => h.run === 2);
+      const typesHtml = myTypes.length
+        ? `<div class="hand-types">${myTypes.map((h) =>
+          `<span class="ht">${multiRun ? `#${h.run || 1} ` : ""}${escapeHtml(h.cat)}</span>`
+        ).join("")}</div>` : "";
+      const holeHtml = (hole || typesHtml)
+        ? `<div class="hole-wrap">${hole}${typesHtml}</div>` : "";
       el.classList.toggle("has-cards", p.hole.length > 0);
       const av = escapeHtml((p.name || "?").slice(0, 1).toUpperCase());
       el.innerHTML =
@@ -430,18 +438,37 @@
         `${fmt(p.bet)}</span>`;
     }).join("");
 
-    // 公共牌(跑马分两行)
+    // 公共牌:跑马时公共部分保持不动,两轮新增牌分列右侧上/下
     const boardEl = $("#rpBoard");
+    const extraEl = $("#rpExtra");
+    const rpFelt = boardEl.closest(".felt");
+    if (rpFelt) rpFelt.classList.toggle("rit-mode", !!(f.board2 && f.board2.length));
+    const common = Math.max(0, Math.min(Number(H.rit_common_len) || 0,
+      f.board.length, (f.board2 || []).length));
     let boardHtml = "";
     if (f.board2 && f.board2.length) {
-      boardEl.classList.add("two-runs");
-      boardHtml = '<div class="run-row">' +
-        f.board.map((c) => cardHtml(c, false)).join("") +
-        '</div><div class="run-row">' +
-        f.board2.map((c) => cardHtml(c, false)).join("") + "</div>";
+      if (common > 0) {
+        boardEl.classList.remove("two-runs");
+        boardHtml = f.board.slice(0, common).map((c) => cardHtml(c, false)).join("");
+        $("#rpRun1").innerHTML = f.board.slice(common)
+          .map((c) => cardHtml(c, false)).join("");
+        $("#rpRun2").innerHTML = f.board2.slice(common)
+          .map((c) => cardHtml(c, false)).join("");
+        extraEl.hidden = false;
+      } else {
+        boardEl.classList.add("two-runs");
+        boardHtml = '<div class="run-row">' +
+          f.board.map((c) => cardHtml(c, false)).join("") +
+          '</div><div class="run-row">' +
+          f.board2.map((c) => cardHtml(c, false)).join("") + "</div>";
+        extraEl.hidden = true;
+      }
     } else {
       boardEl.classList.remove("two-runs");
       boardHtml = f.board.map((c) => cardHtml(c, false)).join("");
+      extraEl.hidden = true;
+      $("#rpRun1").innerHTML = "";
+      $("#rpRun2").innerHTML = "";
     }
     boardEl.innerHTML = boardHtml;
     $("#rpNote").textContent = f.street ? streetName(f.street) : "";
@@ -454,16 +481,6 @@
     } else {
       result.hidden = true;
     }
-    const shBox = $("#rpShowdown");
-    const showdown = (REC && REC.showdown_hands) || [];
-    if (f.resultText && showdown.length) {
-      shBox.innerHTML = showdown.map((h) =>
-        `<span>${escapeHtml(h.name)} <b>${escapeHtml(h.cat)}</b></span>`).join("");
-      shBox.hidden = false;
-    } else {
-      shBox.hidden = true;
-    }
-
     $("#rpLog").innerHTML = `<span class="street">${escapeHtml(streetName(f.street))}</span>` +
       " " + escapeHtml(f.label || "");
     $("#rpSlider").max = String(Math.max(0, frames.length - 1));

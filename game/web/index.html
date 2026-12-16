@@ -79,16 +79,29 @@
       <div class="felt-cloth" id="feltCloth"></div>
       <div class="pot" id="potLabel"></div>
       <div class="board" id="board"></div>
+      <div class="rit-extra" id="ritExtra" hidden>
+        <div class="rit-run" id="ritRun1"></div>
+        <div class="rit-run" id="ritRun2"></div>
+      </div>
       <div class="board-note" id="boardNote"></div>
+      <div class="rit-bar" id="ritBar" hidden>
+        <div class="rit-copy">
+          <span class="rit-question" id="ritText">跑马:是否发两次?</span>
+          <span class="rit-status" id="ritStatus"></span>
+        </div>
+        <div class="rit-actions">
+          <button class="btn text rit-btn" id="ritNo">只发一次</button>
+          <button class="btn primary rit-btn" id="ritYes">发两次</button>
+        </div>
+      </div>
       <div class="result" id="resultBanner" hidden></div>
-      <div class="showdown-hands" id="showdownHands" hidden></div>
     </div>
     <div class="bets" id="bets"></div>
     <div class="seats" id="seats"></div>
   </div>
 
   <div class="bottom-area">
-    <div class="logbar" id="logBar"></div>
+    <div class="logbar" id="logBar" title="点击放大/收起日志"></div>
 
     <div class="actionbar" id="actionBar">
       <div class="act-buttons">
@@ -96,7 +109,11 @@
         <button class="btn act" id="actCheck">过牌</button>
         <button class="btn act" id="actCall">跟注</button>
         <button class="btn act primary" id="actRaise">加注</button>
-        <button class="btn act show-act" id="actShow" hidden>Show</button>
+        <div class="show-group" id="showGroup" hidden>
+          <button class="btn show-btn show-two" id="showBoth">Show</button>
+          <button class="btn show-btn show-one" id="showLeft"></button>
+          <button class="btn show-btn show-one" id="showRight"></button>
+        </div>
       </div>
       <div class="raise-wrap" id="raiseWrap" hidden>
         <input type="range" id="raiseSlider" min="0" max="100" value="0">
@@ -166,23 +183,13 @@
   </div>
 </div>
 
-<!-- Show 底牌 -->
-<div class="dlg-mask" id="showMask" hidden>
-  <div class="dlg dlg-sm">
-    <h2>Show 一张底牌</h2>
-    <p class="dlg-sub" id="showHint">选择要亮出的牌(本手结束 5 秒内有效)</p>
-    <div class="show-cards" id="showCards"></div>
-    <div class="dlg-row">
-      <button class="btn text" id="showClose">取消</button>
-    </div>
-  </div>
-</div>
-
 <!-- 筹码面板 -->
 <div class="dlg-mask" id="chipMask" hidden>
   <div class="dlg">
     <h2>我的筹码</h2>
+    <div class="chip-big" id="chipBig"></div>
     <div class="chip-rows" id="chipRows"></div>
+    <p class="chip-notice" id="chipNotice" hidden></p>
     <label class="fld"><span>金额</span>
       <input id="chipAmount" class="field" type="number" min="1" placeholder="买入/卖出金额">
     </label>
@@ -253,6 +260,9 @@
       <label class="fld"><span>行动倒计时(秒)</span>
         <input id="cfgTurn" class="field" type="number" min="10" max="180" step="5">
       </label>
+      <label class="fld"><span>Show / 两手牌间隔(秒)</span>
+        <input id="cfgShow" class="field" type="number" min="5" max="30" step="1">
+      </label>
       <div class="dlg-row">
         <button class="btn outlined" id="adminPause">暂停游戏</button>
         <button class="btn outlined" id="adminSeating">按昨日盈亏排座</button>
@@ -279,19 +289,6 @@
     <div class="dlg-row">
       <button class="btn text" id="endCancel">取消</button>
       <button class="btn danger" id="endConfirm">确认结束</button>
-    </div>
-  </div>
-</div>
-
-<!-- 跑马确认 -->
-<div class="dlg-mask" id="ritMask" hidden>
-  <div class="dlg dlg-sm">
-    <h2>跑马:是否发两次?</h2>
-    <p class="dlg-sub">全下后未发完公共牌。双方都同意才会发两次(每轮各分一半底池)。</p>
-    <div class="rit-status" id="ritStatus"></div>
-    <div class="dlg-row">
-      <button class="btn outlined" id="ritNo">只发一次</button>
-      <button class="btn primary" id="ritYes">同意发两次</button>
     </div>
   </div>
 </div>

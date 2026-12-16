@@ -271,7 +271,6 @@ body {
 .seat .hole .card { transform-origin: 50% 100%; }
 .seat .hole .card:nth-child(1) { transform: rotate(-7deg) translateX(3px); margin-right: -5px; }
 .seat .hole .card:nth-child(2) { transform: rotate(7deg) translateX(-3px); margin-left: -5px; }
-.seat.actor .av { box-shadow: 0 0 0 2px #122117, 0 0 0 4px var(--primary); }
 .seat.actor .plate { border-color: var(--primary); box-shadow: 0 0 12px rgba(47,174,102,.55); }
 .seat.winner .plate { border-color: var(--gold); box-shadow: 0 0 14px rgba(240,194,78,.6); }
 .seat.folded .pbox, .seat.folded .av { opacity: .5; }
@@ -282,11 +281,6 @@ body {
 .seat.me .nm { color: #fff; }
 .seat.me .plate { border-color: rgba(159,231,189,.65); }
 .seat.out { opacity: .55; }
-.seat .timer {
-  position: absolute; left: 50%; transform: translateX(-50%); top: -13px;
-  font-size: 10px; color: var(--primary-b);
-  background: rgba(0,0,0,.6); border-radius: 999px; padding: 0 5px;
-}
 .seat .badge {
   position: absolute; left: 50%; top: -9px; transform: translateX(-50%);
   z-index: 6; font-size: 9.5px; border-radius: 999px;
@@ -310,8 +304,9 @@ body {
   font-size: 11.5px; color: #c7c7cc; padding: 5px 12px;
   background: #1d1d1f; border-top: 1px solid #2e2e32;
   max-height: 82px; overflow-y: auto; white-space: normal;
-  line-height: 1.55; overscroll-behavior: contain;
+  line-height: 1.55; overscroll-behavior: contain; cursor: pointer;
 }
+.logbar.expanded { max-height: 42vh; }
 .logbar .lg { padding: 1px 0; }
 .logbar .lg-street { color: var(--primary-b); font-weight: 700; margin-top: 2px; }
 .logbar .lg-blind { color: #9a9aa2; }
@@ -409,7 +404,7 @@ body {
   .card .cs { font-size: 18px; }
   .card.mini { width: 30px; height: 42px; }
   .card.mini .cr { font-size: 13px; }
-  .card.mini .cs { font-size: 19px; }
+  .card.mini .cs { font-size: 11px; }
 }
 
 /* 矮横屏(手机横放):收紧座位与牌面,保证牌桌和操作栏都完整 */
@@ -425,7 +420,7 @@ body {
   .card .cs { font-size: 15px; }
   .card.mini { width: 20px; height: 28px; border-radius: 4px; }
   .card.mini .cr { font-size: 9px; left: 2px; top: 0; }
-  .card.mini .cs { font-size: 13px; }
+  .card.mini .cs { font-size: 8px; }
   .pot { font-size: 12px; }
   .board-note { font-size: 9.5px; }
   .seat .dealer { width: 13px; height: 13px; font-size: 8px; }
@@ -483,6 +478,62 @@ body {
   .board.two-runs .run-row { gap: 3px; }
 }
 
+/* 跑马:公共牌保持不动,两轮新增牌分别叠在右侧上/下 */
+.rit-extra {
+  position: absolute; right: 3%; top: 50%;
+  transform: translateY(-50%); z-index: 5;
+  display: flex; flex-direction: column; gap: 7px;
+  pointer-events: none;
+}
+.rit-extra[hidden] { display: none !important; }
+.rit-run { display: flex; justify-content: flex-end; gap: 3px; min-height: 0; }
+.rit-run:empty { display: none; }
+.rit-run .card { width: 36px; height: 52px; }
+.rit-run .card .cr { font-size: 18px; }
+.rit-run .card .cs { font-size: 14px; }
+
+/* 跑马确认:贴在公共牌下方,不再居中弹窗 */
+.rit-bar {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 4px; max-width: 94%;
+  padding: 5px 9px; border-radius: 9px;
+  background: rgba(0,0,0,.55); color: #fff; font-size: 11px;
+  line-height: 1.35; text-align: center;
+}
+.rit-bar[hidden] { display: none !important; }
+.rit-copy {
+  display: flex; flex-wrap: wrap; align-items: baseline;
+  justify-content: center; gap: 2px 8px;
+}
+.rit-actions { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.rit-question { font-weight: 700; }
+.rit-status { color: #cfe9da; font-size: 10px; }
+.rit-bar .rit-btn { padding: 3px 9px !important; font-size: 10.5px !important; }
+.rit-bar .rit-btn[hidden] { display: none !important; }
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .rit-run .card { width: 30px; height: 42px; }
+  .rit-run .card .cr { font-size: 14px; }
+  .rit-run .card .cs { font-size: 11px; }
+  .rit-bar { font-size: 10px; }
+}
+
+/* 我的筹码:放大当前码量 */
+.chip-big {
+  display: flex; align-items: baseline; gap: 8px;
+  margin: 2px 0 8px; color: var(--ink2); font-size: 12px;
+}
+.chip-big b {
+  color: var(--gold); font-size: 30px; line-height: 1;
+  font-weight: 800; letter-spacing: .01em;
+}
+.chip-notice {
+  margin: 4px 0 0; padding: 6px 9px; border-radius: 8px;
+  background: rgba(240,194,78,.12); color: var(--gold);
+  font-size: 12px; font-weight: 700;
+}
+.chip-notice[hidden] { display: none !important; }
+
 /* ---------- 自定义桌布 ---------- */
 .felt { overflow: hidden; }
 .felt-cloth {
@@ -492,6 +543,17 @@ body {
   transition: opacity .15s ease;
 }
 .felt > *:not(.felt-cloth) { position: relative; z-index: 1; }
+.felt > .rit-extra {
+  position: absolute; right: 3%; top: 50%; left: auto;
+  transform: translateY(-50%); z-index: 5;
+  display: flex; flex-direction: column; gap: 7px;
+  pointer-events: none;
+}
+.felt.rit-mode .result {
+  position: absolute; left: 6%; top: calc(50% + 66px);
+  bottom: auto; transform: none; z-index: 7;
+  width: max-content; max-width: 56%; text-align: left;
+}
 .cfg-sec { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .cfg-sec:first-of-type { margin-top: 4px; border-top: 0; padding-top: 0; }
 .cfg-sec h3 { font-size: 13px; color: var(--ink2); margin: 0 0 8px; font-weight: 600; }
@@ -532,27 +594,32 @@ body {
 /* ---------- 精简座位 / Show / 牌型 / 横屏布局 ---------- */
 .board-note { display: none !important; }
 .seat-no { font-size: 9.5px; }
-.show-act {
-  flex: 0 0 44px !important; max-width: 44px;
-  padding: 8px 2px !important; font-size: 10px !important;
-  background: #3a3a3e; border-color: #55555c; color: #fff;
+/* Show:右下角三键紧贴;上=两张,下左/下右=单张;上键宽=下两键之和 */
+.show-group {
+  flex: 0 0 82px; display: grid; grid-template-columns: 1fr 1fr;
+  grid-auto-rows: min-content; gap: 2px; align-self: stretch;
 }
-.show-cards {
-  display: flex; gap: 18px; justify-content: center;
-  padding: 16px 8px 8px;
+.show-group[hidden] { display: none !important; }
+.show-btn {
+  padding: 1px !important; min-height: 0; border-radius: 6px;
+  font-size: 9.5px; line-height: 1.1; color: #fff;
+  background: #3a3a3e; border: 1px solid #5b5b63;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden; cursor: pointer;
 }
-.show-card {
-  background: none; border: 0; padding: 0; cursor: pointer;
+.show-btn:disabled { opacity: .38; cursor: default; }
+.show-two { grid-column: 1 / -1; min-height: 20px; }
+.show-one { min-height: 34px; }
+.show-btn .card { width: 22px; height: 30px; border-radius: 4px; }
+.show-btn .card .cr { font-size: 10px; left: 2px; top: 0; }
+.show-btn .card .cs { font-size: 8px; right: 2px; bottom: 2px; }
+.hand-types {
+  display: flex; flex-direction: column; align-items: center;
+  gap: 0; margin-top: 1px; font-size: 8.5px; line-height: 1.2;
+  color: var(--gold); font-weight: 700; white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0,0,0,.85);
 }
-.show-card .card { transform: scale(1.35); margin: 8px; }
-.showdown-hands {
-  display: flex; flex-wrap: wrap; gap: 4px 12px;
-  justify-content: center; max-width: 94%;
-  padding: 3px 10px; border-radius: 8px;
-  background: rgba(0,0,0,.32); color: #efeff4;
-  font-size: 11px; line-height: 1.5;
-}
-.showdown-hands b { color: var(--gold); font-weight: 700; }
+.hand-types .ht { display: block; }
 
 .bottom-area { display: flex; flex-direction: column; min-height: 0; }
 
@@ -568,7 +635,8 @@ body {
     gap: 4px; justify-content: center;
   }
   .act { padding: 6px 3px; font-size: 12px; }
-  .show-act { flex: 0 0 38px !important; max-width: 38px; font-size: 9.5px !important; }
+  .show-group { flex-basis: 68px; }
+  .show-btn .card { width: 18px; height: 24px; }
   .wait { font-size: 10px; }
   .raise-input { width: 52px; padding: 4px; font-size: 12px; }
   .raise-hint { font-size: 9.5px; }
@@ -582,7 +650,7 @@ body {
   .seat .st { font-size: 10.5px; }
   .card.mini { width: 20px; height: 28px; }
   .card.mini .cr { font-size: 9px; }
-  .card.mini .cs { font-size: 14px; }
+  .card.mini .cs { font-size: 8px; }
 }
 
 /* ---------- 横向玩家信息条:头像 | 名称/码量;信息列宽=头像直径 ---------- */
@@ -648,20 +716,22 @@ body {
   to   { transform: translateY(-9px); }
 }
 
-/* 倒计时:头像外圈进度环 + 秒数 */
-.seat .av { position: relative; }
-.seat.actor .av::after {
-  content: ""; position: absolute; inset: -4px; border-radius: 50%;
-  background: conic-gradient(var(--good) calc(var(--turn, 0) * 360deg),
-              rgba(255,255,255,.12) 0);
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 0);
-  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 0);
-  pointer-events: none;
+/* 行动倒计时:名牌旁圆形 loading,中间显示秒数 */
+.turn-timer {
+  position: absolute; top: 5px; right: -21px; width: 24px; height: 24px;
+  border-radius: 50%; z-index: 9; pointer-events: none;
+  display: flex; align-items: center; justify-content: center;
+  background: conic-gradient(var(--good) calc(var(--turn, 1) * 1turn),
+              rgba(255,255,255,.16) 0);
+  box-shadow: 0 2px 7px rgba(0,0,0,.45);
 }
-.seat .timer {
-  background: rgba(0,0,0,.65); border: 1px solid rgba(255,255,255,.15);
-  border-radius: 999px; padding: 0 5px; font-weight: 700;
+.turn-timer span {
+  width: 18px; height: 18px; border-radius: 50%; background: #1c1c1f;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-size: 9px; font-weight: 800; line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
+.seat.timer-left .turn-timer { right: auto; left: -21px; }
 
 /* 下注筹码更接近 PokerNow 的筹码叠 */
 .bet-chip {
@@ -779,22 +849,10 @@ body {
   font-size: 14px; line-height: 1;
 }
 
-/* 行动玩家:只让圆角矩形信息条外发光,并沿其边缘显示倒计时进度 */
-.seat.actor .av { box-shadow: none !important; }
-.seat.actor .av::after { display: none !important; }
+/* 行动玩家:只让圆角矩形信息条外发光 */
 .seat.actor .pbox {
   position: relative; border-color: var(--primary);
   box-shadow: 0 0 12px rgba(47,174,102,.6);
-}
-.seat.actor .pbox::after {
-  content: ""; position: absolute; inset: -3px; border-radius: 11px;
-  padding: 3px; box-sizing: border-box; pointer-events: none; z-index: 4;
-  background: conic-gradient(var(--good) calc(var(--turn, 0) * 1turn),
-              rgba(255,255,255,.14) 0);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  mask-composite: exclude;
 }
 
 /* 加注面板:一键 ALL IN */

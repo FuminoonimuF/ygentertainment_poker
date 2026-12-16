@@ -37,11 +37,10 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.path.join(ROOT, "web")
 BETA_DIR = os.path.join(ROOT, "data", "beta")
 FLASK = "http://127.0.0.1:8787"
-BETA_VERSION = "2.0.0-betaJ"
+BETA_VERSION = "2.0.0-betaK"
 TURN_SECONDS = 30
 SHOW_SECONDS = 5
 AUTO_NEXT_SECONDS = 5.5
-AUTO_NEXT_RIT_SECONDS = 8.0
 
 os.makedirs(BETA_DIR, exist_ok=True)
 
@@ -265,6 +264,7 @@ class Room:
         self.pending_leave: set[int] = set()
         self.last_show_button = 0
         self.show_deadline = 0.0
+        self.rit_common_len = 0
         self.last_was_rit = False
         self.auto_delay = AUTO_NEXT_SECONDS
         self.created_at = time.time()
@@ -277,6 +277,7 @@ class Room:
                 "buy_cap": self.settings.buy_cap, "min_buy": self.settings.min_buy,
                 "rit_mode": self.settings.rit_mode,
                 "turn_seconds": self.settings.turn_seconds,
+                "show_seconds": self.settings.show_seconds,
                 "max_seats": self.settings.max_seats}
 
     async def refresh_prev_day(self):
@@ -450,6 +451,7 @@ class Room:
             "legal": legal,
             "hand_state": hand.state if hand else "idle",
             "two_runs": bool(board2),
+            "rit_common_len": self.rit_common_len,
             "rit_pending": rit_pending,
             "show_choices": show_choices,
             "show_remaining": max(0.0, self.show_deadline - now) if in_show else 0,
@@ -525,14 +527,17 @@ class Room:
                   if p.seat is not None and p.stack > 0 and not p.sitting_out]
         if len(active) < 2:
             return
-        self.auto_delay = (AUTO_NEXT_RIT_SECONDS if self.last_was_rit
-                           else AUTO_NEXT_SECONDS)
+        # 跑马逐张翻牌需要更长时间,至少留 8 秒再开下一手
+        self.auto_delay = max(5.0, float(self.settings.show_seconds),
+                              8.0 if self.last_was_rit else 0.0)
         self.auto_task = asyncio.create_task(self._auto_next())
 
     async def _auto_next(self):
         try:
             await asyncio.sleep(self.auto_delay)
             if self.session == "running" and self.hand is None:
+                # 间隔结束:Show 窗口同时结束,随后开下一手
+                self.show_deadline = 0.0
                 try:
                     self.start_hand()
                 except HandError:
@@ -555,6 +560,7 @@ class Room:
         self.last_result = None
         self.last_action = None
         self.action_seq = 0
+        self.rit_common_len = 0
         self.last_was_rit = False
         self.last_text_log = []
         self.last_hole = {}
@@ -582,6 +588,7 @@ class Room:
             self.action_seq = len(hand.actions)
         if hand.state == "rit":
             self._cancel_turn_timer()
+            self.rit_common_len = len(hand.board)
             await self._maybe_bots_rit()
         elif hand.state == "betting":
             self._start_turn_timer()
@@ -595,9 +602,10 @@ class Room:
         if self.hand is None or self.hand.state != "done":
             return
         hand = self.hand
+        self.rit_common_len = int(getattr(hand, "rit_common_len", 0) or 0)
+        self.last_was_rit = bool(hand.board2)
         hist = self.table.commit_hand(hand)
         names = {p.pid: p.name for p in self.table.players.values()}
-        self.last_was_rit = bool(hand.board2)
         self.last_board = [f"{r}{s}" for r, s in hand.board]
         self.last_board2 = [f"{r}{s}" for r, s in (hand.board2 or [])]
         self.last_hole = {p.pid: [f"{r}{s}" for r, s in p.hole]
@@ -617,8 +625,17 @@ class Room:
                         "pid": p.pid,
                         "name": self.table.players[p.pid].name,
                         "cat": cat_name(best),
+                        "run": 1,
                     })
-        self.show_deadline = time.time() + SHOW_SECONDS
+                if hand.board2 and len(p.hole + hand.board2) >= 5:
+                    best2 = best7(p.hole + hand.board2)
+                    showdown_hands.append({
+                        "pid": p.pid,
+                        "name": self.table.players[p.pid].name,
+                        "cat": cat_name(best2),
+                        "run": 2,
+                    })
+        self.show_deadline = time.time() + max(5, int(self.settings.show_seconds))
         try:
             self.last_text_log = build_text_log(hist, names)
         except Exception:                      # noqa: BLE001
@@ -642,6 +659,7 @@ class Room:
         hist_log["shown"] = {str(pid): cards
                              for pid, cards in self.last_shown.items()}
         hist_log["showdown_hands"] = showdown_hands
+        hist_log["rit_common_len"] = self.rit_common_len
         try:
             _jsonl("hands", {"t": "hand", "table": self.id, "hand": hist_log,
                              "settings": self._settings_dict(),
@@ -740,7 +758,8 @@ class Room:
 
     # ---------- 房主操作 ----------
     def apply_config(self, bb: int | None, buy_cap: int | None,
-                     rit_mode: str | None, turn_seconds: int | None = None) -> None:
+                     rit_mode: str | None, turn_seconds: int | None = None,
+                     show_seconds: int | None = None) -> None:
         if self.hand and self.hand.state in ("betting", "rit"):
             raise HandError("对局进行中不可改设置")
         if bb:
@@ -754,6 +773,8 @@ class Room:
             self.settings.rit_enabled = rit_mode != "once"
         if turn_seconds:
             self.settings.turn_seconds = max(10, min(180, int(turn_seconds)))
+        if show_seconds:
+            self.settings.show_seconds = max(5, min(30, int(show_seconds)))
         beta_event("config", table=self.id, settings=self._settings_dict())
 
     def pause(self):
@@ -989,7 +1010,8 @@ class Room:
                 if not is_host:
                     raise HandError("仅房主可改设置")
                 self.apply_config(msg.get("bb"), msg.get("buy_cap"),
-                                  msg.get("rit_mode"), msg.get("turn_seconds"))
+                                  msg.get("rit_mode"), msg.get("turn_seconds"),
+                                  msg.get("show_seconds"))
             elif kind == "seating":
                 if not is_host:
                     raise HandError("仅房主可排座")

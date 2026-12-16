@@ -111,6 +111,43 @@ class TestHandFlow(unittest.TestCase):
         runs = {p["run"] for p in hist["pots"]}
         self.assertEqual(runs, {1, 2})
 
+    def test_rit_waits_for_confirmation_before_dealing(self):
+        # 翻前全下:确认跑马前不能提前发翻牌
+        players = [HandPlayer(pid=1, seat=1, stack=100),
+                   HandPlayer(pid=2, seat=2, stack=100)]
+        hand = Hand(players, button_seat=1, sb=50, bb=100, seed=99)
+        hand.start()
+        hand.act(hand.action_on, "call")
+        self.assertEqual(hand.state, "rit")
+        self.assertEqual(hand.board, [])
+        self.assertEqual(hand.rit_common_len, 0)
+        for p in hand.active():
+            hand.set_rit(p.pid, True)
+        self.assertEqual(len(hand.board), 5)
+        self.assertEqual(len(hand.board2), 5)
+
+    def test_rit_keeps_flop_and_only_deals_runout(self):
+        # 翻牌全下:已有三张公共牌不再重发,两轮都只补 turn/river
+        players = [HandPlayer(pid=1, seat=1, stack=400),
+                   HandPlayer(pid=2, seat=2, stack=400)]
+        hand = Hand(players, button_seat=1, sb=25, bb=50, seed=31)
+        hand.start()
+        hand.act(hand.action_on, "call")
+        hand.act(hand.action_on, "check")
+        self.assertEqual(len(hand.board), 3)
+        pid = hand.action_on
+        legal = hand.legal(pid)
+        hand.act(pid, "raise_to", legal["raise"]["max_to"])
+        hand.act(hand.action_on, "call")
+        self.assertEqual(hand.state, "rit")
+        self.assertEqual(len(hand.board), 3)
+        self.assertEqual(hand.rit_common_len, 3)
+        for p in hand.active():
+            hand.set_rit(p.pid, True)
+        self.assertEqual(len(hand.board), 5)
+        self.assertEqual(len(hand.board2), 5)
+        self.assertEqual(hand.board2[:3], hand.board[:3])
+
     def test_rit_mode_once(self):
         # 房主设置「发一次」:全下直接发一次,不询问
         players = [HandPlayer(pid=1, seat=1, stack=100),

@@ -20,6 +20,7 @@ class TableSettings:
     rit_enabled: bool = True   # 兼容旧字段: False 等价于 rit_mode="once"
     rit_mode: str = "ask"      # once=发一次 / twice=发两次 / ask=询问全下玩家
     turn_seconds: int = 30     # 行动倒计时(房主可设置)
+    show_seconds: int = 5      # 每手 Show / 两手牌之间的间隔(房主可设置)
     max_seats: int = 12
 
     @property
@@ -193,6 +194,7 @@ class Table:
                          "rit_enabled": self.settings.rit_enabled,
                          "rit_mode": self.settings.rit_mode,
                          "turn_seconds": self.settings.turn_seconds,
+                         "show_seconds": self.settings.show_seconds,
                          "max_seats": self.settings.max_seats},
             "seats": {str(s): pid for s, pid in sorted(self.seat_owner.items())},
             "players": [{"pid": p.pid, "name": p.name, "identity": p.identity,
