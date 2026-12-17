@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+import logging
 import os
 import random
 import secrets
@@ -36,6 +37,8 @@ from game.engine.hand import HandError
 from game.engine.table import Table, TableSettings
 from game.interactions import THROW_COOLDOWN_SECONDS, ThrowError, ThrowTracker
 from game.textlog import build_text_log, fmt_card
+
+log = logging.getLogger("ygepn.game")
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.path.join(ROOT, "web")
@@ -271,6 +274,10 @@ class Room:
         self.turn_deadline = 0.0
         self.bots: set[int] = set()
         self.bot_seq = 0
+        # 机器人行动任务与看门狗:任务异常/丢失时自动补一次,避免整桌停摆
+        self.bot_task: asyncio.Task | None = None
+        self.bot_task_pid: int | None = None
+        self.watchdog_task: asyncio.Task | None = None
         self.last_result: dict | None = None
         self.last_pot = 0
         self.last_action: dict | None = None
@@ -304,6 +311,14 @@ class Room:
         # 底池火箭:严格大于 20000 时每手最多放一次
         self.rocket_gate = RocketGate(POT_ROCKET_THRESHOLD)
         self.created_at = time.time()
+        # 看门狗:每 2 秒检查一次"轮到机器人但没人行动"的僵死状态
+        # 只在有事件循环时创建,避免在同步测试里留下未 await 的协程
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            loop = None
+        self.watchdog_task = (loop.create_task(self._bot_watchdog())
+                              if loop is not None else None)
         beta_event("table_create", table=tid, host=host_name,
                    host_key=host_key, settings=self._settings_dict())
 
@@ -663,17 +678,24 @@ class Room:
                 if time.time() >= self.turn_deadline:
                     pid = self.hand.action_on
                     if pid is not None:
-                        legal = self.hand.legal(pid)
-                        act = "check" if legal.get("check") else "fold"
                         try:
-                            self.hand.act(pid, act)
-                        except HandError:
-                            pass
-                        await self.after_action()
+                            legal = self.hand.legal(pid)
+                            act = "check" if legal.get("check") else "fold"
+                            try:
+                                self.hand.act(pid, act)
+                            except HandError:
+                                pass
+                            await self.after_action()
+                        except Exception:              # noqa: BLE001
+                            # 超时托管失败也必须继续推进,否则整桌停在这一手
+                            log.exception("turn timeout failed table=%s pid=%s",
+                                          self.id, pid)
                     return
                 await asyncio.sleep(0.5)
         except asyncio.CancelledError:
             pass
+        except Exception:                              # noqa: BLE001
+            log.exception("turn loop crashed table=%s", self.id)
 
     def _cancel_auto(self):
         if self.auto_task:
@@ -760,7 +782,11 @@ class Room:
         else:
             await self._finish_hand()
         # 开局与每次行动后检查底池火箭(严格大于阈值,每手一次)
-        await self._check_rocket()
+        try:
+            await self._check_rocket()
+        except Exception:                              # noqa: BLE001
+            # 庆祝特效失败绝不能影响牌局推进
+            log.exception("rocket check failed table=%s", self.id)
         await self.broadcast()
 
     def _apply_pending_chip(self):
@@ -930,7 +956,35 @@ class Room:
         pid = hand.action_on
         if pid not in self.bots:
             return
-        asyncio.create_task(self._bot_act(pid))
+        # 同一机器人同时只允许一个行动任务(避免重复行动/任务堆积)
+        if self.bot_task and not self.bot_task.done() and self.bot_task_pid == pid:
+            return
+        self.bot_task_pid = pid
+        self.bot_task = asyncio.create_task(self._bot_act(pid))
+
+    async def _bot_watchdog(self):
+        """兜底:轮到机器人却迟迟没有行动任务时补一次,防止整桌卡死。"""
+        try:
+            while True:
+                await asyncio.sleep(2.0)
+                hand = self.hand
+                if (hand is None or hand.state != "betting"
+                        or self.session != "running"):
+                    continue
+                pid = hand.action_on
+                if pid not in self.bots:
+                    continue
+                if self.bot_task and not self.bot_task.done():
+                    continue
+                log.warning("bot watchdog: reschedule bot pid=%s table=%s",
+                            pid, self.id)
+                beta_event("bot_watchdog", table=self.id, pid=pid)
+                self.bot_task_pid = pid
+                self.bot_task = asyncio.create_task(self._bot_act(pid))
+        except asyncio.CancelledError:
+            return
+        except Exception:                              # noqa: BLE001
+            log.exception("bot watchdog crashed table=%s", self.id)
 
     async def _bot_act(self, pid: int):
         try:
@@ -961,6 +1015,17 @@ class Room:
             pass
         except HandError:
             pass
+        except Exception:                              # noqa: BLE001
+            # 机器人任务异常不能让整桌停摆:记录后兜底弃牌
+            log.exception("bot act failed pid=%s table=%s", pid, self.id)
+            try:
+                if (self.hand is not None and self.hand.state == "betting"
+                        and self.hand.action_on == pid):
+                    self.hand.act(pid, "fold")
+                    await self.after_action()
+            except Exception:                          # noqa: BLE001
+                log.exception("bot fallback fold failed pid=%s table=%s",
+                              pid, self.id)
 
     async def _maybe_bots_rit(self):
         if (self.hand is None or self.hand.state != "rit"

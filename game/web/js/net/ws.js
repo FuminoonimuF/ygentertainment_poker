@@ -63,11 +63,14 @@ export function connect(name) {
         hooks.onSessionLost();
         return;
       }
-      if (!rt.STATE && rt.pendingTable &&
-          /牌桌不存在|已结束|牌桌已满/.test(d.msg)) {
+      // 牌桌已不存在(服务端重启/房主结束)/满员:清掉本地牌桌状态回主页,
+      // 否则会停在一张"永远不动"的旧牌桌上
+      if (/牌桌不存在|已结束/.test(d.msg) ||
+          (!rt.STATE && rt.pendingTable && /牌桌已满/.test(d.msg))) {
         rt.pendingTable = null;
         rt.currentTable = null;
         rt.inTable = false;
+        rt.STATE = null;
         setTableUrl(null);
         hooks.onNavigateLobby();
       }
