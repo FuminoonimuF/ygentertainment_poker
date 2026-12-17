@@ -1,0 +1,83 @@
+/* BetaN 点数字号 — 自 style.css 第 1220-1301 行拆出,保持原有级联顺序 */
+/* 参考页的牌面比例:更大的点数与右下花色 */
+.board .card .cr { font-size: 28px; left: 6px; top: 1px; }
+.board .card .cs { font-size: 26px; right: 5px; bottom: 2px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .board .card .cr { font-size: 24px; }
+  .board .card .cs { font-size: 22px; }
+}
+@media (max-width: 360px) {
+  .board .card .cr { font-size: 24px; }
+  .board .card .cs { font-size: 22px; }
+}
+@media (min-width: 900px) {
+  .board .card .cr { font-size: 32px; }
+  .board .card .cs { font-size: 29px; }
+}
+/* mini 覆写背景不能把牌背图案冲掉 */
+.card.mini.back {
+  background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.16) 0 2px, transparent 2px 8px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,.10) 0 2px, transparent 2px 8px),
+    linear-gradient(135deg, #db5a55 0%, #b93e3b 100%);
+  border: 2px solid #f2e9e9;
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,.28), 0 2px 8px rgba(0,0,0,.45);
+}
+/* 参考页的点数/花色字号:两者接近同高 */
+.board .card .cr { font-size: 30px; }
+.board .card .cs { font-size: 30px; right: 4px; bottom: 1px; }
+.card.mini .cs { font-size: 18px; }
+.seat.me .hole .card.mini .cs { font-size: 20px; }
+.seats.many .card.mini .cs { font-size: 14px; }
+.seats.many .seat.me .hole .card.mini .cs { font-size: 15px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .board .card .cr { font-size: 26px; }
+  .board .card .cs { font-size: 26px; }
+  .card.mini .cs { font-size: 15px; }
+  .seat.me .hole .card.mini .cs { font-size: 17px; }
+  .seats.many .card.mini .cs { font-size: 12px; }
+}
+@media (max-width: 360px) {
+  .board .card .cr { font-size: 26px; }
+  .board .card .cs { font-size: 26px; }
+  .card.mini .cs { font-size: 16px; }
+}
+@media (min-width: 900px) {
+  .board .card .cr { font-size: 34px; }
+  .board .card .cs { font-size: 34px; }
+}
+/* 跑马牌沿用同一套牌面字号,不能沿用旧版 18/14 的缩小规则 */
+.board.two-runs .card .cr { font-size: 30px; left: 6px; top: 1px; }
+.board.two-runs .card .cs { font-size: 30px; right: 4px; bottom: 1px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .board.two-runs .card .cr { font-size: 26px; left: 5px; }
+  .board.two-runs .card .cs { font-size: 26px; right: 4px; }
+}
+@media (max-width: 360px) {
+  .board.two-runs .card .cr { font-size: 26px; left: 5px; }
+  .board.two-runs .card .cs { font-size: 26px; right: 4px; }
+}
+@media (min-width: 900px) {
+  .board.two-runs .card .cr { font-size: 34px; left: 7px; }
+  .board.two-runs .card .cs { font-size: 34px; right: 6px; }
+}
+/* 矮横屏空间有限:公共牌保持参考比例,底牌收紧避免压住相邻铭牌 */
+@media (orientation: landscape) and (max-height: 520px) {
+  .card.mini { width: 28px; height: 34px; border-radius: 4px; }
+  .card.mini .cr { font-size: 13px; left: 2px; top: 0; }
+  .card.mini .cs { font-size: 11px; left: 2px; right: auto; bottom: 1px; }
+  .seat .hole { height: 37px; }
+  .seat .hole .card:nth-child(1) { margin-right: -7px; }
+  .seat .hole .card:nth-child(2) { margin-left: -7px; }
+  .seat.me .hole { height: 41px; }
+  .seat.me .hole .card.mini { width: 32px; height: 38px; }
+  .seat.me .hole .card.mini .cr { font-size: 15px; }
+  .seat.me .hole .card.mini .cs { font-size: 12px; }
+  .seats.many .card.mini { width: 26px; height: 32px; }
+  .seats.many .card.mini .cr { font-size: 12px; }
+  .seats.many .card.mini .cs { font-size: 10px; }
+  .seats.many .seat .hole { height: 35px; }
+  .seats.many .seat.me .hole { height: 39px; }
+  .seats.many .seat.me .hole .card.mini { width: 30px; height: 36px; }
+}
+

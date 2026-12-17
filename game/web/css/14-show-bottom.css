@@ -1,0 +1,63 @@
+/* Show/牌型/底栏 — 自 style.css 第 602-663 行拆出,保持原有级联顺序 */
+/* ---------- 精简座位 / Show / 牌型 / 横屏布局 ---------- */
+.board-note { display: none !important; }
+.seat-no { font-size: 9.5px; }
+/* Show:右下角三键紧贴;上=两张,下左/下右=单张;上键宽=下两键之和 */
+.show-group {
+  flex: 0 0 82px; display: grid; grid-template-columns: 1fr 1fr;
+  grid-auto-rows: min-content; gap: 2px; align-self: stretch;
+}
+.show-group[hidden] { display: none !important; }
+.show-btn {
+  padding: 1px !important; min-height: 0; border-radius: 6px;
+  font-size: 9.5px; line-height: 1.1; color: #fff;
+  background: #3a3a3e; border: 1px solid #5b5b63;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden; cursor: pointer;
+}
+.show-btn:disabled { opacity: .38; cursor: default; }
+.show-two { grid-column: 1 / -1; min-height: 20px; }
+.show-one { min-height: 34px; }
+.show-btn .card { width: 22px; height: 30px; border-radius: 4px; }
+.show-btn .card .cr { font-size: 10px; left: 2px; top: 0; }
+.show-btn .card .cs { font-size: 8px; right: 2px; bottom: 2px; }
+.hand-types {
+  display: flex; flex-direction: column; align-items: center;
+  gap: 0; margin-top: 1px; font-size: 8.5px; line-height: 1.2;
+  color: var(--gold); font-weight: 700; white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0,0,0,.85);
+}
+.hand-types .ht { display: block; }
+
+.bottom-area { display: flex; flex-direction: column; min-height: 0; }
+
+@media (orientation: landscape) {
+  .felt { width: 93%; height: 90%; border-radius: 44px; }
+  .bottom-area { flex-direction: row; align-items: stretch; }
+  .logbar {
+    flex: 1 1 58%; max-height: 78px; min-height: 0;
+    border-right: 1px solid #2e2e32;
+  }
+  .actionbar {
+    flex: 0 0 40%; padding: 4px 8px calc(6px + env(safe-area-inset-bottom));
+    gap: 4px; justify-content: center;
+  }
+  .act { padding: 6px 3px; font-size: 12px; }
+  .show-group { flex-basis: 68px; }
+  .show-btn .card { width: 18px; height: 24px; }
+  .wait { font-size: 10px; }
+  .raise-input { width: 52px; padding: 4px; font-size: 12px; }
+  .raise-hint { font-size: 9.5px; }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .felt { width: 94%; height: 92%; border-radius: 44px; }
+  .logbar { max-height: 78px; font-size: 10.5px; }
+  .seat .hole { height: 32px; }
+  .seat .av { width: 32px; height: 32px; font-size: 13px; }
+  .seat .st { font-size: 10.5px; }
+  .card.mini { width: 20px; height: 28px; }
+  .card.mini .cr { font-size: 9px; }
+  .card.mini .cs { font-size: 8px; }
+}
+

@@ -1,0 +1,17 @@
+/* 回放速度与触控 — 自 replayer.css 第 137-152 行拆出,保持原有级联顺序 */
+/* BetaL:回放速度控制与更大的触控区域 */
+.rp-buttons { align-items: center; }
+.rp-buttons .btn { min-height: 36px; }
+.rp-speed {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 3px;
+  color: var(--ink2); font-size: 10px;
+}
+.rp-speed select {
+  width: 54px; height: 34px; padding: 0 3px;
+  background: var(--surface2); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 7px; font-size: 11px;
+}
+@media (max-width: 520px) {
+  .rp-speed span { display: none; }
+  .rp-speed select { width: 48px; font-size: 10px; }
+}

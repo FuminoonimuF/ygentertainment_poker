@@ -1,0 +1,23 @@
+/* 牌桌控制条 — 自 style.css 第 853-874 行拆出,保持原有级联顺序 */
+/* 牌桌控制条:在桌布外,左上暂离/离开,右上房主开始/暂停/结束图标 */
+.table-controls {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 6px;
+  min-height: 32px; padding: 3px 8px;
+  background: #1d1d1f; border-bottom: 1px solid #2e2e32;
+}
+.tc-left, .tc-right { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+.table-controls .tbtn { padding: 4px 7px; font-size: 11px; }
+.table-controls .table-meta {
+  position: static; transform: none; margin: 0; padding: 0;
+  background: none; border-radius: 0; pointer-events: auto; z-index: auto;
+  flex: 1; min-width: 0; max-width: none;
+  display: flex; flex-direction: row; align-items: center;
+  justify-content: center; gap: 6px;
+}
+.table-controls .tid { max-width: 150px; }
+.icon-btn {
+  width: 30px; height: 27px; padding: 0 !important;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 14px; line-height: 1;
+}
+

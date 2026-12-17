@@ -1,0 +1,15 @@
+/* 本桌账本容器 — 自 style.css 第 772-785 行拆出,保持原有级联顺序 */
+/* ---------- 本桌账本 ---------- */
+.ledger-dlg { width: min(560px, 100%); }
+.ledger-scroll { max-height: 54vh; overflow-y: auto; margin-top: 2px; }
+.ledger-list { margin-top: 0; }
+
+/* 顶栏按钮不换行;手机端收紧,容纳 开始/结束/历史/账本/筹码/设置/离开 */
+.tbtn { white-space: nowrap; }
+@media (max-width: 560px) {
+  .tbtn { padding: 5px 6px; font-size: 11px; }
+}
+@media (max-width: 430px) {
+  .brand .beta-tag { display: none; }
+}
+

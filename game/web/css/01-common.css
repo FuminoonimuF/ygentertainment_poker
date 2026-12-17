@@ -1,0 +1,31 @@
+/* 通用按钮/字段/胶囊 — 自 style.css 第 42-71 行拆出,保持原有级联顺序 */
+/* ---------- 通用 ---------- */
+.field {
+  width: 100%; background: var(--surface2); border: 1px solid var(--line);
+  border-radius: 10px; color: var(--ink); padding: 10px 12px; font-size: 14px;
+  outline: none;
+}
+.field:focus { border-color: var(--primary); }
+.btn {
+  border: 1px solid var(--line); background: var(--surface2); color: var(--ink);
+  border-radius: 8px; padding: 9px 16px; font-size: 14px; cursor: pointer;
+  transition: background .15s, transform .08s;
+}
+.btn:active { transform: scale(.97); }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn.outlined { border-color: var(--primary); }
+.btn.text { border-color: transparent; }
+.btn.danger { background: #a83a34; border-color: #a83a34; color: #fff; }
+.btn.block { width: 100%; }
+.btn.big { padding: 14px 18px; font-size: 16px; font-weight: 700; }
+.btn:disabled { opacity: .38; cursor: not-allowed; }
+
+.pill {
+  display: inline-block; font-size: 10.5px; line-height: 1.6; border-radius: 999px;
+  padding: 0 8px; border: 1px solid var(--line); color: var(--ink2);
+  white-space: nowrap;
+}
+.pill.s-waiting { color: var(--gold); border-color: rgba(229,176,74,.6); }
+.pill.s-running { color: var(--good); border-color: rgba(127,209,133,.6); }
+.pill.s-paused { color: var(--bad); border-color: rgba(242,132,127,.6); }
+

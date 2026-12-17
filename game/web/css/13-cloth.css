@@ -1,0 +1,52 @@
+/* 自定义桌布 — 自 style.css 第 551-601 行拆出,保持原有级联顺序 */
+/* ---------- 自定义桌布 ---------- */
+.felt { overflow: hidden; }
+.felt-cloth {
+  position: absolute; inset: 0; border-radius: inherit;
+  background-size: cover; background-position: center;
+  pointer-events: none; opacity: 0;
+  transition: opacity .15s ease;
+}
+.felt > *:not(.felt-cloth) { position: relative; z-index: 1; }
+.felt.rit-mode .result {
+  position: absolute; left: 6%; top: calc(50% + 66px);
+  bottom: auto; transform: none; z-index: 7;
+  width: max-content; max-width: 56%; text-align: left;
+}
+.cfg-sec { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.cfg-sec:first-of-type { margin-top: 4px; border-top: 0; padding-top: 0; }
+.cfg-sec h3 { font-size: 13px; color: var(--ink2); margin: 0 0 8px; font-weight: 600; }
+.cloth-swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cloth-sw {
+  width: 38px; height: 38px; border-radius: 10px; cursor: pointer;
+  border: 2px solid rgba(255,255,255,.12); padding: 0;
+}
+.cloth-sw.none {
+  width: auto; padding: 0 12px; height: 34px; border-radius: 999px;
+  background: var(--surface2); color: var(--ink2); font: inherit; font-size: 11.5px;
+}
+.cloth-sw.active { border-color: #fff; box-shadow: 0 0 0 2px var(--primary); }
+.cloth-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.cloth-row .btn { padding: 7px 12px; font-size: 12px; }
+.cloth-op { margin-top: 8px; }
+.cloth-op input[type=range] { width: 100%; accent-color: var(--primary); }
+.cloth-op span b { color: var(--primary-b); margin-left: 4px; }
+
+/* 上传本地桌布:label 直接包裹 file input,兼容 Android WebView */
+.cloth-file-label {
+  position: relative; overflow: hidden; display: inline-flex;
+  align-items: center; justify-content: center; cursor: pointer;
+}
+.cloth-file-label input[type=file] {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  opacity: 0; cursor: pointer;
+}
+/* 自定义桌布:灰黑底、无边框;透明度 100% 时即为此底色 */
+.felt.custom-cloth {
+  background: #202024;
+  border: 0;
+  border-radius: 40px;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.04),
+              0 10px 28px rgba(0,0,0,.42);
+}
+

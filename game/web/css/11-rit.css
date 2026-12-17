@@ -1,0 +1,73 @@
+/* 两轮跑马/rit 确认条 — 自 style.css 第 463-534 行拆出,保持原有级联顺序 */
+/* 空底池不显示胶囊 */
+.pot:empty { display: none; }
+
+/* 跑马两轮:分两行并缩小牌面,避免与座位重叠 */
+.board .run-row {
+  display: flex; align-items: center; justify-content: center;
+  gap: 4px; width: 100%;
+}
+.board.two-runs { flex-direction: column; gap: 4px; }
+.board.two-runs .card { width: 36px; height: 52px; border-radius: 5px; }
+.board.two-runs .card .cr { font-size: 18px; left: 3px; top: 1px; }
+.board.two-runs .card .cs { font-size: 14px; }
+.run-tag {
+  width: 15px; height: 15px; border-radius: 50%;
+  background: rgba(0,0,0,.35); color: rgba(255,255,255,.85);
+  font-size: 9px; line-height: 15px; text-align: center; flex: 0 0 auto;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .board.two-runs .card { width: 30px; height: 42px; }
+  .board.two-runs .card .cr { font-size: 9px; }
+  .board.two-runs .card .cs { font-size: 15px; }
+  .board.two-runs .run-row { gap: 3px; }
+}
+
+/* 跑马:公共牌保持不动,两轮新增牌贴在其右侧上下叠放,
+   先发上层再发下层,后发的下层压住上层(与公共牌同款牌面) */
+.rit-extra {
+  position: absolute; left: calc(100% + 10px); top: 50%;
+  transform: translateY(-50%); z-index: 5;
+  display: flex; flex-direction: column; align-items: flex-start;
+  pointer-events: none;
+}
+.rit-extra[hidden] { display: none !important; }
+.rit-run {
+  display: flex; justify-content: flex-start; gap: 3px;
+  min-height: 52px; position: relative;
+}
+.rit-run.run1 { z-index: 1; }
+.rit-run.run2 { z-index: 2; margin-top: -26px; }
+.rit-run:empty { visibility: hidden; }
+.board .rit-extra .rit-run .card { width: 36px; height: 52px; }
+.board .rit-extra .rit-run .card .cr { font-size: 18px; }
+.board .rit-extra .rit-run .card .cs { font-size: 14px; }
+
+/* 跑马确认:贴在公共牌下方,不再居中弹窗 */
+.rit-bar {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 4px; max-width: 94%;
+  padding: 5px 9px; border-radius: 9px;
+  background: rgba(0,0,0,.55); color: #fff; font-size: 11px;
+  line-height: 1.35; text-align: center;
+}
+.rit-bar[hidden] { display: none !important; }
+.rit-copy {
+  display: flex; flex-wrap: wrap; align-items: baseline;
+  justify-content: center; gap: 2px 8px;
+}
+.rit-actions { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.rit-question { font-weight: 700; }
+.rit-status { color: #cfe9da; font-size: 10px; }
+.rit-bar .rit-btn { padding: 3px 9px !important; font-size: 10.5px !important; }
+.rit-bar .rit-btn[hidden] { display: none !important; }
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .rit-run { min-height: 42px; }
+  .rit-run.run2 { margin-top: -21px; }
+  .board .rit-extra .rit-run .card { width: 30px; height: 42px; }
+  .board .rit-extra .rit-run .card .cr { font-size: 14px; }
+  .board .rit-extra .rit-run .card .cs { font-size: 11px; }
+  .rit-bar { font-size: 10px; }
+}
+

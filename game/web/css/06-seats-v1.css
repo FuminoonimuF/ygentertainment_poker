@@ -1,0 +1,87 @@
+/* 旧版座位/下注/状态 — 自 style.css 第 222-307 行拆出,保持原有级联顺序 */
+/* 座位(固定 1..10 号,空座占位) */
+.seats { position: absolute; inset: 0; pointer-events: none; }
+.seat {
+  position: absolute; transform: translate(-50%, -50%) scale(var(--ui, 1));
+  width: 70px; pointer-events: auto; text-align: center;
+  transition: top .25s ease, left .25s ease, transform .2s ease;
+}
+.seat .plate {
+  width: 100%; margin: 2px auto 0; padding: 2px 5px 3px;
+  background: #2b2b2e; border: 1px solid #3d3d43; border-radius: 7px;
+  box-shadow: 0 2px 7px rgba(0,0,0,.45);
+}
+.seat.empty .plate { background: rgba(0,0,0,.18); border-style: dashed; border-color: rgba(255,255,255,.18); }
+.seat .seat-no {
+  position: absolute; left: -8px; top: -6px; z-index: 6;
+  min-width: 15px; height: 15px; border-radius: 50%;
+  background: rgba(0,0,0,.72); border: 1px solid var(--line);
+  color: var(--ink2); font-size: 9px; line-height: 13px; text-align: center;
+}
+.seat .av {
+  width: 42px; height: 42px; border-radius: 50%; margin: 0 auto;
+  background: #244d7c; color: #d3e3fd; font-weight: 700; font-size: 14px;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+  border: 2px solid var(--line); position: relative;
+}
+.seat .av img { width: 100%; height: 100%; object-fit: cover; }
+.seat .av { font-size: 16px; }
+.seat.empty .av {
+  background: rgba(0,0,0,.15); border: 1.5px dashed rgba(255,255,255,.28);
+  color: rgba(255,255,255,.45); font-size: 15px; font-weight: 400;
+}
+.seat.empty .nm { color: rgba(255,255,255,.5); }
+.seat .nm {
+  font-size: 10px; color: var(--ink); margin-top: 0;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  line-height: 1.35;
+}
+.seat .nm .off { font-style: normal; font-size: 8.5px; color: var(--bad); margin-left: 2px; }
+.seat .st { font-size: 12.5px; color: #fff; font-weight: 800; line-height: 1.25; }
+.bets { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.bet-chip {
+  position: absolute; transform: translate(-50%, -50%) scale(var(--ui, 1));
+  display: flex; align-items: center; gap: 4px;
+  font-size: 11px; font-weight: 700; color: #fff;
+  background: rgba(0,0,0,.58); border: 1px solid rgba(229,176,74,.55);
+  border-radius: 999px; padding: 1px 8px; white-space: nowrap;
+}
+.bet-chip::before {
+  content: ""; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--gold); box-shadow: 0 0 4px rgba(229,176,74,.7);
+}
+.seat .hole {
+  display: flex; justify-content: center; margin-top: 2px;
+  height: 44px; align-items: flex-start;
+}
+.seat .hole .card { transform-origin: 50% 100%; }
+.seat .hole .card:nth-child(1) { transform: rotate(-7deg) translateX(3px); margin-right: -5px; }
+.seat .hole .card:nth-child(2) { transform: rotate(7deg) translateX(-3px); margin-left: -5px; }
+.seat.actor .plate { border-color: var(--primary); box-shadow: 0 0 12px rgba(47,174,102,.55); }
+.seat.winner .plate { border-color: var(--gold); box-shadow: 0 0 14px rgba(240,194,78,.6); }
+.seat.folded .pbox, .seat.folded .av { opacity: .5; }
+.seat.folded { opacity: 1; }
+.seat.folded.has-cards .hole { opacity: 1; }
+.seat.folded:not(.has-cards) .hole { display: none; }
+.seat.allin .st { color: var(--bad); }
+.seat.me .nm { color: #fff; }
+.seat.me .plate { border-color: rgba(159,231,189,.65); }
+.seat.out { opacity: .55; }
+.seat .badge {
+  position: absolute; left: 50%; top: -9px; transform: translateX(-50%);
+  z-index: 6; font-size: 9.5px; border-radius: 999px;
+  padding: 1px 7px; background: #e53935; color: #fff; font-weight: 800;
+  box-shadow: 0 0 10px rgba(229,57,53,.75); white-space: nowrap;
+}
+.seat.allin .plate { border-color: #e53935; }
+.seat.allin .av {
+  box-shadow: 0 0 0 2px #2b0b0b, 0 0 0 4px #e53935,
+              0 0 16px rgba(229,57,53,.8) !important;
+}
+.seat .dealer {
+  position: absolute; right: -2px; top: -3px; width: 18px; height: 18px; z-index: 6;
+  border-radius: 50%; background: #fff; color: #111; font-size: 10px;
+  font-weight: 800; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 1px 4px rgba(0,0,0,.5);
+}
+

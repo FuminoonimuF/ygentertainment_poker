@@ -1,0 +1,20 @@
+/* 行动高亮/ALL-IN — 自 style.css 第 875-893 行拆出,保持原有级联顺序 */
+/* 行动玩家:只让圆角矩形信息条外发光 */
+.seat.actor .pbox {
+  position: relative; border-color: var(--primary);
+  box-shadow: 0 0 12px rgba(47,174,102,.6);
+}
+
+/* 加注面板:一键 ALL IN */
+.raise-wrap .btn { padding: 7px 8px; font-size: 12px; white-space: nowrap; }
+.raise-wrap .raise-input { width: 62px; }
+@media (max-width: 400px) {
+  .raise-wrap { flex-wrap: wrap; }
+  .raise-wrap input[type=range] { flex-basis: 100%; }
+}
+
+.icon-btn svg { width: 15px; height: 15px; fill: currentColor; display: block; }
+.seat.out .pbox, .seat.out .av { opacity: .55; }
+.seat.out { opacity: 1; }
+.seat.out.has-cards .hole { opacity: 1; }
+

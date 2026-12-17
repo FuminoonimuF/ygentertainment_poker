@@ -1,0 +1,128 @@
+/* 牌面/牌背主题 — 自 style.css 第 1398-1524 行拆出,保持原有级联顺序 */
+/* 牌面主题:只改自己的显示,服务端与其他玩家不受影响 */
+body[data-card-face="classic"] .card:not(.back) { background: #fff; color: #1d1f24; }
+body[data-card-face="classic"] .card.red:not(.back) { color: #db3131; }
+body[data-card-face="cream"] .card:not(.back) {
+  background: #f2e8d2; color: #2c2417; border-color: #c8b995;
+}
+body[data-card-face="cream"] .card.red:not(.back) { color: #b8332f; }
+body[data-card-face="midnight"] .card:not(.back) {
+  background: #252c38; color: #f4f6fb; border-color: #4b586b;
+  box-shadow: 0 2px 8px rgba(0,0,0,.65);
+}
+body[data-card-face="midnight"] .card.red:not(.back) { color: #ff8982; }
+body[data-card-face="four"] .card:not(.back) { background: #fff; color: #17181c; }
+body[data-card-face="four"] .card.red:not(.back) { color: #d62f2f; }
+body[data-card-face="four"] .card.card-d:not(.back) { color: #2563eb; }
+body[data-card-face="four"] .card.card-c:not(.back) { color: #168a51; }
+
+/* 牌背主题 */
+body[data-card-back="red"] .card.back {
+  background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.16) 0 2px, transparent 2px 8px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,.10) 0 2px, transparent 2px 8px),
+    linear-gradient(135deg, #db5a55 0%, #b93e3b 100%);
+  border-color: #f2e9e9;
+}
+body[data-card-back="blue"] .card.back {
+  background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.18) 0 2px, transparent 2px 8px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,.10) 0 2px, transparent 2px 8px),
+    linear-gradient(135deg, #4d7cff 0%, #24479c 100%);
+  border-color: #eaf0ff;
+}
+body[data-card-back="green"] .card.back {
+  background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.16) 0 2px, transparent 2px 8px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,.10) 0 2px, transparent 2px 8px),
+    linear-gradient(135deg, #3ab879 0%, #176844 100%);
+  border-color: #e9fff3;
+}
+body[data-card-back="black"] .card.back {
+  background:
+    repeating-linear-gradient(45deg, rgba(217,189,100,.30) 0 2px, transparent 2px 8px),
+    repeating-linear-gradient(-45deg, rgba(217,189,100,.16) 0 2px, transparent 2px 8px),
+    linear-gradient(135deg, #303038 0%, #111115 100%);
+  border-color: #d9bd64;
+}
+
+/* ---------- 外观主题的纹理层 ---------- */
+.card:not(.back) > .cr, .card:not(.back) > .cs { position: absolute; z-index: 2; }
+.card:not(.back)::before {
+  content: ""; position: absolute; inset: 0; z-index: 0;
+  border-radius: inherit; pointer-events: none; opacity: 0;
+}
+body[data-card-face="cream"] .card:not(.back)::before {
+  opacity: 1;
+  background:
+    repeating-linear-gradient(0deg, rgba(115,85,35,.055) 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.22) 0 1px, transparent 1px 9px);
+}
+body[data-card-face="midnight"] .card:not(.back)::before {
+  opacity: 1;
+  background:
+    radial-gradient(circle at 1px 1px, rgba(255,255,255,.15) 1px, transparent 1.5px) 0 0/8px 8px,
+    repeating-linear-gradient(135deg, rgba(255,255,255,.04) 0 1px, transparent 1px 7px);
+}
+body[data-card-face="four"] .card:not(.back)::before {
+  opacity: 1;
+  background:
+    linear-gradient(90deg, rgba(214,47,47,.20) 0 2px, transparent 2px calc(100% - 2px), rgba(22,138,81,.20) calc(100% - 2px)),
+    linear-gradient(0deg, rgba(37,99,235,.16) 0 2px, transparent 2px calc(100% - 2px), rgba(23,24,28,.12) calc(100% - 2px));
+}
+/* 主题预览也带纹理 */
+.style-sw[data-face="cream"] .face-chip {
+  background:
+    repeating-linear-gradient(0deg, rgba(115,85,35,.055) 0 1px, transparent 1px 5px),
+    #f2e8d2;
+}
+.style-sw[data-face="midnight"] .face-chip {
+  background:
+    radial-gradient(circle at 1px 1px, rgba(255,255,255,.18) 1px, transparent 1.5px) 0 0/7px 7px,
+    #252c38;
+}
+.style-sw[data-face="four"] .face-chip {
+  background:
+    linear-gradient(90deg, rgba(214,47,47,.25) 0 2px, transparent 2px calc(100% - 2px), rgba(22,138,81,.25) calc(100% - 2px)),
+    linear-gradient(0deg, rgba(37,99,235,.20) 0 2px, transparent 2px calc(100% - 2px), rgba(23,24,28,.14) calc(100% - 2px)),
+    #fff;
+}
+
+/* 牌背花纹:四套不同纹理与中心符号 */
+.card.back::after {
+  content: "♠"; position: absolute; inset: 0; z-index: 1;
+  display: flex; align-items: center; justify-content: center;
+  color: rgba(255,255,255,.78); font-size: 17px; line-height: 1;
+  text-shadow: 0 1px 3px rgba(0,0,0,.4); pointer-events: none;
+}
+body[data-card-back="red"] .card.back {
+  background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.18) 0 2px, transparent 2px 8px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,.10) 0 2px, transparent 2px 8px),
+    linear-gradient(135deg, #db5a55 0%, #b93e3b 100%);
+}
+body[data-card-back="blue"] .card.back {
+  background:
+    radial-gradient(circle at 50% 0, transparent 5px, rgba(255,255,255,.18) 6px 7px, transparent 8px) 0 0/16px 12px,
+    radial-gradient(circle at 0 50%, transparent 5px, rgba(255,255,255,.10) 6px 7px, transparent 8px) 0 0/16px 12px,
+    linear-gradient(135deg, #4d7cff 0%, #24479c 100%);
+}
+body[data-card-back="blue"] .card.back::after { content: "♦"; }
+body[data-card-back="green"] .card.back {
+  background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.20) 0 1px, transparent 1px 9px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,.12) 0 1px, transparent 1px 9px),
+    linear-gradient(135deg, #3ab879 0%, #176844 100%);
+}
+body[data-card-back="green"] .card.back::after { content: "♣"; }
+body[data-card-back="black"] .card.back {
+  background:
+    repeating-linear-gradient(90deg, rgba(217,189,100,.24) 0 1px, transparent 1px 9px),
+    repeating-linear-gradient(0deg, rgba(217,189,100,.14) 0 1px, transparent 1px 9px),
+    radial-gradient(circle at 50% 50%, rgba(217,189,100,.18), transparent 62%),
+    linear-gradient(135deg, #303038 0%, #111115 100%);
+}
+body[data-card-back="black"] .card.back::after { content: "★"; color: #e6cc7b; }
+/* 小牌背中心符号随尺寸缩放 */
+.card.mini.back::after { font-size: 14px; }
+

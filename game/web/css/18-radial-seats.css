@@ -1,0 +1,4 @@
+/* 9+ 人径向排布 — 自 style.css 第 826-828 行拆出,保持原有级联顺序 */
+/* 9+ 人:头像在外的径向排布,手牌/下注向内收 */
+.seat .hole-wrap { transform: translate(var(--hx, 0px), var(--hy, 0px)); }
+

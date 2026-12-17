@@ -1,0 +1,50 @@
+/* 外观选择器 — 自 style.css 第 1349-1397 行拆出,保持原有级联顺序 */
+/* ---------- 本机个性化外观:牌面 / 牌背 / 桌布 ---------- */
+.style-options { display: flex; flex-wrap: wrap; gap: 7px; }
+.style-sw {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 46px; padding: 4px 9px 4px 5px;
+  background: var(--surface2); color: var(--ink2);
+  border: 1px solid var(--line); border-radius: 10px;
+  font: inherit; font-size: 11px; cursor: pointer;
+}
+.style-sw.active { color: #fff; border-color: var(--primary-b); box-shadow: 0 0 0 1px var(--primary); }
+.face-chip {
+  width: 32px; height: 40px; border-radius: 5px; background: #fff;
+  color: #1d1f24; display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 13px; box-shadow: 0 1px 4px rgba(0,0,0,.4);
+}
+.style-sw[data-face="cream"] .face-chip { background: #f2e8d2; color: #2c2417; }
+.style-sw[data-face="midnight"] .face-chip { background: #252c38; color: #f4f6fb; }
+.style-sw[data-face="four"] .face-chip { color: #168a51; }
+.back-chip {
+  width: 32px; height: 40px; border-radius: 5px;
+  border: 2px solid #f2e9e9; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25);
+  background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.16) 0 2px, transparent 2px 7px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,.10) 0 2px, transparent 2px 7px),
+    linear-gradient(135deg, #db5a55 0%, #b93e3b 100%);
+}
+.style-sw[data-back="blue"] .back-chip {
+  border-color: #eaf0ff;
+  background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.18) 0 2px, transparent 2px 7px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,.10) 0 2px, transparent 2px 7px),
+    linear-gradient(135deg, #4d7cff 0%, #24479c 100%);
+}
+.style-sw[data-back="green"] .back-chip {
+  border-color: #e9fff3;
+  background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.16) 0 2px, transparent 2px 7px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,.10) 0 2px, transparent 2px 7px),
+    linear-gradient(135deg, #3ab879 0%, #176844 100%);
+}
+.style-sw[data-back="black"] .back-chip {
+  border-color: #d9bd64;
+  background:
+    repeating-linear-gradient(45deg, rgba(217,189,100,.28) 0 2px, transparent 2px 7px),
+    repeating-linear-gradient(-45deg, rgba(217,189,100,.16) 0 2px, transparent 2px 7px),
+    linear-gradient(135deg, #303038 0%, #111115 100%);
+}
+.cfg-sec h3 + .style-options + h3 { margin-top: 12px; }
+

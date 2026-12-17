@@ -1,0 +1,42 @@
+/* 字体、变量、reset — 自 style.css 第 1-41 行拆出,保持原有级联顺序 */
+@font-face {
+  font-family: "Abril Fatface";
+  src: url("../fonts/abril-fatface.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Mulish";
+  src: url("../fonts/mulish.woff2") format("woff2");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  --bg: #1b1b1e;
+  --surface: #232326;
+  --surface2: #2d2d31;
+  --ink: #ffffff;
+  --ink2: #b9b9c0;
+  --line: #3c3c42;
+  --primary: #2fae66;
+  --primary-b: #9ee7bd;
+  --good: #5fd18a;
+  --bad: #ef7b76;
+  --gold: #f0c24e;
+  --felt: #2fa763;
+  --felt2: #177a45;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+/* hidden 属性必须压过作者样式的 display(.dlg-mask 等) */
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 14px/1.5 "Mulish", "Muli", "Segoe UI", system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  overflow: hidden;
+}
+.hidden { display: none !important; }
+.spacer { flex: 1; }
+

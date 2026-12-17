@@ -1,0 +1,109 @@
+/* pbox 座位/胜者/计时/筹码 — 自 style.css 第 664-771 行拆出,保持原有级联顺序 */
+/* ---------- 横向玩家信息条:头像 | 名称/码量;信息列宽=头像直径 ---------- */
+.seat { --av: 30px; width: 84px; }
+.seat .pbox {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 5px 2px 2px; max-width: 100%;
+  background: #2b2b2e; border: 1px solid #3d3d43; border-radius: 8px;
+  box-shadow: 0 2px 7px rgba(0,0,0,.45);
+}
+/* 空座占位:与铭牌等宽的浅色虚线框,标注「空座」 */
+.seat.empty .pbox {
+  width: 100%; justify-content: center; cursor: default;
+  background: rgba(0,0,0,.1); border: 1.5px dashed rgba(255,255,255,.18);
+  box-shadow: none;
+}
+.seat.empty .av {
+  width: auto; height: auto; min-width: 0;
+  background: none; border: 0;
+  font-size: 10.5px; letter-spacing: 1px; color: rgba(255,255,255,.4);
+}
+.seat .av {
+  width: var(--av); height: var(--av); font-size: 12px; margin: 0;
+  flex: 0 0 auto;
+}
+.seat .info {
+  width: var(--av); min-width: var(--av); max-width: var(--av);
+  display: flex; flex-direction: column; justify-content: center;
+  overflow: hidden; text-align: left;
+}
+.seat .nm {
+  font-size: 9px; line-height: 1.15; color: #fff; margin: 0;
+  max-width: 100%; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis;
+}
+.seat .st {
+  font-size: 10px; line-height: 1.15; color: #fff; font-weight: 800;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.seat.actor .pbox { border-color: var(--primary); box-shadow: 0 0 12px rgba(47,174,102,.6); }
+.seat.me .pbox { border-color: rgba(159,231,189,.7); }
+.seat.winner .pbox { border-color: var(--gold); box-shadow: 0 0 15px rgba(240,194,78,.7); }
+.seat.allin .pbox { border-color: #e53935; }
+.seat .hole { margin-top: 3px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .seat { --av: 28px; width: 78px; }
+  .seat .nm { font-size: 8.5px; }
+  .seat .st { font-size: 9.5px; }
+}
+@media (min-width: 900px) {
+  .seat { --av: 32px; width: 92px; }
+  .seat .nm { font-size: 9.5px; }
+  .seat .st { font-size: 10.5px; }
+}
+
+/* 胜者:只保留铭牌外发光,头像不再加黄色圆框;底牌仍上浮提示 */
+.seat.winner .pbox {
+  border-color: var(--gold);
+  box-shadow: 0 0 17px rgba(240,194,78,.75);
+}
+.seat.winner .av { box-shadow: none !important; }
+.seat.winner .hole {
+  animation: winnerFloat 1.4s ease-in-out infinite alternate;
+}
+@keyframes winnerFloat {
+  from { transform: translateY(0); }
+  to   { transform: translateY(-9px); }
+}
+
+/* 行动倒计时:名牌旁圆形 loading,中间显示秒数 */
+.turn-timer {
+  position: absolute; top: 5px; right: -21px; width: 24px; height: 24px;
+  border-radius: 50%; z-index: 9; pointer-events: none;
+  display: flex; align-items: center; justify-content: center;
+  background: conic-gradient(var(--ring, var(--good)) calc(var(--turn, 1) * 1turn),
+              rgba(255,255,255,.16) 0);
+  box-shadow: 0 2px 7px rgba(0,0,0,.45);
+  transition: background .2s ease;
+}
+/* ≤10 秒黄色、≤5 秒红色 */
+.turn-timer.warn { --ring: var(--gold); }
+.turn-timer.crit {
+  --ring: var(--bad);
+  animation: timerPulse .7s ease-in-out infinite alternate;
+}
+@keyframes timerPulse {
+  from { box-shadow: 0 2px 7px rgba(0,0,0,.45); }
+  to   { box-shadow: 0 0 12px rgba(239,123,118,.85); }
+}
+.turn-timer span {
+  width: 18px; height: 18px; border-radius: 50%; background: #1c1c1f;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-size: 9px; font-weight: 800; line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.seat.timer-left .turn-timer { right: auto; left: -21px; }
+
+/* 下注筹码更接近 PokerNow 的筹码叠 */
+.bet-chip {
+  background: rgba(20,20,23,.82);
+  border: 1px solid #55555c;
+  border-radius: 10px; padding: 2px 8px; font-size: 11.5px;
+}
+.bet-chip::before {
+  width: 10px; height: 10px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffd86a 0%, #e0a928 55%, #a87913 100%);
+  border: 1px solid #7d5a0f;
+  box-shadow: 0 2px 0 #7d5a0f, 0 4px 0 #4c3708;
+}
+

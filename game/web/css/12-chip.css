@@ -1,0 +1,17 @@
+/* 买入码量 — 自 style.css 第 535-550 行拆出,保持原有级联顺序 */
+/* 我的筹码:放大当前码量 */
+.chip-big {
+  display: flex; align-items: baseline; gap: 8px;
+  margin: 2px 0 8px; color: var(--ink2); font-size: 12px;
+}
+.chip-big b {
+  color: var(--gold); font-size: 30px; line-height: 1;
+  font-weight: 800; letter-spacing: .01em;
+}
+.chip-notice {
+  margin: 4px 0 0; padding: 6px 9px; border-radius: 8px;
+  background: rgba(240,194,78,.12); color: var(--gold);
+  font-size: 12px; font-weight: 700;
+}
+.chip-notice[hidden] { display: none !important; }
+

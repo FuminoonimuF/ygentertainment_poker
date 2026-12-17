@@ -1,0 +1,45 @@
+/* BetaN 牌面基础 — 自 style.css 第 1108-1151 行拆出,保持原有级联顺序 */
+/* ---------- BetaN:按 PokerNow 移动端比例重建牌面 ---------- */
+/* 公共牌:更宽的横向比例;移动端基准 54×66,略大于旧版 */
+.board .card {
+  width: 54px; height: 66px; border-radius: 7px;
+  background: #fff; border: 0;
+  box-shadow: 0 2px 7px rgba(0,0,0,.52);
+}
+.board .card .cr { font-size: 26px; left: 6px; top: 1px; }
+.board .card .cs { font-size: 22px; right: 6px; bottom: 3px; }
+.board .card.red { color: #db3131; }
+.board { gap: 5px; }
+
+/* 未开牌底牌:默认接近参考页大小;10 人桌自动缩小避免碰撞 */
+.card.mini {
+  width: 48px; height: 58px; border-radius: 6px;
+  background: #fff; border: 0;
+  box-shadow: 0 2px 6px rgba(0,0,0,.5);
+}
+.card.mini .cr { font-size: 20px; left: 2px; top: 0; }
+.card.mini .cs { font-size: 16px; left: 2px; right: auto; bottom: 2px; }
+.seat .hole { height: 60px; }
+.seat .hole .card:nth-child(1) {
+  transform: rotate(-7deg) translateX(2px); margin-right: -12px;
+}
+.seat .hole .card:nth-child(2) {
+  transform: rotate(7deg) translateX(-2px); margin-left: -12px;
+}
+.seat.me .hole { height: 64px; }
+.seat.me .hole .card.mini { width: 52px; height: 62px; }
+.seat.me .hole .card.mini .cr { font-size: 22px; }
+.seat.me .hole .card.mini .cs { font-size: 18px; }
+
+/* 9+ 人:手牌仍在该玩家铭牌下方,但缩小以保持间距 */
+.seats.many .card.mini { width: 40px; height: 50px; }
+.seats.many .card.mini .cr { font-size: 16px; }
+.seats.many .card.mini .cs { font-size: 13px; }
+.seats.many .seat .hole { height: 52px; }
+.seats.many .seat .hole .card:nth-child(1) { margin-right: -10px; }
+.seats.many .seat .hole .card:nth-child(2) { margin-left: -10px; }
+.seats.many .seat.me .hole { height: 56px; }
+.seats.many .seat.me .hole .card.mini { width: 44px; height: 54px; }
+.seats.many .seat.me .hole .card.mini .cr { font-size: 18px; }
+.seats.many .seat.me .hole .card.mini .cs { font-size: 14px; }
+

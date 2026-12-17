@@ -91,6 +91,11 @@ if os.path.isdir(_SFX_DIR):
 _FONT_DIR = os.path.join(WEB_DIR, "fonts")
 if os.path.isdir(_FONT_DIR):
     app.mount("/fonts", StaticFiles(directory=_FONT_DIR), name="fonts")
+# 组件化后的按需静态目录(Flask 由 /game/<path> 兜底,这里保持 8001 直连可用)
+for _sub in ("js", "css"):
+    _sub_dir = os.path.join(WEB_DIR, _sub)
+    if os.path.isdir(_sub_dir):
+        app.mount("/" + _sub, StaticFiles(directory=_sub_dir), name=_sub)
 
 
 @app.get("/")
@@ -103,9 +108,9 @@ def style_css():
     return FileResponse(os.path.join(WEB_DIR, "style.css"))
 
 
-@app.get("/app.js")
-def client_js():
-    return FileResponse(os.path.join(WEB_DIR, "app.js"))
+@app.get("/i18n.js")
+def i18n_js():
+    return FileResponse(os.path.join(WEB_DIR, "i18n.js"))
 
 
 def _replayer_html(asset_base: str) -> HTMLResponse:
@@ -150,11 +155,6 @@ def replayer_page(table: str | None = None, hand: str | None = None):
 @app.get("/replayer.css")
 def replayer_css():
     return FileResponse(os.path.join(WEB_DIR, "replayer.css"))
-
-
-@app.get("/replayer.js")
-def replayer_js():
-    return FileResponse(os.path.join(WEB_DIR, "replayer.js"))
 
 
 @app.get("/me")

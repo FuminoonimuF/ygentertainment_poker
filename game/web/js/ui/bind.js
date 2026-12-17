@@ -1,0 +1,259 @@
+/* 全局事件绑定:所有 DOM 事件在此接线,业务逻辑调用各 feature 模块。 */
+import { $, toast } from "../core/dom.js";
+import { tt, loc } from "../core/i18n.js";
+import { fmtChips } from "../core/format.js";
+import { rt } from "../state/rt.js";
+import { send, setTableUrl } from "../net/ws.js";
+import { doLogin } from "../features/boot.js";
+import { showLobby, renderLobby } from "../features/lobby.js";
+import { copyTableLink } from "../features/header.js";
+import {
+  actionClick, setRaiseValue, getRaiseLimits, applyRaisePreset, sendAllIn,
+  sendRaiseInput, closeRaisePanel, cancelAllIn, confirmAllIn, clearPreAction,
+} from "../features/table/actions.js";
+import { getShowChoices, renderSeats } from "../features/table/seats.js";
+import { renderBets } from "../features/table/bets.js";
+import { openPlayer } from "../features/table/player-card.js";
+import { openChipPanel, chipAmounts } from "../features/table/chip-panel.js";
+import { renderLedger } from "../features/table/ledger.js";
+import {
+  openHistory, setHistoryTab, loadHistoryList, openReplay,
+} from "../features/table/history.js";
+import { openAdmin } from "../features/table/admin.js";
+import {
+  setCardFace, setCardBack, pickClothColor, setClothOpacity, saveCloth,
+  pickClothImage, resetCloth,
+} from "../features/appearance.js";
+
+/* ---------------- 事件绑定 ---------------- */
+export function bind() {
+  $("#loginBtn").onclick = doLogin;
+  $("#loginPass").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") doLogin();
+  });
+  $("#refreshBtn").onclick = () => send({ t: "list" });
+  $("#netBanner").onclick = () => location.reload();
+  const lobbyLang = $("#lobbyLang");
+  if (lobbyLang) {
+    lobbyLang.value = (window.I18N && I18N.lang) || "zh";
+    lobbyLang.onchange = (e) => { if (window.I18N) I18N.set(e.target.value); };
+  }
+  $("#createBtn").onclick = () => send({ t: "create" });
+  $("#tableCards").onclick = (e) => {
+    const card = e.target.closest(".table-card");
+    if (!card) return;
+    const id = card.dataset.id;
+    rt.pendingTable = id;
+    send({ t: "join", table: id });
+  };
+  $("#seats").onclick = (e) => {
+    const hit = e.target.closest(".seat .av, .seat .pbox");
+    if (!hit) return;
+    const seat = hit.closest(".seat");
+    if (!seat || seat.classList.contains("empty")) return;
+    openPlayer(seat.dataset.identity, seat.dataset.name, seat.dataset.avatar);
+  };
+  $("#playerClose").onclick = () => ($("#playerMask").hidden = true);
+  $("#playerMask").onclick = (e) => {
+    if (e.target === e.currentTarget) $("#playerMask").hidden = true;
+  };
+  $("#awayBtn").onclick = () => {
+    const st = rt.STATE;
+    if (!st) return;
+    const me = st.seats.find((s) => s.pid === st.you);
+    if (!me) return;
+    send({ t: "away", on: !me.away });
+  };
+  $("#leaveGameBtn").onclick = () => {
+    $("#leaveMask").hidden = false;
+    loc($("#leaveMask"));
+  };
+  $("#leaveCancel").onclick = () => ($("#leaveMask").hidden = true);
+  $("#leaveConfirm").onclick = () => {
+    $("#leaveMask").hidden = true;
+    send({ t: "leave_room" });
+    rt.inTable = false;
+    rt.STATE = null;
+    rt.currentTable = null;
+    rt.pendingTable = null;
+    clearPreAction();
+    setTableUrl(null);
+    showLobby();
+    renderLobby();
+    setTimeout(() => send({ t: "list" }), 200);
+  };
+  $("#actFold").onclick = () => actionClick("fold");
+  $("#actCheck").onclick = () => actionClick("check");
+  $("#actCall").onclick = () => actionClick("call");
+  $("#raiseSlider").oninput = (e) => setRaiseValue(e.target.value);
+  $("#raiseInput").oninput = (e) => {
+    const limits = getRaiseLimits();
+    const n = Number(e.target.value);
+    if (!limits || !Number.isFinite(n)) return;
+    $("#raiseSlider").value = Math.max(limits.min, Math.min(limits.max, n));
+    $("#raiseHint").textContent = `加注至 ${fmtChips(n)}`;
+    loc($("#raiseHint"));
+  };
+  $("#raiseInput").onchange = (e) => setRaiseValue(e.target.value);
+  $("#raisePresets").onclick = (e) => {
+    const b = e.target.closest("button");
+    if (b) applyRaisePreset(b.dataset.raise, b.dataset.pot);
+  };
+  $("#raiseCancel").onclick = closeRaisePanel;
+  $("#raiseAllIn").onclick = sendAllIn;
+  $("#raiseConfirm").onclick = sendRaiseInput;
+  $("#sessionBtn").onclick = () => {
+    const s = rt.STATE && rt.STATE.session;
+    if (s === "running") send({ t: "pause_game" });
+    else if (s === "paused") send({ t: "resume_game" });
+    else send({ t: "start_game" });
+  };
+  $("#endGameBtn").onclick = () => {
+    if (rt.STATE && (rt.STATE.hand_state === "betting" || rt.STATE.hand_state === "rit")) {
+      toast("请等待本手结束再结束游戏");
+      return;
+    }
+    $("#endMask").hidden = false;
+  };
+  $("#endCancel").onclick = () => ($("#endMask").hidden = true);
+  $("#endConfirm").onclick = () => {
+    $("#endMask").hidden = true;
+    send({ t: "end_game" });
+  };
+  $("#showBoth").onclick = () => {
+    getShowChoices().slice().forEach((c) => send({ t: "show_card", card: c }));
+  };
+  $("#showLeft").onclick = () => {
+    const c = $("#showLeft").dataset.card;
+    if (c && getShowChoices().includes(c)) send({ t: "show_card", card: c });
+  };
+  $("#showRight").onclick = () => {
+    const c = $("#showRight").dataset.card;
+    if (c && getShowChoices().includes(c)) send({ t: "show_card", card: c });
+  };
+  $("#ledgerBtn").onclick = () => {
+    $("#ledgerMask").hidden = false;
+    if (rt.STATE) renderLedger(rt.STATE);
+    loc($("#ledgerMask"));
+  };
+  $("#ledgerClose").onclick = () => ($("#ledgerMask").hidden = true);
+  $("#ledgerMask").onclick = (e) => {
+    if (e.target === e.currentTarget) $("#ledgerMask").hidden = true;
+  };
+  $("#historyBtn").onclick = openHistory;
+  $("#historyClose").onclick = () => ($("#historyMask").hidden = true);
+  $("#historyMask").onclick = (e) => {
+    if (e.target === e.currentTarget) $("#historyMask").hidden = true;
+  };
+  $("#historyTabs").onclick = (e) => {
+    const tab = e.target.closest(".history-tab");
+    if (!tab) return;
+    setHistoryTab(tab.dataset.hist);
+    if (tab.dataset.hist === "replay") loadHistoryList().then(() => loc($("#historyMask")));
+  };
+  $("#historyList").onclick = (e) => {
+    const row = e.target.closest(".history-row");
+    if (!row) return;
+    openReplay(row.dataset.hand, "replay");
+  };
+  $("#resultBanner").onclick = (e) => {
+    const link = e.target.closest(".replay-link");
+    if (link) openReplay(link.dataset.hand, "replay");
+  };
+  $("#chipBtn").onclick = () => openChipPanel(false);
+  $("#chipClose").onclick = () => ($("#chipMask").hidden = true);
+  $("#chipMask").onclick = (e) => {
+    if (e.target === e.currentTarget) $("#chipMask").hidden = true;
+  };
+  $("#chipQuick").onclick = (e) => {
+    const b = e.target.closest("button[data-chip]");
+    if (!b || !rt.STATE || b.disabled) return;
+    const me = rt.STATE.seats.find((s) => s.pid === rt.STATE.you);
+    if (!me) return;
+    const amounts = chipAmounts(rt.STATE, me);
+    const value = b.dataset.chip === "min" ? amounts.min
+      : (b.dataset.chip === "cap" ? amounts.remaining : amounts.standard);
+    $("#chipAmount").value = value;
+  };
+  $("#chipIn").onclick = () => {
+    const amt = Number($("#chipAmount").value || 0);
+    if (!amt) return toast("请输入金额");
+    send({ t: "buyin", amount: amt });
+  };
+  $("#chipOut").onclick = () => {
+    const raw = $("#chipAmount").value;
+    send({ t: "buyout", amount: raw === "" ? null : Number(raw) });
+  };
+  $("#adminBtn").onclick = openAdmin;
+  $("#langSelect").onchange = (e) => {
+    if (window.I18N) I18N.set(e.target.value);
+  };
+  $("#faceSwatches").onclick = (e) => {
+    const b = e.target.closest("[data-face]");
+    if (b) setCardFace(b.dataset.face);
+  };
+  $("#backSwatches").onclick = (e) => {
+    const b = e.target.closest("[data-back]");
+    if (b) setCardBack(b.dataset.back);
+  };
+  $("#clothSwatches").onclick = (e) => {
+    const b = e.target.closest(".cloth-sw");
+    if (b) pickClothColor(b.dataset.cloth);
+  };
+  $("#clothOpacity").oninput = (e) => setClothOpacity(e.target.value);
+  $("#clothOpacity").onchange = saveCloth;
+  $("#clothFile").onchange = (e) => {
+    const f = e.target.files && e.target.files[0];
+    pickClothImage(f);
+    e.target.value = "";
+  };
+  $("#clothReset").onclick = resetCloth;
+  $("#adminClose").onclick = () => ($("#adminMask").hidden = true);
+  $("#adminMask").onclick = (e) => {
+    if (e.target === e.currentTarget) $("#adminMask").hidden = true;
+  };
+  $("#adminApply").onclick = () => {
+    send({
+      t: "config", bb: Number($("#cfgBB").value),
+      buy_cap: Number($("#cfgCap").value),
+      rit_mode: $("#cfgRit").value,
+      turn_seconds: Number($("#cfgTurn").value),
+      show_seconds: Number($("#cfgShow").value),
+    });
+    $("#adminMask").hidden = true;
+    toast("设置已保存,下一手生效");
+  };
+  $("#adminPause").onclick = () => {
+    const t = rt.STATE && rt.STATE.session === "paused" ? "resume_game" : "pause_game";
+    send({ t });
+    $("#adminMask").hidden = true;
+  };
+  $("#adminSeating").onclick = () => {
+    send({ t: "seating" });
+    $("#adminMask").hidden = true;
+    toast("已按昨日盈亏重新排座");
+  };
+  $("#adminBot").onclick = () => {
+    send({ t: "add_bot" });
+    $("#adminMask").hidden = true;
+  };
+  $("#ritYes").onclick = () => send({ t: "rit", agree: true });
+  $("#ritNo").onclick = () => send({ t: "rit", agree: false });
+  $("#allinCancel").onclick = cancelAllIn;
+  $("#allinConfirm").onclick = confirmAllIn;
+  $("#allinMask").onclick = (e) => {
+    if (e.target === e.currentTarget) cancelAllIn();
+  };
+  $("#tableId").onclick = copyTableLink;
+  $("#tableId").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      copyTableLink();
+    }
+  });
+  window.addEventListener("resize", () => {
+    if (!rt.STATE) return;
+    renderSeats(rt.STATE);
+    renderBets(rt.STATE);
+  });
+}

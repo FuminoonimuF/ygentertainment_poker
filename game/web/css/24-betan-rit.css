@@ -1,0 +1,69 @@
+/* BetaN 跑马尺寸/响应式 — 自 style.css 第 1152-1219 行拆出,保持原有级联顺序 */
+/* 跑马(未发公共牌):先发上面一行,再发下面一行;
+   后发的下层向右下错位并压住上层,两行牌面样式一致 */
+.board.two-runs {
+  --bw: 54px; --bh: 66px; --bgap: 5px; --shift-x: 9px; --shift-y: 36px;
+  display: block; position: relative;
+  width: max-content; height: calc(var(--bh) + var(--shift-y));
+}
+.board.two-runs .run-row {
+  display: flex; align-items: flex-start; gap: var(--bgap);
+  width: max-content; justify-content: flex-start;
+  position: relative;
+}
+.board.two-runs .run-row.run1 { z-index: 1; }
+.board.two-runs .run-row.run2 {
+  position: absolute; left: var(--shift-x); top: var(--shift-y);
+  z-index: 2;
+}
+.board.two-runs .card { width: var(--bw); height: var(--bh); border-radius: 7px; }
+.board.two-runs .card-slot {
+  width: var(--bw); height: var(--bh); flex: 0 0 auto; visibility: hidden;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .board .card { width: 48px; height: 58px; }
+  .board .card .cr { font-size: 22px; left: 5px; top: 1px; }
+  .board .card .cs { font-size: 19px; right: 5px; bottom: 3px; }
+  .board.two-runs {
+    --bw: 48px; --bh: 58px; --bgap: 4px; --shift-x: 8px; --shift-y: 32px;
+  }
+  .board .run-row { gap: 4px; }
+  .card.mini { width: 38px; height: 46px; }
+  .card.mini .cr { font-size: 16px; }
+  .card.mini .cs { font-size: 13px; }
+  .seat .hole { height: 48px; }
+  .seat .hole .card:nth-child(1) { margin-right: -9px; }
+  .seat .hole .card:nth-child(2) { margin-left: -9px; }
+  .seat.me .hole .card.mini { width: 42px; height: 51px; }
+  .seat.me .hole .card.mini .cr { font-size: 18px; }
+  .seat.me .hole .card.mini .cs { font-size: 14px; }
+  .seats.many .card.mini { width: 34px; height: 43px; }
+  .seats.many .card.mini .cr { font-size: 13px; }
+  .seats.many .card.mini .cs { font-size: 11px; }
+  .seats.many .seat .hole { height: 45px; }
+  .seats.many .seat.me .hole .card.mini { width: 36px; height: 45px; }
+}
+@media (max-width: 360px) {
+  .board .card { width: 46px; height: 56px; }
+  .board .card .cr { font-size: 22px; left: 5px; }
+  .board .card .cs { font-size: 19px; right: 5px; }
+  .board.two-runs {
+    --bw: 46px; --bh: 56px; --bgap: 4px; --shift-x: 7px; --shift-y: 31px;
+  }
+  .board .run-row { gap: 4px; }
+  .card.mini { width: 42px; height: 52px; }
+  .card.mini .cr { font-size: 17px; }
+  .card.mini .cs { font-size: 14px; }
+  .seat .hole { height: 54px; }
+  .seat.me .hole .card.mini { width: 46px; height: 56px; }
+  .seats.many .card.mini { width: 36px; height: 45px; }
+  .seats.many .seat .hole { height: 47px; }
+}
+@media (min-width: 900px) {
+  .board .card { width: 64px; height: 78px; }
+  .board .card .cr { font-size: 30px; left: 7px; }
+  .board .card .cs { font-size: 25px; right: 7px; }
+  .board.two-runs {
+    --bw: 64px; --bh: 78px; --bgap: 5px; --shift-x: 10px; --shift-y: 40px;
+  }
+}

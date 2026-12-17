@@ -1,0 +1,25 @@
+/* 账本表格 — 自 style.css 第 829-852 行拆出,保持原有级联顺序 */
+/* 账本:真正的表格布局,表头/内容共用列宽 */
+.ledger-table {
+  width: 100%; table-layout: fixed; border-collapse: collapse;
+}
+.ledger-table th, .ledger-table td {
+  padding: 6px 4px; font-size: 11.5px; text-align: left;
+  border-bottom: 1px solid rgba(255,255,255,.05);
+}
+.ledger-table thead th {
+  position: sticky; top: 0; z-index: 1;
+  background: var(--surface); color: var(--ink2);
+  font-size: 10.5px; font-weight: 500;
+  border-bottom: 1px solid var(--line);
+}
+.ledger-table th.num, .ledger-table td.num { text-align: right; }
+.ledger-table td.lg-name {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: #fff; font-weight: 600;
+}
+.ledger-table td.net.pos { color: var(--good); font-weight: 700; }
+.ledger-table td.net.neg { color: var(--bad); font-weight: 700; }
+.ledger-table td.net.zero { color: var(--gold); }
+.ledger-table tr.offline { opacity: .55; }
+

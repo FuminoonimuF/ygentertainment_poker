@@ -1,0 +1,37 @@
+/* 基础牌面 — 自 style.css 第 186-221 行拆出,保持原有级联顺序 */
+/* 扑克牌:数字左上角、花色居中 */
+.card {
+  position: relative; width: 40px; height: 58px; border-radius: 6px;
+  background: #f7f7f4; color: #1d1f24; font-weight: 800;
+  box-shadow: 0 2px 8px rgba(0,0,0,.5);
+  border: 1px solid #cfd4da; user-select: none; flex: 0 0 auto;
+}
+.card .cr {
+  position: absolute; left: 3px; top: 1px; line-height: 1;
+  font-family: "Abril Fatface", "Times New Roman", cursive, serif;
+  font-weight: 400; font-size: 20px; letter-spacing: -.03em;
+}
+.card .cs {
+  position: absolute; right: 4px; bottom: 4px; left: auto; top: auto;
+  transform: none; line-height: 1;
+  font-family: "Abril Fatface", "Segoe UI Symbol", "Noto Sans Symbols", serif;
+  font-weight: 400; font-size: 16px;
+}
+.card.red { color: #cf2f2f; }
+.card.mini { width: 28px; height: 40px; border-radius: 5px; }
+.card.mini .cr { font-size: 14px; left: 6px; top: 0; }
+.card.mini .cs { font-size: 11px; right: 3px; bottom: 2px; }
+.card.back {
+  background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.16) 0 2px, transparent 2px 8px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,.10) 0 2px, transparent 2px 8px),
+    linear-gradient(135deg, #db5a55 0%, #b93e3b 100%);
+  border: 2px solid #f2e9e9;
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,.28), 0 2px 8px rgba(0,0,0,.45);
+}
+.card.flip { animation: flipIn .38s cubic-bezier(.2,.8,.3,1) both; }
+@keyframes flipIn {
+  from { transform: rotateY(90deg) translateY(8px); opacity: .2; }
+  to   { transform: rotateY(0) translateY(0); opacity: 1; }
+}
+

@@ -1,0 +1,19 @@
+/* 暂停提示/All-in 金额 — 自 style.css 第 1525-1542 行拆出,保持原有级联顺序 */
+/* ---------- 对局中暂停提示 ---------- */
+.pause-banner {
+  position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 8; padding: 8px 20px; border-radius: 999px;
+  background: rgba(0,0,0,.74); border: 1px solid rgba(240,194,78,.7);
+  color: var(--gold); font-size: 13px; font-weight: 800;
+  letter-spacing: .5px; white-space: nowrap; pointer-events: none;
+  box-shadow: 0 6px 20px rgba(0,0,0,.5);
+}
+.pause-banner[hidden] { display: none !important; }
+
+/* All in 确认弹窗的金额行 */
+.allin-amount {
+  margin: 2px 0 10px; text-align: center;
+  color: var(--gold); font-size: 20px; font-weight: 800;
+}
+.allin-amount:empty { display: none; }

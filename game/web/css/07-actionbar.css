@@ -1,0 +1,39 @@
+/* 日志条/操作条 — 自 style.css 第 308-345 行拆出,保持原有级联顺序 */
+/* 操作条 */
+.logbar {
+  font-size: 11.5px; color: #c7c7cc; padding: 5px 12px;
+  background: #1d1d1f; border-top: 1px solid #2e2e32;
+  max-height: 82px; overflow-y: auto; white-space: normal;
+  line-height: 1.55; overscroll-behavior: contain; cursor: pointer;
+}
+.logbar.expanded { max-height: 42vh; }
+.logbar .lg { padding: 1px 0; }
+.logbar .lg-street { color: var(--primary-b); font-weight: 700; margin-top: 2px; }
+.logbar .lg-blind { color: #9a9aa2; }
+.logbar .lg-action { color: #ececf1; }
+.logbar .lg-summary { color: #8e8e97; font-size: 10.5px; }
+.logbar .lg-result { color: var(--gold); font-weight: 700; }
+.actionbar {
+  background: #1d1d1f; border-top: 1px solid #2e2e32;
+  padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: 7px;
+}
+.act-buttons { display: flex; gap: 8px; }
+.act { flex: 1; padding: 11px 6px; font-size: 13.5px; border-radius: 8px; }
+#actFold { background: #37373c; border-color: #46464c; color: #fff; }
+#actCheck, #actCall { background: #2f9e62; border-color: #2f9e62; color: #fff; }
+#actRaise { background: #d9a441; border-color: #d9a441; color: #20170a; font-weight: 700; }
+#actFold:disabled, #actCheck:disabled, #actCall:disabled, #actRaise:disabled {
+  background: #2a2a2e; border-color: #36363b; color: #77777e;
+}
+.raise-wrap { display: flex; align-items: center; gap: 8px; }
+.raise-wrap input[type=range] { flex: 1; accent-color: var(--primary); }
+.raise-input {
+  width: 70px; background: var(--surface2); border: 1px solid var(--line);
+  border-radius: 8px; color: var(--gold); font-weight: 700; text-align: center;
+  padding: 7px 4px; font-size: 13px; outline: none;
+}
+.raise-input:focus { border-color: var(--primary); }
+.raise-hint { font-size: 11px; color: var(--ink2); text-align: center; }
+.wait { font-size: 12px; color: var(--ink2); text-align: center; }
+

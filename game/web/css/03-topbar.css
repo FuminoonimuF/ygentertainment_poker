@@ -1,0 +1,26 @@
+/* 顶栏 — 自 style.css 第 124-148 行拆出,保持原有级联顺序 */
+/* ---------- 顶栏 ---------- */
+.topbar {
+  display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+  background: #1d1d1f; border-bottom: 1px solid #2e2e32;
+  position: sticky; top: 0; z-index: 20; flex-wrap: wrap;
+}
+.brand { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; }
+.beta-tag {
+  font-style: normal; font-size: 10px; color: var(--good);
+  border: 1px solid var(--good); border-radius: 999px; padding: 0 6px; margin-left: 4px;
+}
+.table-meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.tid {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px; color: var(--ink2); max-width: 150px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.tbtn {
+  border: 1px solid #3a3a3f; background: #2b2b2e; color: #fff;
+  border-radius: 7px; padding: 6px 10px; font-size: 12px; cursor: pointer;
+}
+.tbtn:active { background: #343438; }
+.tbtn.danger-line { color: var(--bad); border-color: rgba(242,132,127,.55); }
+.tbtn:disabled { opacity: .38; cursor: not-allowed; }
+

@@ -1,0 +1,195 @@
+/* 座位:铭牌、底牌、状态徽标与 Show 底牌按钮组。 */
+import { $ } from "../../core/dom.js";
+import { SUIT, cardLabel, parseCard, cardHtml, backCards } from "../../core/cards.js";
+import { escapeHtml, fmtChips } from "../../core/format.js";
+import { absFlask } from "../../core/env.js";
+import { tt } from "../../core/i18n.js";
+import { seatSlots, seatPositionsFor, viewerOrder } from "../../core/geometry.js";
+import { rt } from "../../state/rt.js";
+import { boardsRevealing } from "./board.js";
+
+export const seatEls = new Map();
+let emptyEls = [];
+let showChoices = [];
+let showClock = { key: "", until: 0 };
+
+export function getShowChoices() { return showChoices; }
+export function showClockState() { return showClock; }
+
+function renderSeats(st) {
+  const wrap = $("#seats");
+  const list = st.seats || [];
+  wrap.classList.toggle("many", list.length >= 9);
+  const posMap = seatPositionsFor(viewerOrder(list, st.you));
+  const seen = new Set();
+  const typesMap = new Map();
+  if (!boardsRevealing(st)) {
+    ((st.result && st.result.showdown_hands) || []).forEach((h) => {
+      if (!typesMap.has(h.pid)) typesMap.set(h.pid, []);
+      typesMap.get(h.pid).push(h);
+    });
+  }
+  const winPids = new Set();
+  if (!boardsRevealing(st)) {
+    (st.result && st.result.pots || []).forEach((pot) => {
+      (pot.winners || []).forEach((pid) => winPids.add(pid));
+    });
+  }
+  for (const s of list) {
+    const seat = s.seat;
+    let el = seatEls.get(seat);
+    if (!el) {
+      el = document.createElement("div");
+      el.className = "seat";
+      el.dataset.seat = String(seat);
+      wrap.appendChild(el);
+      seatEls.set(seat, el);
+    }
+    seen.add(seat);
+    const pend = s.chip_pending;
+    const pos = posMap.get(seat) || { left: 50, top: 50 };
+    el.style.left = pos.left + "%";
+    el.style.top = pos.top + "%";
+    el.classList.remove("empty");
+    el.classList.toggle("upper", pos.top < 50);
+    el.classList.toggle("timer-left", pos.left > 58);
+    el.classList.toggle("actor", st.actor === s.pid);
+    el.classList.toggle("folded", !!s.folded);
+    el.classList.toggle("allin", !!s.all_in);
+    el.classList.toggle("me", !!s.is_me);
+    el.classList.toggle("out", !!s.sitting_out && !s.in_hand);
+    el.classList.toggle("has-cards",
+      !!s.in_hand || !!(s.hole && s.hole.length));
+    el.classList.toggle("winner", winPids.has(s.pid));
+    el.classList.toggle("away", !!s.away);
+    el.classList.toggle("offline", !s.online);
+    el.classList.toggle("has-pending", !!(pend && (pend.buyin || pend.buyout)));
+    el.title = s.online ? "" : "离线";
+    el.dataset.identity = s.identity || "";
+    el.dataset.name = s.name || "";
+    el.dataset.avatar = s.avatar || "";
+    const av = s.avatar ? `<img src="${absFlask(s.avatar)}">` :
+      escapeHtml((s.name || "?").slice(0, 1).toUpperCase());
+    // 弃牌后不清空底牌:自己仍看到自己的牌,其他人保留牌背,统一置灰
+    const hole = s.hole && s.hole.length
+      ? `<div class="hole">${s.hole.map((c) => cardHtml(c, true, false)).join("")}</div>`
+      : (s.in_hand ? `<div class="hole">${backCards(2, true)}</div>` : "");
+    const types = typesMap.get(s.pid) || [];
+    const multiRun = types.some((h) => h.run === 2);
+    const typesHtml = types.length
+      ? `<div class="hand-types">${types.map((h) =>
+        `<span class="ht">${multiRun ? `#${h.run || 1} ` : ""}${escapeHtml(h.cat)}</span>`
+      ).join("")}</div>` : "";
+    const holeHtml = (hole || typesHtml)
+      ? `<div class="hole-wrap">${hole}${typesHtml}</div>` : "";
+    const needsRebuy = s.stack <= 0 && !s.in_hand;
+    const statusBadge = needsRebuy
+      ? '<span class="status-badge rebuy-badge">待补码</span>'
+      : (s.next_hand
+        ? '<span class="status-badge next-hand-badge">下一手加入</span>'
+        : (s.away ? '<span class="away-badge">AWAY</span>' : ""));
+    let pendHtml = "";
+    if (pend && (pend.buyin || pend.buyout)) {
+      const rows = [];
+      if (pend.buyin) rows.push(`Buy in ${fmtChips(pend.buyin)}`);
+      if (pend.buyout === -1) rows.push("Buy out all");
+      else if (pend.buyout) rows.push(`Buy out ${fmtChips(pend.buyout)}`);
+      if (rows.length) {
+        pendHtml = `<div class="chip-pending">${rows.map(escapeHtml).join("<br>")}` +
+          `<span class="cp-next">${tt("下一手生效")}</span></div>`;
+      }
+    }
+    const key = [seat, s.pid, s.name, s.stack, s.folded, s.all_in,
+      s.is_me, s.sitting_out, s.in_hand, s.hole.join(","), s.away,
+      s.online, s.next_hand, st.button === seat, typesHtml,
+      pendHtml].join("|");
+    if (el.dataset.key !== key) {
+      el.dataset.key = key;
+      el.innerHTML =
+        `<span class="seat-no">${seat}</span>` +
+        `${s.all_in ? '<span class="badge">ALL IN</span>' : ""}` +
+        statusBadge +
+        (st.button === seat ? '<span class="dealer">D</span>' : "") +
+        `<div class="pbox">` +
+        `<div class="av">${av}</div>` +
+        `<div class="info"><div class="nm" title="${escapeHtml(s.name)}">${escapeHtml(s.name)}</div>` +
+        `<div class="st">${fmtChips(s.stack)}</div></div>` +
+        `</div>` +
+        pendHtml +
+        holeHtml;
+    } else {
+      const stEl = el.querySelector(".st");
+      if (stEl) stEl.textContent = fmtChips(s.stack);
+    }
+    const wrapEl = el.querySelector(".hole-wrap");
+    if (wrapEl) {
+      wrapEl.style.removeProperty("--hx");
+      wrapEl.style.removeProperty("--hy");
+    }
+  }
+  seatEls.forEach((el, seat) => {
+    if (!seen.has(seat)) { el.remove(); seatEls.delete(seat); }
+  });
+
+  // 固定 10 槽:未坐人的槽位保留一个浅色「空座」占位
+  const slots = seatSlots();
+  for (let i = list.length; i < slots.length; i++) {
+    let ph = emptyEls[i];
+    if (!ph) {
+      ph = document.createElement("div");
+      ph.className = "seat empty";
+      ph.innerHTML = '<div class="pbox"><div class="av">空座</div></div>';
+      wrap.appendChild(ph);
+      emptyEls[i] = ph;
+    }
+    ph.style.left = slots[i].left + "%";
+    ph.style.top = slots[i].top + "%";
+    ph.classList.toggle("upper", slots[i].top < 50);
+  }
+  for (let i = 0; i < Math.min(list.length, emptyEls.length); i++) {
+    const ph = emptyEls[i];
+    if (ph) { ph.remove(); emptyEls[i] = null; }
+  }
+}
+
+function renderShowGroup(st) {
+  const group = $("#showGroup");
+  if (!group) return;
+  const me = st.seats.find((s) => s.pid === st.you);
+  const showKey = (st.result && st.result.hand_id) || st.hand_id || "";
+  if ((st.show_remaining || 0) > 0) {
+    if (showClock.key !== showKey) {
+      showClock = { key: showKey,
+        until: Date.now() + (st.show_remaining || 0) * 1000 };
+    }
+  } else {
+    showClock = { key: "", until: 0 };
+  }
+  const remain = (st.show_remaining || 0) > 0 && showClock.until
+    ? Math.max(0, (showClock.until - Date.now()) / 1000) : 0;
+  const can = !!me && !me.away && st.hand_state === "idle" &&
+    remain > 0 &&
+    (st.show_choices || []).length > 0 &&
+    (me.hole || []).length > 0;
+  showChoices = can ? (st.show_choices || []).slice() : [];
+  group.hidden = !can;
+  if (!can) return;
+  const cards = me.hole || [];
+  const mk = (btn, card) => {
+    btn.dataset.card = card || "";
+    const parsed = parseCard(card);
+    btn.innerHTML = parsed
+      ? `<span class="show-card-label${(parsed.s === "h" || parsed.s === "d") ? " red" : ""}">` +
+        `${cardLabel(parsed.v)}${SUIT[parsed.s]}</span>` : "";
+    btn.disabled = !card || !showChoices.includes(card);
+    btn.title = card ? `Show ${card}` : "";
+  };
+  mk($("#showLeft"), cards[0]);
+  mk($("#showRight"), cards[1]);
+  const both = $("#showBoth");
+  both.disabled = !showChoices.length;
+  both.textContent = showChoices.length > 1 ? "Show 2" : "Show 1";
+}
+
+
+export { renderSeats, renderShowGroup };

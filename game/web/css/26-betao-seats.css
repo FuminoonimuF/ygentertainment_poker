@@ -1,0 +1,48 @@
+/* BetaO 铭牌外牌位 — 自 style.css 第 1302-1348 行拆出,保持原有级联顺序 */
+/* ---------- BetaO:牌在铭牌后、中间留出发牌区 ---------- */
+/* 牌面不再挤在手牌下方堆向桌心:名次牌固定,牌绝对定位到铭牌外侧 */
+.seat .pbox { position: relative; z-index: 3; }
+.seat .hole-wrap {
+  position: absolute; left: 50%; top: 100%;
+  margin-top: 3px; z-index: 2;
+  transform: translateX(-50%);
+}
+.seat.upper .hole-wrap {
+  top: auto; bottom: 100%;
+  margin-top: 0; margin-bottom: 3px;
+}
+/* 手牌与公共牌同一套牌面:点数左上、花色紧随其下;
+   两张底牌叠放时只露左侧角标,花色不会被第二张牌遮住 */
+.card.mini .cr { font-size: 20px; left: 3px; top: 0; }
+.card.mini .cs { font-size: 22px; left: 6px; right: auto; top: 22px; bottom: auto; }
+.seat.me .hole .card.mini .cr { font-size: 22px; }
+.seat.me .hole .card.mini .cs { font-size: 22px; }
+.seats.many .card.mini .cr { font-size: 16px; }
+.seats.many .card.mini .cs { font-size: 12px; top: 14px; }
+.seats.many .seat.me .hole .card.mini .cr { font-size: 22px; }
+.seats.many .seat.me .hole .card.mini .cs { font-size: 13px; top: 16px; }
+.seat .hole .card:nth-child(1) { margin-right: -10px; }
+.seat .hole .card:nth-child(2) { margin-left: -10px; }
+.seats.many .seat .hole .card:nth-child(1) { margin-right: -8px; }
+.seats.many .seat .hole .card:nth-child(2) { margin-left: -8px; }
+
+/* Show 单张按钮只显示数字+花色 */
+.show-btn .card { display: none; }
+.show-card-label {
+  font-size: 16px; line-height: 1; font-weight: 800; color: #fff;
+  letter-spacing: -.02em; white-space: nowrap;
+}
+.show-card-label.red { color: #ff9a95; }
+
+/* 手机横屏高度有限:徽标字号略缩,底牌保持向外展开,避免盖住公共牌 */
+@media (orientation: landscape) and (max-height: 520px) {
+  .card.mini .cs { left: 6px; right: auto; top: 14px; bottom: auto; font-size: 11px; }
+  .seat.me .hole .card.mini .cs { font-size: 12px; top: 15px; }
+  .seats.many .card.mini .cs { font-size: 10px; top: 12px; }
+  .show-card-label { font-size: 13px; }
+}
+/* 弃牌玩家置灰;当街仍可看到自己的牌,进入下一条街后牌直接移除 */
+.seat.folded .pbox, .seat.folded .av { opacity: .42; filter: grayscale(1); }
+.seat.folded .hole-wrap { opacity: .42; filter: grayscale(1); }
+.seat.folded.winner .pbox, .seat.folded.winner .av { opacity: 1; filter: none; }
+

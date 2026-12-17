@@ -1,0 +1,28 @@
+/* 回放入口/历史行 — 自 style.css 第 436-462 行拆出,保持原有级联顺序 */
+/* ---------- 手牌历史 / 回放入口 ---------- */
+.replay-link {
+  color: var(--primary-b); font-weight: 700; cursor: pointer;
+  margin-left: 6px; white-space: nowrap;
+}
+.replay-link:active { opacity: .7; }
+.result { cursor: pointer; }
+.history-list { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.history-row {
+  display: flex; flex-direction: column; gap: 3px; width: 100%;
+  text-align: left; font: inherit; cursor: pointer;
+  background: var(--surface2); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px;
+}
+.history-row:active { background: #343439; }
+.hr-top { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.hr-pot { color: var(--gold); font-weight: 700; }
+.hr-mid { font-size: 12px; color: var(--ink2); display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.hr-mid i { font-style: normal; color: var(--primary-b); font-size: 10.5px; }
+.hr-sub { font-size: 10.5px; color: var(--ink2); }
+.mini-card {
+  display: inline-block; background: #f7f7f4; color: #1d1f24;
+  border-radius: 3px; padding: 0 4px; font-size: 11px; font-weight: 800;
+  border: 1px solid #d8d8d4;
+}
+.mini-card.red { color: #c93434; }
+
