@@ -29,7 +29,7 @@
 .card.mini .cs { font-size: 18px; }
 .seat.me .hole .card.mini .cs { font-size: 20px; }
 .seats.many .card.mini .cs { font-size: 14px; }
-.seats.many .seat.me .hole .card.mini .cs { font-size: 15px; }
+.seats.many .seat.me .hole .card.mini .cs { font-size: 18px; }
 @media (orientation: landscape) and (max-height: 520px) {
   .board .card .cr { font-size: 26px; }
   .board .card .cs { font-size: 26px; }

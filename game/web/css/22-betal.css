@@ -12,13 +12,13 @@
   .seat.me .hole { height: 49px; }
   .seat.me .hole .card.mini { width: 32px; height: 46px; }
   .seat.me .hole .card.mini .cr { font-size: 15px; }
-  .seat.me .hole .card.mini .cs { font-size: 12px; left: 2px; bottom: 3px; }
+  .seat.me .hole .card.mini .cs { font-size: 12px; left: 4px; bottom: 3px; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .seat.me .hole { height: 36px; }
   .seat.me .hole .card.mini { width: 24px; height: 34px; }
   .seat.me .hole .card.mini .cr { font-size: 11px; }
-  .seat.me .hole .card.mini .cs { font-size: 9px; left: 2px; bottom: 2px; }
+  .seat.me .hole .card.mini .cs { font-size: 9px; left: 4px; bottom: 2px; }
 }
 
 /* 行动状态:当前玩家明确高亮,预输入状态保持可见 */
@@ -28,8 +28,9 @@
 .wait { min-height: 16px; }
 .wait:empty { display: none; }
 .act { min-height: 44px; }
-.show-two { min-height: 24px; }
-.show-one { min-height: 40px; }
+/* Show 2 / Show 1 两排高度之和 = 44px(与行动按钮同高) */
+.show-two { min-height: 20px; }
+.show-one { min-height: 24px; }
 .rit-bar .rit-btn { min-height: 32px; padding: 5px 14px !important; }
 .tid { cursor: pointer; }
 .tid:hover { color: var(--primary-b); }
@@ -89,8 +90,8 @@
 
 @media (orientation: landscape) and (max-height: 520px) {
   .act { min-height: 34px; }
-  .show-two { min-height: 19px; }
-  .show-one { min-height: 30px; }
+  .show-two { min-height: 20px; }
+  .show-one { min-height: 24px; }
   .raise-presets { gap: 3px; }
   .raise-preset { min-height: 26px; padding: 3px 2px; font-size: 9px; }
   .raise-line { gap: 4px; }

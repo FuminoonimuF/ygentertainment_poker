@@ -30,9 +30,14 @@ function renderSeats(st) {
     });
   }
   const winPids = new Set();
+  const winTypes = new Set();      // `${pid}:${run}` — 该轮分到底池的玩家
   if (!boardsRevealing(st)) {
     (st.result && st.result.pots || []).forEach((pot) => {
-      (pot.winners || []).forEach((pid) => winPids.add(pid));
+      const run = Number(pot.run) || 1;
+      (pot.winners || []).forEach((pid) => {
+        winPids.add(pid);
+        winTypes.add(`${pid}:${run}`);
+      });
     });
   }
   for (const s of list) {
@@ -52,7 +57,6 @@ function renderSeats(st) {
     el.style.top = pos.top + "%";
     el.classList.remove("empty");
     el.classList.toggle("upper", pos.top < 50);
-    el.classList.toggle("timer-left", pos.left > 58);
     el.classList.toggle("actor", st.actor === s.pid);
     el.classList.toggle("folded", !!s.folded);
     el.classList.toggle("allin", !!s.all_in);
@@ -77,9 +81,16 @@ function renderSeats(st) {
     const types = typesMap.get(s.pid) || [];
     const multiRun = types.some((h) => h.run === 2);
     const typesHtml = types.length
-      ? `<div class="hand-types">${types.map((h) =>
-        `<span class="ht">${multiRun ? `#${h.run || 1} ` : ""}${escapeHtml(h.cat)}</span>`
-      ).join("")}</div>` : "";
+      ? `<div class="hand-types">${types.map((h) => {
+        const run = h.run || 1;
+        // 只有真正分到该轮底池的玩家高亮;未分到的仅淡色显示牌型
+        const won = winTypes.has(`${s.pid}:${run}`);
+        const cls = won
+          ? `ht-win ht-r${Math.max(0, Math.min(8, Number(h.rank) || 0))}`
+          : "ht-lose";
+        return `<span class="ht ${cls}">` +
+          `${multiRun ? `#${run} ` : ""}${escapeHtml(h.cat)}</span>`;
+      }).join("")}</div>` : "";
     const holeHtml = (hole || typesHtml)
       ? `<div class="hole-wrap">${hole}${typesHtml}</div>` : "";
     const needsRebuy = s.stack <= 0 && !s.in_hand;

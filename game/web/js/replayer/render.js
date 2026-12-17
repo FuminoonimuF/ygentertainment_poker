@@ -16,6 +16,11 @@ export function render(silent) {
   const posMap = layoutPositions(f);
   const wrap = $("#rpSeats");
   const seen = new Set();
+  const winTypes = new Set();   // `${pid}:${run}` — 该轮分到底池的玩家
+  ((rp.REC && rp.REC.pots) || []).forEach((pot) => {
+    const run = Number(pot.run) || 1;
+    (pot.winners || []).forEach((pid) => winTypes.add(`${pid}:${run}`));
+  });
 
   f.players.forEach((p) => {
     seen.add(p.pid);
@@ -44,9 +49,15 @@ export function render(silent) {
       ? ((rp.REC && rp.REC.showdown_hands) || []).filter((h) => h.pid === p.pid) : [];
     const multiRun = myTypes.some((h) => h.run === 2);
     const typesHtml = myTypes.length
-      ? `<div class="hand-types">${myTypes.map((h) =>
-        `<span class="ht">${multiRun ? `#${h.run || 1} ` : ""}${escapeHtml(h.cat)}</span>`
-      ).join("")}</div>` : "";
+      ? `<div class="hand-types">${myTypes.map((h) => {
+        const run = h.run || 1;
+        const won = winTypes.has(`${p.pid}:${run}`);
+        const cls = won
+          ? `ht-win ht-r${Math.max(0, Math.min(8, Number(h.rank) || 0))}`
+          : "ht-lose";
+        return `<span class="ht ${cls}">` +
+          `${multiRun ? `#${run} ` : ""}${escapeHtml(h.cat)}</span>`;
+      }).join("")}</div>` : "";
     const holeHtml = (hole || typesHtml)
       ? `<div class="hole-wrap">${hole}${typesHtml}</div>` : "";
     el.classList.toggle("has-cards", p.hole.length > 0);

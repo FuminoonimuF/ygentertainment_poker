@@ -16,18 +16,47 @@
   overflow: hidden; cursor: pointer;
 }
 .show-btn:disabled { opacity: .38; cursor: default; }
+/* 上排 Show 2 与下排 Show 1 高度之和 = 44px(20 + 24) */
 .show-two { grid-column: 1 / -1; min-height: 20px; }
-.show-one { min-height: 34px; }
+.show-one { min-height: 24px; }
 .show-btn .card { width: 22px; height: 30px; border-radius: 4px; }
 .show-btn .card .cr { font-size: 10px; left: 2px; top: 0; }
 .show-btn .card .cs { font-size: 8px; right: 2px; bottom: 2px; }
 .hand-types {
   display: flex; flex-direction: column; align-items: center;
-  gap: 0; margin-top: 1px; font-size: 8.5px; line-height: 1.2;
-  color: var(--gold); font-weight: 700; white-space: nowrap;
-  text-shadow: 0 1px 3px rgba(0,0,0,.85);
+  gap: 1px; margin-top: -25px;
+  position: relative; z-index: 3;
+  font-size: 8.5px; line-height: 1.2; font-weight: 700;
+  white-space: nowrap; text-shadow: 0 1px 3px rgba(0,0,0,.85);
 }
-.hand-types .ht { display: block; }
+/* 椭圆矩形外框,叠在手牌上方便于识别 */
+.hand-types .ht {
+  display: block; padding: 0 7px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,.3);
+  background: rgba(16,12,9,.7); color: var(--gold);
+  box-shadow: 0 1px 4px rgba(0,0,0,.5);
+}
+/* 未分到底池:淡色牌型,不高亮 */
+.hand-types .ht-lose {
+  color: #d6dae2; font-weight: 600;
+  border-color: rgba(214,218,226,.34);
+  background: rgba(22,22,26,.5);
+  box-shadow: none; text-shadow: none;
+}
+/* 分到底池:橙→深红,牌越大颜色越深 */
+.hand-types .ht-win { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.4); }
+.hand-types .ht-r0 { background: #f5a623; border-color: #ffc46b; }
+.hand-types .ht-r1 { background: #f2941d; border-color: #f8b25c; }
+.hand-types .ht-r2 { background: #ec8219; border-color: #f3a254; }
+.hand-types .ht-r3 { background: #e56f17; border-color: #ee9149; }
+.hand-types .ht-r4 { background: #dc5a15; border-color: #e88043; }
+.hand-types .ht-r5 { background: #d14713; border-color: #dd7040; }
+.hand-types .ht-r6 { background: #c33311; border-color: #d55a3a; }
+.hand-types .ht-r7 { background: #b0200e; border-color: #c65138; }
+.hand-types .ht-r8 {
+  background: #9c0f0c; border-color: #c33f36;
+  box-shadow: 0 0 7px rgba(196,20,16,.7);
+}
 
 .bottom-area { display: flex; flex-direction: column; min-height: 0; }
 

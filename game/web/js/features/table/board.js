@@ -6,7 +6,7 @@ import { rt } from "../../state/rt.js";
 
 let ritCommonLen = 0;
 const boardView = { hand: "", shown: 0, board2Shown: 0, timer: null,
-  animIdx: -1, animIdx2: -1, ready: false };
+  dealTimer: null, animIdx: -1, animIdx2: -1, ready: false };
 let onUpdate = () => {};
 
 export function initBoard(fn) { onUpdate = fn; }
@@ -31,6 +31,10 @@ function renderBoard(st) {
     boardView.board2Shown = target2;
   } else if (handKey !== boardView.hand) {
     if (boardView.timer) { clearTimeout(boardView.timer); boardView.timer = null; }
+    if (boardView.dealTimer) {
+      clearTimeout(boardView.dealTimer);
+      boardView.dealTimer = null;
+    }
     boardView.hand = handKey;
     boardView.shown = 0;
     boardView.board2Shown = 0;
@@ -65,11 +69,11 @@ function renderBoard(st) {
         playSfx("deal", 0, 0.5);
         drawBoard(cur);
         if (boardView.shown < t) {
-          boardView.timer = setTimeout(step, 520);
+          boardView.timer = setTimeout(step, 300);
         }
       }
     };
-    boardView.timer = setTimeout(step, boardView.shown ? 520 : 430);
+    boardView.timer = setTimeout(step, boardView.shown ? 300 : 280);
   }
   drawBoard(st);
   $("#boardNote").textContent = "";
@@ -95,22 +99,30 @@ function scheduleRunout() {
   if (!queue.length) return;
   const lastAt = queue[queue.length - 1].at;
 
+  // 翻前全下时第一轮/第二轮的翻牌要一次亮 3 张:按普通翻牌节奏逐张发,
+  // 每张各响一次发牌音,保持与常规翻牌一致的频率。
   const apply = (which, n) => {
     const cur = rt.STATE;
     if (!cur) return;
-    if (which === 1) {
-      const t = Math.min(n, (cur.board || []).length);
-      if (t <= boardView.shown) return;
-      boardView.shown = t;
-      boardView.animIdx = t - 1;
-    } else {
-      const t = Math.min(n, (cur.board2 || []).length);
-      if (t <= boardView.board2Shown) return;
-      boardView.board2Shown = t;
-      boardView.animIdx2 = t - 1;
-    }
-    playSfx("deal", 0, 0.5);
-    drawBoard(cur);
+    const shown = which === 1 ? boardView.shown : boardView.board2Shown;
+    const t = Math.min(n, ((which === 1 ? cur.board : cur.board2) || []).length);
+    if (t <= shown) return;
+    const revealOne = (i, last) => {
+      const cc = rt.STATE;
+      if (!cc || (cc.hand_id || "") !== boardView.hand) return;
+      if (which === 1) {
+        boardView.shown = i + 1;
+        boardView.animIdx = i;
+      } else {
+        boardView.board2Shown = i + 1;
+        boardView.animIdx2 = i;
+      }
+      playSfx("deal", 0, 0.5);
+      drawBoard(cc);
+      boardView.dealTimer = last
+        ? null : setTimeout(() => revealOne(i + 1, i + 2 >= t), 300);
+    };
+    revealOne(shown, shown + 1 >= t);
   };
 
   const step = (idx) => {
@@ -125,6 +137,10 @@ function scheduleRunout() {
       boardView.timer = setTimeout(() => step(idx + 1),
         nextAt - queue[idx].at);
     } else {
+      if (boardView.dealTimer) {
+        clearTimeout(boardView.dealTimer);
+        boardView.dealTimer = null;
+      }
       boardView.shown = (cur.board || []).length;
       boardView.board2Shown = (cur.board2 || []).length;
       boardView.animIdx = -1;
@@ -136,11 +152,23 @@ function scheduleRunout() {
   boardView.timer = setTimeout(() => step(0), 350);
 }
 
+/* 结算高亮:赢家最佳牌型用到的公共牌保持原色,其余淡出。 */
+function winSets(st) {
+  if (!st.result || boardsRevealing(st)) return null;
+  const w1 = st.result.win_board1 || [];
+  const w2 = st.result.win_board2 || [];
+  if (!w1.length && !w2.length) return null;
+  return { w1: new Set(w1), w2: new Set(w2) };
+}
+
+const dimCls = (set, i) => (set && set.size && !set.has(i) ? "dim" : "");
+
 function drawBoard(st) {
   const box = $("#board");
   const felt = box.closest(".felt");
   const board = st.board || [];
   const board2 = st.board2 || [];
+  const w = winSets(st);
   let html = "";
   if (board2.length) {
     const common = Math.min(ritCommonLen, board.length, board2.length);
@@ -148,15 +176,18 @@ function drawBoard(st) {
       // 已发出的公共牌不动,两轮新增牌在右侧上下叠放
       box.classList.remove("two-runs");
       for (let i = 0; i < Math.min(boardView.shown, common); i++) {
-        html += cardHtml(board[i], false, i === boardView.animIdx);
+        const dim = w && !w.w1.has(i) && !w.w2.has(i) ? "dim" : "";
+        html += cardHtml(board[i], false, i === boardView.animIdx, dim);
       }
       const run1Cards = board.slice(common, boardView.shown)
         .map((c, i, arr) => cardHtml(c, false,
-          i === arr.length - 1 && boardView.animIdx === common + i))
+          i === arr.length - 1 && boardView.animIdx === common + i,
+          w ? dimCls(w.w1, common + i) : ""))
         .join("");
       const run2Cards = board2.slice(common, boardView.board2Shown)
         .map((c, i, arr) => cardHtml(c, false,
-          i === arr.length - 1 && boardView.animIdx2 === common + i))
+          i === arr.length - 1 && boardView.animIdx2 === common + i,
+          w ? dimCls(w.w2, common + i) : ""))
         .join("");
       html += `<div class="rit-extra">` +
         `<div class="rit-run run1">${run1Cards}</div>` +
@@ -167,13 +198,15 @@ function drawBoard(st) {
       let row1 = "";
       for (let i = 0; i < 5; i++) {
         row1 += i < boardView.shown
-          ? cardHtml(board[i], false, i === boardView.animIdx)
+          ? cardHtml(board[i], false, i === boardView.animIdx,
+            w ? dimCls(w.w1, i) : "")
           : '<span class="card-slot"></span>';
       }
       let row2 = "";
       for (let i = 0; i < 5; i++) {
         row2 += i < boardView.board2Shown
-          ? cardHtml(board2[i], false, i === boardView.animIdx2)
+          ? cardHtml(board2[i], false, i === boardView.animIdx2,
+            w ? dimCls(w.w2, i) : "")
           : '<span class="card-slot"></span>';
       }
       html = `<div class="run-row run1">${row1}</div>` +
@@ -184,7 +217,8 @@ function drawBoard(st) {
     box.classList.remove("two-runs");
     if (felt) felt.classList.remove("rit-mode");
     board.slice(0, boardView.shown).forEach((c, i) => {
-      html += cardHtml(c, false, i === boardView.animIdx);
+      html += cardHtml(c, false, i === boardView.animIdx,
+        w ? dimCls(w.w1, i) : "");
     });
   }
   box.innerHTML = html;

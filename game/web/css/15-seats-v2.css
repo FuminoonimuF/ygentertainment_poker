@@ -66,15 +66,22 @@
   to   { transform: translateY(-9px); }
 }
 
-/* 行动倒计时:名牌旁圆形 loading,中间显示秒数 */
+/* 行动倒计时:嵌在头像圆内,头像边缘作为环形 loading,不额外占位 */
 .turn-timer {
-  position: absolute; top: 5px; right: -21px; width: 24px; height: 24px;
-  border-radius: 50%; z-index: 9; pointer-events: none;
+  position: absolute; inset: 0; border-radius: 50%;
+  z-index: 9; pointer-events: none;
   display: flex; align-items: center; justify-content: center;
+}
+/* 环:conic-gradient 进度 + 径向遮罩只留 3px 环,整体 70% 不透明 */
+.turn-timer::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
   background: conic-gradient(var(--ring, var(--good)) calc(var(--turn, 1) * 1turn),
               rgba(255,255,255,.16) 0);
-  box-shadow: 0 2px 7px rgba(0,0,0,.45);
-  transition: background .2s ease;
+  opacity: .7;
+  -webkit-mask: radial-gradient(farthest-side,
+              transparent calc(100% - 3px), #000 calc(100% - 3px));
+  mask: radial-gradient(farthest-side,
+        transparent calc(100% - 3px), #000 calc(100% - 3px));
 }
 /* ≤10 秒黄色、≤5 秒红色 */
 .turn-timer.warn { --ring: var(--gold); }
@@ -83,16 +90,17 @@
   animation: timerPulse .7s ease-in-out infinite alternate;
 }
 @keyframes timerPulse {
-  from { box-shadow: 0 2px 7px rgba(0,0,0,.45); }
-  to   { box-shadow: 0 0 12px rgba(239,123,118,.85); }
+  from { filter: none; }
+  to   { filter: drop-shadow(0 0 4px rgba(239,123,118,.9)); }
 }
 .turn-timer span {
-  width: 18px; height: 18px; border-radius: 50%; background: #1c1c1f;
+  position: relative; min-width: 62%; height: 62%; border-radius: 50%;
+  background: rgba(14,14,18,.55);
   display: flex; align-items: center; justify-content: center;
-  color: #fff; font-size: 9px; font-weight: 800; line-height: 1;
+  color: #fff; font-size: 10px; font-weight: 800; line-height: 1;
   font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px rgba(0,0,0,.8);
 }
-.seat.timer-left .turn-timer { right: auto; left: -21px; }
 
 /* 下注筹码更接近 PokerNow 的筹码叠 */
 .bet-chip {

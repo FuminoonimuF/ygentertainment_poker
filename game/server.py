@@ -28,7 +28,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from game.engine.evaluator import best7, cat_label
+from game.engine.evaluator import best7_combo, cat_label
 from game.engine.hand import HandError
 from game.engine.table import Table, TableSettings
 from game.textlog import build_text_log, fmt_card
@@ -712,6 +712,7 @@ class Room:
         self.last_shown = {}
         self.last_show_button = hand.button_seat
         showdown_hands = []
+        best_combos: dict[tuple[int, int], list] = {}
         if hand.went_to_showdown:
             shown = set(hand.shown_pids)
             for p in hand.players.values():
@@ -719,21 +720,36 @@ class Room:
                     continue
                 self.last_shown[p.pid] = [f"{r}{s}" for r, s in p.hole]
                 if len(p.hole + hand.board) >= 5:
-                    best = best7(p.hole + hand.board)
+                    best, combo = best7_combo(p.hole + hand.board)
+                    best_combos[(p.pid, 1)] = combo
                     showdown_hands.append({
                         "pid": p.pid,
                         "name": self.table.players[p.pid].name,
                         "cat": cat_label(best),
+                        "rank": int(best[0]),
                         "run": 1,
                     })
                 if hand.board2 and len(p.hole + hand.board2) >= 5:
-                    best2 = best7(p.hole + hand.board2)
+                    best2, combo2 = best7_combo(p.hole + hand.board2)
+                    best_combos[(p.pid, 2)] = combo2
                     showdown_hands.append({
                         "pid": p.pid,
                         "name": self.table.players[p.pid].name,
                         "cat": cat_label(best2),
+                        "rank": int(best2[0]),
                         "run": 2,
                     })
+        # 结算时高亮赢家牌型实际用到的公共牌(按轮次)
+        win_board: dict[int, set[int]] = {1: set(), 2: set()}
+        for pot in hist.get("pots", []):
+            run = 2 if int(pot.get("run") or 1) > 1 else 1
+            board = hand.board2 if run == 2 else hand.board
+            for pid in pot.get("winners", []):
+                combo = best_combos.get((pid, run))
+                if not combo:
+                    continue
+                win_board[run].update(
+                    i for i, c in enumerate(board) if c in combo)
         self.show_delay = 0.0
         if self.last_was_rit:
             common = max(0, min(self.rit_common_len, len(hand.board),
@@ -759,6 +775,8 @@ class Room:
             "hand_id": hist["hand_id"], "board": hist["board"],
             "board2": hist["board2"], "pots": hist["pots"],
             "showdown_hands": showdown_hands,
+            "win_board1": sorted(win_board[1]),
+            "win_board2": sorted(win_board[2]),
             "showdown": bool(hand.went_to_showdown),
         }
         # 手牌日志脱敏:只写入本手已 Show(含摊牌自动亮牌)的底牌

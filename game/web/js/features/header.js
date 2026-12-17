@@ -11,7 +11,16 @@ export function renderHeader(st) {
   pill.textContent = sessionLabel(st.session);
   pill.className = "pill s-" + st.session;
   $("#adminBtn").hidden = false;
-  $("#potLabel").textContent = st.pot > 0 ? fmtChips(st.pot) : "";
+  const pot = $("#potLabel");
+  const potText = st.pot > 0 ? fmtChips(st.pot) : "";
+  if (pot.textContent !== potText) {
+    pot.textContent = potText;
+    if (potText) {
+      pot.classList.remove("bump");
+      void pot.offsetWidth;
+      pot.classList.add("bump");
+    }
+  }
   const pauseBanner = $("#pauseBanner");
   if (pauseBanner) pauseBanner.hidden = st.session !== "paused";
 }

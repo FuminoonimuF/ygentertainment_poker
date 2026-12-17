@@ -9,6 +9,7 @@ import { renderBets } from "./table/bets.js";
 import { renderActions } from "./table/actions.js";
 import { renderRit } from "./table/rit.js";
 import { renderResult } from "./table/result.js";
+import { renderFeedback } from "./table/feedback.js";
 import { maybeRenderHistoryLog } from "./table/history.js";
 import { renderSounds } from "./table/sounds.js";
 import { renderChipPanel, maybeAutoBuyin } from "./table/chip-panel.js";
@@ -24,6 +25,7 @@ export function render() {
   renderActions(st);
   renderRit(st);
   renderResult(st);
+  renderFeedback(st);
   maybeRenderHistoryLog(st);
   renderSounds(st);
   renderChipPanel(st);

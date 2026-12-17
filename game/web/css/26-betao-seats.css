@@ -20,7 +20,7 @@
 .seats.many .card.mini .cr { font-size: 16px; }
 .seats.many .card.mini .cs { font-size: 12px; top: 14px; }
 .seats.many .seat.me .hole .card.mini .cr { font-size: 22px; }
-.seats.many .seat.me .hole .card.mini .cs { font-size: 13px; top: 16px; }
+.seats.many .seat.me .hole .card.mini .cs { font-size: 18px; top: 20px; }
 .seat .hole .card:nth-child(1) { margin-right: -10px; }
 .seat .hole .card:nth-child(2) { margin-left: -10px; }
 .seats.many .seat .hole .card:nth-child(1) { margin-right: -8px; }

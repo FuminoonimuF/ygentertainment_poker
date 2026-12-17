@@ -127,8 +127,8 @@ class Hand:
         self.sb_seat, self.bb_seat = sb_seat, bb_seat
         self._post_blind(self.seats[sb_seat], self.sb)
         self._post_blind(self.seats[bb_seat], self.bb)
-        # 发底牌:从 SB 起顺时针每人两张
-        order = self._seat_order_from(self.button_seat)
+        # 发底牌:从 SB 起顺时针每人两张(单挑时 SB 即庄位,先发给庄)
+        order = self._seat_order_from(self.sb_seat - 1)
         for _ in range(2):
             for pid in order:
                 self.players[pid].hole.append(self._draw(1)[0])

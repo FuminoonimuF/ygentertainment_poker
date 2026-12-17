@@ -17,12 +17,19 @@ CAT_NAMES = hp.CAT_NAMES  # 高牌/一对/…/同花顺
 
 def best7(cards: list[tuple[int, str]]):
     """7 张里选最佳 5 张,返回 eval 元组(越大越好)。"""
+    return best7_combo(cards)[0]
+
+
+def best7_combo(cards: list[tuple[int, str]]):
+    """7 张里选最佳 5 张,返回 (eval 元组, 构成最佳牌型的 5 张牌)。"""
     best = None
+    combo_best = None
     for combo in itertools.combinations(cards, 5):
         ev = hp.eval5(list(combo))
         if best is None or ev > best:
             best = ev
-    return best
+            combo_best = combo
+    return best, list(combo_best or [])
 
 
 def cat_name(ev) -> str:

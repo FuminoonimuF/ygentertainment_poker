@@ -85,18 +85,19 @@ export function tableMetrics() {
 
 /* 固定 10 个座位槽:下半弧 5 个、上半弧 5 个,自己固定在下方正中。
    deg 为椭圆参数角(90°=正下方),side=+1 在下弧、-1 在上弧;
-   参数顺序即从自己开始顺时针一圈。中央始终留出 5 张牌宽的公共牌区。 */
+   参数顺序即从自己开始顺时针一圈(与引擎座位号递增方向一致)。
+   中央始终留出 5 张牌宽的公共牌区。 */
 const SEAT_SLOTS = [
   { deg: 90, side: 1 },    // 自己 · 下弧正中
-  { deg: 54, side: 1 },
-  { deg: 18, side: 1 },
-  { deg: 18, side: -1 },
-  { deg: 54, side: -1 },
-  { deg: 90, side: -1 },   // 上弧正中
-  { deg: 126, side: -1 },
-  { deg: 162, side: -1 },
-  { deg: 162, side: 1 },
   { deg: 126, side: 1 },
+  { deg: 162, side: 1 },
+  { deg: 162, side: -1 },
+  { deg: 126, side: -1 },
+  { deg: 90, side: -1 },   // 上弧正中
+  { deg: 54, side: -1 },
+  { deg: 18, side: -1 },
+  { deg: 18, side: 1 },
+  { deg: 54, side: 1 },
 ];
 const SEAT_SLOT_COUNT = SEAT_SLOTS.length;
 
@@ -149,15 +150,15 @@ export function seatPositionsFor(ordered) {
    距铭牌的距离按铭牌/筹码实际尺寸计算,舞台变化时仍保持贴边,留出发牌区。 */
 const BET_SLOTS = [
   { ax: 0, ay: -1 },   // 0 自己(下中):向上
-  { ax: 0, ay: -1 },   // 1 右下:向上
-  { ax: -1, ay: 0 },   // 2 右:向左
-  { ax: -1, ay: 0 },   // 3 右上:向左
-  { ax: 0, ay: 1 },    // 4 上右:向下
+  { ax: 0, ay: -1 },   // 1 左下:向上
+  { ax: 1, ay: 0 },    // 2 左:向右
+  { ax: 1, ay: 0 },    // 3 左上:向右
+  { ax: 0, ay: 1 },    // 4 上左:向下
   { ax: 0, ay: 1 },    // 5 上中:向下
-  { ax: 0, ay: 1 },    // 6 上左:向下
-  { ax: 1, ay: 0 },    // 7 左:向右
-  { ax: 1, ay: 0 },    // 8 左下:向右
-  { ax: 0, ay: -1 },   // 9 下左:向上
+  { ax: 0, ay: 1 },    // 6 上右:向下
+  { ax: -1, ay: 0 },   // 7 右:向左
+  { ax: -1, ay: 0 },   // 8 右下:向左
+  { ax: 0, ay: -1 },   // 9 下右:向上
 ];
 export function betPositions(seatList) {
   const m = tableMetrics();
