@@ -1,6 +1,8 @@
 /* 座位:铭牌、底牌、状态徽标与 Show 底牌按钮组。 */
 import { $ } from "../../core/dom.js";
-import { SUIT, cardLabel, parseCard, cardHtml, backCards } from "../../core/cards.js";
+import {
+  SUIT, cardLabel, parseCard, cardHtml, backCards, sortHole,
+} from "../../core/cards.js";
 import { escapeHtml, fmtChips } from "../../core/format.js";
 import { absFlask } from "../../core/env.js";
 import { tt } from "../../core/i18n.js";
@@ -77,7 +79,7 @@ function renderSeats(st) {
       escapeHtml((s.name || "?").slice(0, 1).toUpperCase());
     // 弃牌后不清空底牌:自己仍看到自己的牌,其他人保留牌背,统一置灰
     const hole = s.hole && s.hole.length
-      ? `<div class="hole">${s.hole.map((c) => cardHtml(c, true, false)).join("")}</div>`
+      ? `<div class="hole">${sortHole(s.hole).map((c) => cardHtml(c, true, false)).join("")}</div>`
       : (s.in_hand ? `<div class="hole">${backCards(2, true)}</div>` : "");
     const types = typesMap.get(s.pid) || [];
     const multiRun = types.some((h) => h.run === 2);
@@ -186,7 +188,7 @@ function renderShowGroup(st) {
   showChoices = can ? (st.show_choices || []).slice() : [];
   group.hidden = !can;
   if (!can) return;
-  const cards = me.hole || [];
+  const cards = sortHole(me.hole || []);
   const mk = (btn, card) => {
     btn.dataset.card = card || "";
     const parsed = parseCard(card);

@@ -1,6 +1,6 @@
 /* 复局器渲染:座位、下注、公共牌、结果条与进度。 */
 import { $ } from "../core/dom.js";
-import { cardHtml, escapeHtml, fmt } from "../common/cards.js";
+import { cardHtml, sortHole, escapeHtml, fmt } from "../common/cards.js";
 import { tt, loc } from "../common/i18n.js";
 import { playSfx } from "../common/sfx.js";
 import { layoutPositions } from "./layout.js";
@@ -43,7 +43,7 @@ export function render(silent) {
     const reveal = f.reveal || !!f.resultText;
     let hole = "";
     if (p.hole.length && reveal) {
-      hole = `<div class="hole">` + p.hole.map((c) => cardHtml(c, true)).join("") + `</div>`;
+      hole = `<div class="hole">` + sortHole(p.hole).map((c) => cardHtml(c, true)).join("") + `</div>`;
     }
     const myTypes = reveal
       ? ((rp.REC && rp.REC.showdown_hands) || []).filter((h) => h.pid === p.pid) : [];
@@ -109,13 +109,14 @@ export function render(silent) {
     if (common > 0) {
       boardHtml = f.board.slice(0, common)
         .map((c) => cardHtml(c, false)).join("");
-      const run1 = f.board.slice(common)
-        .map((c) => cardHtml(c, false)).join("");
-      const run2 = f.board2.slice(common)
-        .map((c) => cardHtml(c, false)).join("");
-      boardHtml += `<div class="rit-extra">` +
-        `<div class="rit-run run1">${run1}</div>` +
-        `<div class="rit-run run2">${run2}</div></div>`;
+      const runLen = Math.max(f.board.length, f.board2.length);
+      for (let j = common; j < runLen; j++) {
+        const c1 = j < f.board.length
+          ? cardHtml(f.board[j], false, false, "rit-a") : "";
+        const c2 = j < f.board2.length
+          ? cardHtml(f.board2[j], false, false, "rit-b") : "";
+        boardHtml += `<div class="rit-col">${c1}${c2}</div>`;
+      }
     } else {
       const row1 = f.board.map((c) => cardHtml(c, false)).join("");
       const row2 = f.board2.map((c) => cardHtml(c, false)).join("");
@@ -123,8 +124,9 @@ export function render(silent) {
         `<div class="run-row run2">${row2}</div>`;
     }
     boardEl.classList.toggle("two-runs", common === 0);
+    boardEl.classList.toggle("rit-split", common > 0);
   } else {
-    boardEl.classList.remove("two-runs");
+    boardEl.classList.remove("two-runs", "rit-split");
     boardHtml = f.board.map((c) => cardHtml(c, false)).join("");
   }
   boardEl.innerHTML = boardHtml;

@@ -75,9 +75,13 @@ function renderBoard(st) {
         boardView.shown += 1;
         boardView.animIdx = boardView.shown - 1;
         playSfx("deal", 0, 0.5);
-        drawBoard(cur);
-        if (boardView.shown < t) {
-          boardView.timer = setTimeout(step, 300);
+        try { drawBoard(cur); } finally {
+          if (boardView.shown < t) {
+            boardView.timer = setTimeout(step, 300);
+          } else {
+            // 发完最后一张重绘一次,否则操作条始终停留在「发牌中…」的禁用态
+            onUpdate();
+          }
         }
       }
     };
@@ -181,27 +185,29 @@ function drawBoard(st) {
   if (board2.length) {
     const common = Math.min(ritCommonLen, board.length, board2.length);
     if (common > 0) {
-      // 已发出的公共牌不动,两轮新增牌在右侧上下叠放
+      // 共享公共牌沿用普通 5 张公共牌的槽位;两轮转/河在右侧两列
+      // 按同尺寸上下居中叠放,后发的下层压住上层
       box.classList.remove("two-runs");
+      box.classList.add("rit-split");
       for (let i = 0; i < Math.min(boardView.shown, common); i++) {
         const dim = w && !w.w1.has(i) && !w.w2.has(i) ? "dim" : "";
         html += cardHtml(board[i], false, i === boardView.animIdx, dim);
       }
-      const run1Cards = board.slice(common, boardView.shown)
-        .map((c, i, arr) => cardHtml(c, false,
-          i === arr.length - 1 && boardView.animIdx === common + i,
-          w ? dimCls(w.w1, common + i) : ""))
-        .join("");
-      const run2Cards = board2.slice(common, boardView.board2Shown)
-        .map((c, i, arr) => cardHtml(c, false,
-          i === arr.length - 1 && boardView.animIdx2 === common + i,
-          w ? dimCls(w.w2, common + i) : ""))
-        .join("");
-      html += `<div class="rit-extra">` +
-        `<div class="rit-run run1">${run1Cards}</div>` +
-        `<div class="rit-run run2">${run2Cards}</div></div>`;
+      const runLen = Math.max(board.length, board2.length);
+      for (let j = common; j < runLen; j++) {
+        const c1 = j < boardView.shown
+          ? cardHtml(board[j], false, j === boardView.animIdx,
+            "rit-a" + (w ? " " + dimCls(w.w1, j) : ""))
+          : "";
+        const c2 = j < boardView.board2Shown
+          ? cardHtml(board2[j], false, j === boardView.animIdx2,
+            "rit-b" + (w ? " " + dimCls(w.w2, j) : ""))
+          : "";
+        html += `<div class="rit-col">${c1}${c2}</div>`;
+      }
     } else {
       // 还没发出公共牌:两轮各占一整行,后发的下层压住上层
+      box.classList.remove("rit-split");
       box.classList.add("two-runs");
       let row1 = "";
       for (let i = 0; i < 5; i++) {
@@ -222,7 +228,7 @@ function drawBoard(st) {
     }
     if (felt) felt.classList.toggle("rit-mode", common > 0);
   } else {
-    box.classList.remove("two-runs");
+    box.classList.remove("two-runs", "rit-split");
     if (felt) felt.classList.remove("rit-mode");
     board.slice(0, boardView.shown).forEach((c, i) => {
       html += cardHtml(c, false, i === boardView.animIdx,

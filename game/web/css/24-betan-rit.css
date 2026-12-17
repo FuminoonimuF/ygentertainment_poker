@@ -20,11 +20,37 @@
 .board.two-runs .card-slot {
   width: var(--bw); height: var(--bh); flex: 0 0 auto; visibility: hidden;
 }
+
+/* 跑马(已发公共牌):共享牌沿用普通 5 张公共牌的槽位,
+   两轮转/河在右侧两列按同尺寸上下居中叠放,后发的下层压住上层 */
+.board.rit-split {
+  --bw: 54px; --bh: 66px; --bgap: 5px; --shift-x: 9px; --shift-y: 36px;
+  display: flex; align-items: center; gap: var(--bgap);
+  /* 上下叠放的跑马牌会超出牌行,预留空间避免压到底池/确认条 */
+  margin: calc(var(--shift-y) / 2) 0;
+}
+.board.rit-split .rit-col {
+  position: relative; flex: 0 0 var(--bw);
+  width: var(--bw); height: var(--bh);
+}
+.board.rit-split .rit-col > .card {
+  position: absolute; left: 0;
+  width: var(--bw); height: var(--bh); border-radius: 7px;
+}
+.board.rit-split .rit-col > .card.rit-a {
+  top: calc(var(--shift-y) / -2); z-index: 1;
+}
+.board.rit-split .rit-col > .card.rit-b {
+  left: var(--shift-x); top: calc(var(--shift-y) / 2); z-index: 2;
+}
 @media (orientation: landscape) and (max-height: 520px) {
   .board .card { width: 48px; height: 58px; }
   .board .card .cr { font-size: 22px; left: 5px; top: 1px; }
   .board .card .cs { font-size: 19px; right: 5px; bottom: 3px; }
   .board.two-runs {
+    --bw: 48px; --bh: 58px; --bgap: 4px; --shift-x: 8px; --shift-y: 32px;
+  }
+  .board.rit-split {
     --bw: 48px; --bh: 58px; --bgap: 4px; --shift-x: 8px; --shift-y: 32px;
   }
   .board .run-row { gap: 4px; }
@@ -50,6 +76,9 @@
   .board.two-runs {
     --bw: 46px; --bh: 56px; --bgap: 4px; --shift-x: 7px; --shift-y: 31px;
   }
+  .board.rit-split {
+    --bw: 46px; --bh: 56px; --bgap: 4px; --shift-x: 7px; --shift-y: 31px;
+  }
   .board .run-row { gap: 4px; }
   .card.mini { width: 42px; height: 52px; }
   .card.mini .cr { font-size: 17px; }
@@ -64,6 +93,9 @@
   .board .card .cr { font-size: 30px; left: 7px; }
   .board .card .cs { font-size: 25px; right: 7px; }
   .board.two-runs {
+    --bw: 64px; --bh: 78px; --bgap: 5px; --shift-x: 10px; --shift-y: 40px;
+  }
+  .board.rit-split {
     --bw: 64px; --bh: 78px; --bgap: 5px; --shift-x: 10px; --shift-y: 40px;
   }
 }

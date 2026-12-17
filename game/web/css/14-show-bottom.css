@@ -58,10 +58,23 @@
   box-shadow: 0 0 7px rgba(196,20,16,.7);
 }
 
+/* 自己的当前牌型:翻牌后常驻在底牌正下方,换街时淡出/淡入。
+   底牌绕下缘左右旋转,中央下缘留空,标签与牌底轻微重叠以免被舞台裁切 */
+.hand-types.own {
+  position: absolute; left: 50%; top: calc(100% - 3px);
+  transform: translateX(-50%);
+  margin-top: 0;
+}
+.hand-types.own .ht {
+  transition: opacity .14s ease, transform .14s ease;
+}
+
 .bottom-area { display: flex; flex-direction: column; min-height: 0; }
 
 @media (orientation: landscape) {
   .felt { width: 93%; height: 90%; border-radius: 44px; }
+  /* 横屏舞台更矮:牌型标签收紧并多压住牌底一点,避免贴到舞台底边 */
+  .hand-types.own { font-size: 8px; top: calc(100% - 5px); }
   .bottom-area { flex-direction: row; align-items: stretch; }
   .logbar {
     flex: 1 1 58%; max-height: 78px; min-height: 0;
@@ -77,6 +90,10 @@
   .wait { font-size: 10px; }
   .raise-input { width: 52px; padding: 4px; font-size: 12px; }
   .raise-hint { font-size: 9.5px; }
+}
+
+@media (max-width: 360px) {
+  .hand-types.own { font-size: 7.5px; top: calc(100% - 5px); }
 }
 
 @media (orientation: landscape) and (max-height: 520px) {

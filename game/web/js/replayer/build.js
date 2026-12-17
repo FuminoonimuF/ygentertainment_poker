@@ -12,10 +12,17 @@ export function build(record) {
   const names = {};
   (record.players || []).forEach((p) => { names[p.pid] = p.name; });
 
+  /* 只回放已 Show(含摊牌自动亮牌)的底牌:全弃牌的手牌不亮任何人的牌 */
+  const shownMap = H.shown || record.shown || {};
+  const shownHole = (pid) => {
+    const cards = shownMap[String(pid)] || shownMap[pid];
+    return cards ? parseCards(cards.join ? cards.join(" ") : cards) : [];
+  };
+
   let players = (H.players || []).map((p) => ({
     pid: p.pid, seat: p.seat,
     name: names[p.pid] || ("玩家" + p.pid),
-    hole: parseCards(p.hole),
+    hole: shownHole(p.pid),
     stack: p.stack_before, stackN: p.stack_after,
     folded: false, allin: false, bet: 0, committed: 0, winner: false,
   }));

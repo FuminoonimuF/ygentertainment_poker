@@ -32,8 +32,12 @@ function revealState(st) {
   const shown1 = Math.min(rv.shown, board.length);
   const shown2 = Math.min(rv.board2Shown, board2.length);
   const run = two && shown2 > common ? 2 : 1;
-  const cards = run === 2 ? board2.slice(0, shown2) : board.slice(0, shown1);
-  return { two, common, board1: board, board2, shown1, shown2, run, cards };
+  const cards = (run === 2 ? board2.slice(0, shown2) : board.slice(0, shown1))
+    .map(parseCard).filter(Boolean);
+  const parsed1 = board.map(parseCard).filter(Boolean);
+  const parsed2 = board2.map(parseCard).filter(Boolean);
+  return { two, common, board1: parsed1, board2: parsed2,
+    shown1, shown2, run, cards };
 }
 
 function equities(players, board) {
@@ -173,7 +177,66 @@ function paintLiveTypes(rows) {
   });
 }
 
+/* 自己的当前牌型:翻牌后常驻显示在底牌下方;换街时淡出再淡入。 */
+function paintOwnType(st) {
+  const seatEl = document.querySelector("#seats .seat.me");
+  const me = (st.seats || []).find((s) => s.is_me);
+  const board = (st.board || []).map(parseCard).filter(Boolean);
+  const cards = me ? (me.hole || []).map(parseCard).filter(Boolean) : [];
+  const show = !!seatEl && !!me && !me.folded && st.hand_state === "betting" &&
+    !st.result && cards.length === 2 && board.length >= 3;
+  let box = seatEl && seatEl.querySelector(".hand-types.own");
+  if (!show) {
+    if (box) {
+      const span = box.firstElementChild;
+      if (span && span._t) clearTimeout(span._t);
+      box.remove();
+    }
+    return;
+  }
+  const wrap = seatEl.querySelector(".hole-wrap");
+  if (!wrap) return;
+  const ev = bestEv(cards.concat(board));
+  if (!ev) return;
+  const text = catLabel(ev);
+  const key = (st.hand_id || "") + "|" + text;
+  if (!box) {
+    box = document.createElement("div");
+    box.className = "hand-types own";
+    box.innerHTML = '<span class="ht own-ht"></span>';
+    const span = box.firstElementChild;
+    span.textContent = text;
+    span._txt = text;
+    wrap.appendChild(box);
+    // 座位因筹码变化重建时不重复淡入,只有真正换牌型才播动画
+    if (seatEl.dataset.ownKey !== key) {
+      seatEl.dataset.ownKey = key;
+      span.style.opacity = "0";
+      span.style.transform = "translateY(-3px)";
+      requestAnimationFrame(() => {
+        span.style.opacity = "1";
+        span.style.transform = "translateY(0)";
+      });
+    }
+    return;
+  }
+  const span = box.firstElementChild;
+  if (!span || span._txt === text) return;
+  span._txt = text;
+  seatEl.dataset.ownKey = key;
+  clearTimeout(span._t);
+  // 先淡出,在几乎不可见时换字,再淡入
+  span.style.opacity = "0";
+  span.style.transform = "translateY(-3px)";
+  span._t = setTimeout(() => {
+    span.textContent = text;
+    span.style.opacity = "1";
+    span.style.transform = "translateY(0)";
+  }, 140);
+}
+
 export function renderLive(st) {
+  paintOwnType(st);
   const res = st && st.result;
   if (!res || !res.showdown) {
     clearBadges();
