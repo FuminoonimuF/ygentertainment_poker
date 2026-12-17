@@ -6,7 +6,16 @@ import { rt } from "../../state/rt.js";
 
 let ritCommonLen = 0;
 const boardView = { hand: "", shown: 0, board2Shown: 0, timer: null,
-  dealTimer: null, animIdx: -1, animIdx2: -1, ready: false };
+  back1: -1, back2: -1, animIdx: -1, animIdx2: -1, ready: false };
+
+/* 跑马揭晓节奏(毫秒):翻转动画 0.4s 与 CSS .card.flip 保持一致 */
+const FLIP_MS = 400;
+const START_WAIT = 2000;      // 商量好发几次后先等 2s 再开始发牌
+const FLOP_STAGGER = 300;     // 三张 flop 在 1s 内发完(0/0.3/0.6s,末张 1.0s 翻完)
+const FLOP_WINDOW = FLIP_MS + 2 * FLOP_STAGGER; // 1s:末张 0.6s 开始翻转,0.4s 翻完
+const WAIT_BEFORE_BACK = 3000; // 翻牌后等待 3s 再显示下一街牌背
+const BACK_HOLD = 1000;        // 牌背显示 1s 后翻转
+const RUN_GAP = 3000;          // 发两次时两轮之间间隔 3s
 let onUpdate = () => {};
 let onReveal = () => {};
 
@@ -20,6 +29,7 @@ export function boardReveal() {
 }
 
 function boardsRevealing(st) {
+  if (boardView.back1 >= 0 || boardView.back2 >= 0) return true;
   if (boardView.shown < (st.board || []).length) return true;
   if (!(st.board2 && st.board2.length)) return false;
   return boardView.board2Shown < st.board2.length;
@@ -39,18 +49,16 @@ function renderBoard(st) {
     boardView.board2Shown = target2;
   } else if (handKey !== boardView.hand) {
     if (boardView.timer) { clearTimeout(boardView.timer); boardView.timer = null; }
-    if (boardView.dealTimer) {
-      clearTimeout(boardView.dealTimer);
-      boardView.dealTimer = null;
-    }
     boardView.hand = handKey;
     boardView.shown = 0;
     boardView.board2Shown = 0;
+    boardView.back1 = -1;
+    boardView.back2 = -1;
     boardView.animIdx = -1;
     boardView.animIdx2 = -1;
     if (st.hand_state === "betting" && isSfxReady()) {
-      playSfx("deal", 0, 0.38);
-      playSfx("deal", 430, 0.34);
+      // 新一手开局只播一次下注音效,不再连续播两次发牌音
+      playSfx("chips", 0, 0.45);
     }
   }
   if (target < boardView.shown) boardView.shown = target;
@@ -59,13 +67,24 @@ function renderBoard(st) {
   if (target2 && boardView.board2Shown < common) {
     boardView.board2Shown = common;
   }
-  if (target2 > 0) {
-    // 跑马:先第一轮、间隔 3 秒后第二轮,各自按翻牌→2s→转牌→2s→河牌发
+  // 跑马确认阶段:上一街(如刚发的 flop)若还在逐张翻牌动画中,立即补齐显示并
+  // 取消剩余的普通发牌定时器,避免确认条出现后仍有牌在“继续发”的观感
+  if (target2 === 0 && st.hand_state === "rit") {
+    if (boardView.timer) {
+      clearTimeout(boardView.timer);
+      boardView.timer = null;
+    }
+    boardView.shown = target;
+    boardView.animIdx = -1;
+  }
+  // 跑马/全下发完剩余公共牌:发一次与发两次都走同一套揭晓节奏
+  const runout = target2 > 0 || !!st.runout;
+  if (runout) {
     if ((target > boardView.shown || target2 > boardView.board2Shown)
         && !boardView.timer) {
       scheduleRunout();
     }
-  } else if (target > boardView.shown && !boardView.timer) {
+  } else if (st.hand_state !== "rit" && target > boardView.shown && !boardView.timer) {
     const step = () => {
       boardView.timer = null;
       const cur = rt.STATE;
@@ -85,83 +104,139 @@ function renderBoard(st) {
         }
       }
     };
-    boardView.timer = setTimeout(step, boardView.shown ? 300 : 280);
+    // 一条街下注筹码达成一致后先停 1s 再开始发下一街
+    boardView.timer = setTimeout(step, 1000);
   }
   drawBoard(st);
   $("#boardNote").textContent = "";
 }
 
-/* 跑马揭晓节奏:先发第一轮(翻牌→2s→转牌→2s→河牌),间隔 3 秒后
-   再发第二轮,同样节奏;第二轮河牌 2 秒后宣布结果(底池全程保持显示)。
-   已经发出的公共牌原地不动,两轮新增牌在右侧上下叠放,后发的下层压住上层。 */
+/* 跑马揭晓节奏:
+   - 翻前(common=0):先等 2s;1s 内发完三张 flop(0/0.3/0.6s 翻转);
+     等 3s 显示 turn 牌背,1s 后翻转;等 3s 显示 river 牌背,1s 后翻转。
+   - 翻后(已有 flop):先等 2s;直接显示 turn 牌背,1s 后翻转;
+     等 3s 显示 river 牌背,1s 后翻转(只剩 river 时直接显示 river 牌背)。
+   - 发两次:第一轮最后一张翻转后间隔 3s,第二轮重复同样节奏。
+   已经发出的公共牌原地不动,未翻开的牌先以牌背占位。 */
 function scheduleRunout() {
   if (boardView.timer) return;
-  const STEP = 2000;
-  const RUN_GAP = 3000;
-  const RESULT_WAIT = 2000;
-  const queue = [];
-  const run1 = [3, 4, 5].filter((n) => n > boardView.shown);
-  run1.forEach((n, i) => queue.push({ at: i * STEP, which: 1, n }));
-  const base2 = (run1.length ? (run1.length - 1) * STEP : 0) + RUN_GAP;
-  const done2 = Math.max(boardView.board2Shown,
-    Math.min(ritCommonLen, (rt.STATE.board || []).length,
-      (rt.STATE.board2 || []).length));
-  [3, 4, 5].filter((n) => n > done2)
-    .forEach((n, i) => queue.push({ at: base2 + i * STEP, which: 2, n }));
-  if (!queue.length) return;
-  const lastAt = queue[queue.length - 1].at;
+  const st = rt.STATE;
+  if (!st) return;
+  const target1 = (st.board || []).length;
+  const target2 = (st.board2 || []).length;
+  const common = target2
+    ? Math.min(ritCommonLen, target1, target2)
+    : Math.min(ritCommonLen, target1);
+  const events = [];
+  const push = (at, kind, which, idx) => events.push({ at, kind, which, idx });
 
-  // 翻前全下时第一轮/第二轮的翻牌要一次亮 3 张:按普通翻牌节奏逐张发,
-  // 每张各响一次发牌音,保持与常规翻牌一致的频率。
-  const apply = (which, n) => {
-    const cur = rt.STATE;
-    if (!cur) return;
-    const shown = which === 1 ? boardView.shown : boardView.board2Shown;
-    const t = Math.min(n, ((which === 1 ? cur.board : cur.board2) || []).length);
-    if (t <= shown) return;
-    const revealOne = (i, last) => {
-      const cc = rt.STATE;
-      if (!cc || (cc.hand_id || "") !== boardView.hand) return;
-      if (which === 1) {
-        boardView.shown = i + 1;
-        boardView.animIdx = i;
-      } else {
-        boardView.board2Shown = i + 1;
-        boardView.animIdx2 = i;
+  /* 某一张跑的揭晓时间线,返回最后一张开始翻转的时刻 */
+  const addRun = (which, from, target, startAt) => {
+    let t = startAt;
+    let lastFlip = startAt;
+    const pending = [];
+    for (let i = from; i < target; i++) pending.push(i);
+    if (!pending.length) return null;
+    const flop = pending.filter((i) => i < 3);
+    if (flop.length) {
+      flop.forEach((idx, k) => push(t + k * FLOP_STAGGER, "flip", which, idx));
+      lastFlip = t + (flop.length - 1) * FLOP_STAGGER;
+      t += FLOP_WINDOW;
+      if (pending.includes(3)) {
+        t += WAIT_BEFORE_BACK;
+        push(t, "back", which, 3);
+        t += BACK_HOLD;
+        push(t, "flip", which, 3);
+        lastFlip = t;
       }
-      playSfx("deal", 0, 0.5);
-      drawBoard(cc);
-      boardView.dealTimer = last
-        ? null : setTimeout(() => revealOne(i + 1, i + 2 >= t), 300);
-    };
-    revealOne(shown, shown + 1 >= t);
+      if (pending.includes(4)) {
+        t += WAIT_BEFORE_BACK;
+        push(t, "back", which, 4);
+        t += BACK_HOLD;
+        push(t, "flip", which, 4);
+        lastFlip = t;
+      }
+    } else {
+      // 翻后:第一张剩余街直接亮牌背;后续街道各等 3s
+      const streets = pending.filter((i) => i >= 3);
+      streets.forEach((idx, k) => {
+        if (k > 0) t += WAIT_BEFORE_BACK;
+        push(t, "back", which, idx);
+        t += BACK_HOLD;
+        push(t, "flip", which, idx);
+        lastFlip = t;
+      });
+    }
+    return lastFlip;
   };
 
-  const step = (idx) => {
+  const from1 = boardView.shown;
+  const from2 = common > 0
+    ? Math.max(boardView.board2Shown, common) : boardView.board2Shown;
+  const end1 = addRun(1, from1, target1, START_WAIT);
+  if (target2 > 0) {
+    addRun(2, from2, target2, (end1 != null ? end1 : START_WAIT) + RUN_GAP);
+  }
+  if (!events.length) {
+    finishRunout();
+    return;
+  }
+  events.sort((a, b) => a.at - b.at);
+
+  const applyEvent = (ev) => {
+    const cur = rt.STATE;
+    if (!cur || (cur.hand_id || "") !== boardView.hand) return;
+    if (ev.kind === "back") {
+      // 牌背以过渡动画出现,不播发牌/翻牌音效
+      if (ev.which === 1) boardView.back1 = ev.idx;
+      else boardView.back2 = ev.idx;
+    } else {
+      if (ev.which === 1) {
+        boardView.back1 = -1;
+        boardView.shown = Math.max(boardView.shown, ev.idx + 1);
+        boardView.animIdx = ev.idx;
+      } else {
+        boardView.back2 = -1;
+        boardView.board2Shown = Math.max(boardView.board2Shown, ev.idx + 1);
+        boardView.animIdx2 = ev.idx;
+      }
+      playSfx("deal", 0, 0.52);
+    }
+    drawBoard(cur);
+  };
+
+  let idx = 0;
+  const step = () => {
     boardView.timer = null;
     const cur = rt.STATE;
     if (!cur || (cur.hand_id || "") !== boardView.hand ||
-        !(cur.board2 && cur.board2.length)) return;
-    if (idx < queue.length) {
-      apply(queue[idx].which, queue[idx].n);
-      const nextAt = idx + 1 < queue.length
-        ? queue[idx + 1].at : lastAt + RESULT_WAIT;
-      boardView.timer = setTimeout(() => step(idx + 1),
-        nextAt - queue[idx].at);
+        (!(cur.board2 && cur.board2.length) && !cur.runout)) return;
+    const ev = events[idx];
+    applyEvent(ev);
+    idx += 1;
+    if (idx < events.length) {
+      boardView.timer = setTimeout(step, Math.max(0, events[idx].at - ev.at));
     } else {
-      if (boardView.dealTimer) {
-        clearTimeout(boardView.dealTimer);
-        boardView.dealTimer = null;
-      }
-      boardView.shown = (cur.board || []).length;
-      boardView.board2Shown = (cur.board2 || []).length;
-      boardView.animIdx = -1;
-      boardView.animIdx2 = -1;
-      drawBoard(cur);
-      onUpdate();
+      // 最后一张翻转动画播完(0.4s)再重绘结算态,避免翻牌动画被立即打断
+      boardView.timer = setTimeout(finishRunout, FLIP_MS);
     }
   };
-  boardView.timer = setTimeout(() => step(0), 350);
+  boardView.timer = setTimeout(step, events[0].at);
+}
+
+/* 揭晓结束:补齐显示张数并恢复操作条/结算展示 */
+function finishRunout() {
+  if (boardView.timer) { clearTimeout(boardView.timer); boardView.timer = null; }
+  const cur = rt.STATE;
+  if (!cur || (cur.hand_id || "") !== boardView.hand) return;
+  boardView.shown = (cur.board || []).length;
+  boardView.board2Shown = (cur.board2 || []).length;
+  boardView.back1 = -1;
+  boardView.back2 = -1;
+  boardView.animIdx = -1;
+  boardView.animIdx2 = -1;
+  drawBoard(cur);
+  onUpdate();
 }
 
 /* 结算高亮:赢家最佳牌型用到的公共牌保持原色,其余淡出。 */
@@ -198,11 +273,11 @@ function drawBoard(st) {
         const c1 = j < boardView.shown
           ? cardHtml(board[j], false, j === boardView.animIdx,
             "rit-a" + (w ? " " + dimCls(w.w1, j) : ""))
-          : "";
+          : (j === boardView.back1 ? '<div class="card back rit-a"></div>' : "");
         const c2 = j < boardView.board2Shown
           ? cardHtml(board2[j], false, j === boardView.animIdx2,
             "rit-b" + (w ? " " + dimCls(w.w2, j) : ""))
-          : "";
+          : (j === boardView.back2 ? '<div class="card back rit-b"></div>' : "");
         html += `<div class="rit-col">${c1}${c2}</div>`;
       }
     } else {
@@ -214,14 +289,18 @@ function drawBoard(st) {
         row1 += i < boardView.shown
           ? cardHtml(board[i], false, i === boardView.animIdx,
             w ? dimCls(w.w1, i) : "")
-          : '<span class="card-slot"></span>';
+          : (i === boardView.back1
+            ? '<div class="card back"></div>'
+            : '<span class="card-slot"></span>');
       }
       let row2 = "";
       for (let i = 0; i < 5; i++) {
         row2 += i < boardView.board2Shown
           ? cardHtml(board2[i], false, i === boardView.animIdx2,
             w ? dimCls(w.w2, i) : "")
-          : '<span class="card-slot"></span>';
+          : (i === boardView.back2
+            ? '<div class="card back"></div>'
+            : '<span class="card-slot"></span>');
       }
       html = `<div class="run-row run1">${row1}</div>` +
         `<div class="run-row run2">${row2}</div>`;
@@ -230,10 +309,14 @@ function drawBoard(st) {
   } else {
     box.classList.remove("two-runs", "rit-split");
     if (felt) felt.classList.remove("rit-mode");
-    board.slice(0, boardView.shown).forEach((c, i) => {
-      html += cardHtml(c, false, i === boardView.animIdx,
-        w ? dimCls(w.w1, i) : "");
-    });
+    for (let i = 0; i < board.length; i++) {
+      if (i < boardView.shown) {
+        html += cardHtml(board[i], false, i === boardView.animIdx,
+          w ? dimCls(w.w1, i) : "");
+      } else if (i === boardView.back1) {
+        html += '<div class="card back"></div>';
+      }
+    }
   }
   box.innerHTML = html;
   boardView.animIdx = -1;

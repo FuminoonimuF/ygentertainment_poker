@@ -10,7 +10,7 @@ let cloth = { type: "none", value: "", opacity: 0 };
 let cardFace = "classic";
 let cardBack = "red";
 const CARD_FACES = ["classic", "cream", "midnight", "four"];
-const CARD_BACKS = ["red", "blue", "green", "black"];
+const CARD_BACKS = ["red", "blue", "green", "black", "wpt", "brand"];
 
 /* ---------------- 本机个性化外观 ---------------- */
 export function loadCardAppearance() {

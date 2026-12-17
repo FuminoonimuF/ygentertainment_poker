@@ -78,6 +78,7 @@ class Hand:
         self.results: dict | None = None
         self.pots_result: list[dict] = []
         self.went_to_showdown = False
+        self.ran_out = False         # 是否由全下跑马/直接发完剩余公共牌(含只发一次)
         self.shown_pids: list[int] = []   # 摊牌时按顺位应亮牌的玩家
 
     # ---------------- 工具 ----------------
@@ -336,6 +337,7 @@ class Hand:
 
     def _runout_and_showdown(self, two_runs: bool):
         self.went_to_showdown = True
+        self.ran_out = True
         need = 5 - len(self.board)
         if need > 0:
             extra1 = self._draw(need)

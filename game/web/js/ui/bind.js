@@ -27,7 +27,31 @@ import {
 } from "../features/appearance.js";
 
 /* ---------------- 事件绑定 ---------------- */
+const UI_THEMES = ["discord", "kanban", "telegram", "x"];
+function storedUiTheme() {
+  try {
+    const t = localStorage.getItem("ygepn_ui_theme");
+    return UI_THEMES.includes(t) ? t : "discord";
+  } catch (e) { return "discord"; }
+}
+export function applyUiTheme(value, persist = true) {
+  const theme = UI_THEMES.includes(value) ? value : "discord";
+  document.documentElement.dataset.uiTheme = theme;
+  if (persist) {
+    try { localStorage.setItem("ygepn_ui_theme", theme); } catch (e) { /* ignore */ }
+  }
+  const lb = $("#lobbyTheme");
+  if (lb) lb.value = theme;
+  const st = $("#uiThemeSelect");
+  if (st) st.value = theme;
+}
+
 export function bind() {
+  applyUiTheme(storedUiTheme(), false);
+  const lobbyTheme = $("#lobbyTheme");
+  if (lobbyTheme) lobbyTheme.onchange = (e) => applyUiTheme(e.target.value);
+  const uiThemeSelect = $("#uiThemeSelect");
+  if (uiThemeSelect) uiThemeSelect.onchange = (e) => applyUiTheme(e.target.value);
   $("#loginBtn").onclick = doLogin;
   $("#loginPass").addEventListener("keydown", (e) => {
     if (e.key === "Enter") doLogin();
