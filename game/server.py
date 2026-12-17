@@ -28,9 +28,13 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
+from game import celebrations
+from game import interactions
+from game.celebrations import POT_ROCKET_THRESHOLD, RocketGate
 from game.engine.evaluator import best7_combo, cat_label
 from game.engine.hand import HandError
 from game.engine.table import Table, TableSettings
+from game.interactions import THROW_COOLDOWN_SECONDS, ThrowError, ThrowTracker
 from game.textlog import build_text_log, fmt_card
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -93,6 +97,11 @@ if os.path.isdir(_FONT_DIR):
     app.mount("/fonts", StaticFiles(directory=_FONT_DIR), name="fonts")
 # 组件化后的按需静态目录(Flask 由 /game/<path> 兜底,这里保持 8001 直连可用)
 for _sub in ("js", "css"):
+    _sub_dir = os.path.join(WEB_DIR, _sub)
+    if os.path.isdir(_sub_dir):
+        app.mount("/" + _sub, StaticFiles(directory=_sub_dir), name=_sub)
+# 道具互动 / 火箭素材:直连 8001 时走这两个挂载,经 Flask 访问由 /game/<path> 兜底
+for _sub in ("throw", "rocket"):
     _sub_dir = os.path.join(WEB_DIR, _sub)
     if os.path.isdir(_sub_dir):
         app.mount("/" + _sub, StaticFiles(directory=_sub_dir), name=_sub)
@@ -233,6 +242,16 @@ class Conn:
         self.pid: int | None = None
 
 
+def _as_pid(value) -> int | None:
+    """前端传来的座位玩家编号可能是数字或字符串,统一成 int;非法返回 None。"""
+    if value is None or value == "":
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
 class Room:
     """一张牌桌(单房间内多玩家、单一手牌)。"""
 
@@ -275,6 +294,12 @@ class Room:
         self.rit_common_len = 0
         self.last_was_rit = False
         self.auto_delay = AUTO_NEXT_SECONDS
+        # 道具互动:最近投掷记录(供中途刷新/重连的客户端补播)+ 每人冷却
+        self.throw_seq = 0
+        self.throw_events: list[dict] = []
+        self.throw_tracker = ThrowTracker(THROW_COOLDOWN_SECONDS)
+        # 底池火箭:严格大于 20000 时每手最多放一次
+        self.rocket_gate = RocketGate(POT_ROCKET_THRESHOLD)
         self.created_at = time.time()
         beta_event("table_create", table=tid, host=host_name,
                    host_key=host_key, settings=self._settings_dict())
@@ -523,6 +548,9 @@ class Room:
                         (self.last_result or {}).get("hand_id", "")),
             "action_count": len(hand.actions) if hand else self.action_seq,
             "last_action": self.last_action,
+            "throw_items": interactions.item_ids(),
+            "throw_cooldown": self.throw_tracker.remaining(pid),
+            "throws": list(self.throw_events),
             "text_log": text_log,
             "log": (hand.actions[-14:] if hand else []),
         }
@@ -551,6 +579,61 @@ class Room:
                 await c.ws.send_json({"t": "notice", "msg": msg, "kind": kind})
             except Exception:                          # noqa: BLE001
                 pass
+
+    # ---------- 道具互动 / 底池火箭 ----------
+    async def send_throw(self, event: dict) -> None:
+        """向全桌广播一次投掷动画(客户端只播动画,不再回写状态)。"""
+        for pid, c in list(self.conns.items()):
+            try:
+                await c.ws.send_json(event)
+            except Exception:                          # noqa: BLE001
+                self.leave(c)
+
+    async def send_rocket(self, event: dict) -> None:
+        """向全桌广播底池火箭;特效不阻塞牌局,发送失败不断开连接。"""
+        for pid, c in list(self.conns.items()):
+            try:
+                await c.ws.send_json(event)
+            except Exception:                          # noqa: BLE001
+                self.leave(c)
+
+    async def throw_item(self, conn: Conn, msg: dict) -> None:
+        """处理 {t:"throw", item, to}:校验 → 冷却 → 记录 → 全桌广播。"""
+        pid = conn.pid
+        try:
+            item = interactions.check_throw(
+                msg.get("item"), _as_pid(msg.get("to")),
+                list(self.table.players.keys()), pid)
+            self.throw_tracker.check_and_mark(pid)
+        except ThrowError as e:
+            await self.send_error(pid, str(e))
+            return
+        target = self.table.players.get(int(msg.get("to")))
+        me = self.table.players.get(pid)
+        self.throw_seq += 1
+        event = interactions.make_throw_event(
+            pid, target.pid, item,
+            sender_name=me.name if me else "",
+            target_name=target.name if target else "",
+            seq=self.throw_seq)
+        self.throw_events = interactions.trim_events(
+            self.throw_events + [event])
+        beta_event("throw", table=self.id, pid=pid, item=item,
+                   target=target.pid if target else None)
+        await self.send_throw(event)
+
+    async def _check_rocket(self) -> None:
+        """底池严格大于阈值时放一次火箭;同一 hand_id 只触发一次。"""
+        hand = self.hand
+        if hand is None:
+            return
+        pot = hand.pot_total()
+        if not self.rocket_gate.check(hand.hand_id, pot):
+            return
+        event = celebrations.make_rocket_event(hand.hand_id, pot,
+                                               self.rocket_gate.threshold)
+        beta_event("rocket", table=self.id, hand_id=hand.hand_id, pot=pot)
+        await self.send_rocket(event)
 
     # ---------- 计时/推进 ----------
     def _start_turn_timer(self):
@@ -666,6 +749,8 @@ class Room:
             await self._maybe_bot_turn()
         else:
             await self._finish_hand()
+        # 开局与每次行动后检查底池火箭(严格大于阈值,每手一次)
+        await self._check_rocket()
         await self.broadcast()
 
     def _apply_pending_chip(self):
@@ -1237,6 +1322,10 @@ class Room:
                 self.add_bot()
                 if self.session == "running" and self.hand is None:
                     self._schedule_next()
+            elif kind == "throw":
+                # 道具互动不改变牌局状态:自行广播事件,不再触发整桌 state 回包
+                await self.throw_item(conn, msg)
+                return
             else:
                 raise HandError("未知指令")
             await self.broadcast()

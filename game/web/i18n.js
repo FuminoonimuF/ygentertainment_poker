@@ -362,6 +362,18 @@
     ["下一手生效", "next hand", "次ハンド有効"],
     ["买入已提交,下一手生效", "Buy-in submitted; effective next hand", "バイインを登録しました。次ハンドから有効"],
     ["卖出已提交,下一手生效", "Buy-out submitted; effective next hand", "バイアウトを登録しました。次ハンドから有効"],
+    /* 道具互动(throw)与底池火箭(rocket) */
+    ["先选道具,再点玩家头像", "Pick an item, then tap a player's avatar", "アイテムを選んで、プレイヤーのアバターをタップ"],
+    ["点玩家头像投掷", "Tap a player's avatar to throw", "投げるプレイヤーのアバターをタップ"],
+    ["不能扔自己", "You can't throw at yourself", "自分には投げられません"],
+    ["投掷太快了,请稍候", "Too fast — please wait a moment", "投げるのが速すぎます。少し待ってください"],
+    ["番茄", "Tomato", "トマト"],
+    ["便便", "Poop", "うんち"],
+    ["卡布奇诺", "Cappuccino", "カプチーノ"],
+    ["互动", "Interact", "インタラクト"],
+    ["无效的道具", "Invalid item", "無効なアイテム"],
+    ["目标玩家不在本桌", "That player is not at this table", "そのプレイヤーはこの卓にいません"],
+    ["底池突破", "Pot crossed", "ポットが突破"],
   ];
 
   // 长短语优先,避免部分覆盖

@@ -8,6 +8,7 @@ let reconnectTried = 0;
 const hooks = {
   onLobby() {}, onState() {}, onNavigateLobby() {},
   onSessionLost() {}, onActionError() {},
+  onThrow() {}, onRocket() {},
 };
 
 export function initWs(h) { Object.assign(hooks, h || {}); }
@@ -38,6 +39,12 @@ export function connect(name) {
       rt.currentTable = d.table;
       setTableUrl(d.table);
       hooks.onState();
+    } else if (d.t === "throw") {
+      // 道具互动:纯动画事件,不改变牌局状态
+      hooks.onThrow(d);
+    } else if (d.t === "rocket") {
+      // 底池火箭:全桌庆祝,不阻塞牌局
+      hooks.onRocket(d);
     } else if (d.t === "table_closed") {
       rt.inTable = false;
       rt.STATE = null;

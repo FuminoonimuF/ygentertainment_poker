@@ -1,0 +1,15 @@
+{
+  "name": "ygepn-visual-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "YGEPN 牌桌前端可视化测试:静态托管真实 game/web,mock 接口 + 假 WebSocket 驱动,Playwright 录屏,ffmpeg 编码 GIF。",
+  "type": "module",
+  "scripts": {
+    "test": "node record.js",
+    "preview:throw": "node record.js throw",
+    "preview:rocket": "node record.js rocket"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
+  }
+}
