@@ -281,3 +281,47 @@ python3 tools/beta_cleanup.py --yes    # 删除 game/data/beta 与 game/data/roo
 1. **P2 体验**:头像点击详情、发牌/筹码动画细化、桌面语音状态;
 2. **P4 入库**:Beta 手牌日志适配 `pipeline`,与现有口径对账;
 3. **P5 上线**:WSS + Nginx + systemd、房间持久化/崩溃恢复、Electron 复用。
+## BetaP 道具互动与底池火箭(2026-12-17)
+
+### 道具互动
+
+- 道具:番茄 / 便便 / 卡布奇诺;服务端白名单 `game/interactions.py:THROW_ITEMS`。
+- 入口:牌桌右上角「互动」按钮;玩家资料卡底部同样有「互动」。
+- 交互:点「互动」→ 底部操作栏内出现紧凑选择栏(图标 28px,无全屏遮罩,不遮挡公共牌)
+  → 点目标玩家头像投掷。支持 `×`、`Esc`、点空白处收起。
+- 规则(服务端权威):只能扔本桌已就座玩家、不能扔自己、同一玩家两次投掷间隔 ≥1.5 秒
+  (`THROW_COOLDOWN_SECONDS`)。
+- 广播:服务端向全桌推送 `{"t":"throw", seq, item, from, to, from_name, to_name, ts}`;
+  客户端只播动画,不写状态。`state` 里附 `throw_items` / `throw_cooldown` / `throws`(最近记录)。
+- 素材:`game/web/throw/*.svg`(原创道具与飞溅图)、`game/web/sfx/throw-*.wav`(合成音效)。
+
+### 底池火箭
+
+- 规则:本手底池**严格大于 20000**(`game/celebrations.py:POT_ROCKET_THRESHOLD`)时,
+  服务端向全桌广播一次 `{"t":"rocket", hand_id, pot, threshold}`;同一 `hand_id` 只触发一次。
+- 判定时机:开局与每次行动后(`server.py:after_action` → `_check_rocket`)。
+- 表现:`game/web/rocket/rocket.svg` + `flame.svg` 从画面左下升到右上,带烟雾与
+  「底池突破 20,000!」提示;音效 `sfx/rocket-launch.wav`。
+  特效层 `pointer-events: none`,不挡点击;支持 `prefers-reduced-motion`。
+
+### 测试
+
+```bash
+# 单元测试(互动 9 条 + 火箭 3 条)
+python -m unittest game.tests.test_interactions -v
+python -m unittest game.tests.test_celebrations -v
+
+# 可视化(静态托管真实 game/web + mock 接口 + 假 WebSocket + Playwright 录屏转 GIF)
+cd game/tests/visual
+pnpm install            # 或 npm install
+pnpm test              # 全部场景
+pnpm preview:throw     # 只录道具互动
+pnpm preview:rocket    # 只录火箭
+```
+
+- 可视化输出在 `game/tests/visual/out/<scenario>/`(GIF、截图、report.json);
+  `node_modules/` 与 `out/` 已由目录级 `.gitignore` 忽略。
+- 录屏转 GIF 需要 ffmpeg(palettegen/paletteuse)与 Playwright 自带 ffmpeg;
+  `FFMPEG_PATH` 可指定 ffmpeg 可执行文件。
+- 静态资源经 Flask `/game/` 访问时由现有兜底路由提供;直连 8001 时 `/throw`、`/rocket`
+  已由 `server.py` 单独挂载。
