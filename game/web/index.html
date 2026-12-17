@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>YGEPN 牌桌</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=20261218a">
 </head>
 <body>
 <div class="net-banner" id="netBanner" hidden role="alert">网络已断开,正在重连…</div>
@@ -61,6 +61,14 @@
     <button class="tbtn" id="historyBtn">历史</button>
     <button class="tbtn" id="ledgerBtn">账本</button>
     <button class="tbtn" id="chipBtn">筹码</button>
+    <button class="tbtn throw-btn" id="throwBtn" title="互动" aria-label="互动">
+      <svg viewBox="0 0 24 24" aria-hidden="true" class="throw-btn-ico">
+        <circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <circle cx="12" cy="12" r="4.4" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <circle cx="12" cy="12" r="1.5" fill="currentColor"/>
+      </svg>
+      <span>互动</span>
+    </button>
     <button class="tbtn" id="adminBtn" hidden>设置</button>
   </header>
 
@@ -103,10 +111,21 @@
     <div class="bets" id="bets"></div>
     <div class="seats" id="seats"></div>
     <div class="fx-layer" id="fxLayer"></div>
+    <div class="rocket-layer" id="rocketLayer" hidden aria-hidden="true"></div>
   </div>
 
   <div class="bottom-area">
     <div class="actionbar" id="actionBar">
+      <div class="throw-wrap" id="throwWrap" hidden role="toolbar" aria-label="互动道具">
+        <div class="throw-bar" id="throwBar">
+          <span class="throw-title">互动</span>
+          <span class="throw-credits" id="throwCredits" title="可用道具数">×0</span>
+          <div class="throw-items" id="throwItems" role="radiogroup" aria-label="选择道具"></div>
+          <button type="button" class="throw-target" id="throwTarget" hidden>→ 目标 ×</button>
+          <span class="throw-hint" id="throwHint">先选道具,再点玩家头像</span>
+          <button type="button" class="throw-cancel" aria-label="收起互动栏" title="收起 (Esc)">×</button>
+        </div>
+      </div>
       <div class="wait" id="waitLabel"></div>
       <div class="act-buttons">
         <button class="btn act" id="actFold">弃牌</button>
@@ -155,6 +174,7 @@
     </div>
     <p class="up-hint" id="playerHint"></p>
     <div class="dlg-row">
+      <button class="btn outlined" id="playerThrow">互动</button>
       <button class="btn text" id="playerClose">关闭</button>
     </div>
   </div>
@@ -362,7 +382,7 @@
 
 <div class="toast" id="toast" hidden></div>
 <audio id="sfx" preload="none"></audio>
-<script src="i18n.js"></script>
-<script type="module" src="js/main.js"></script>
+<script src="i18n.js?v=20261218a"></script>
+<script type="module" src="js/main.js?v=20261218a"></script>
 </body>
 </html>
