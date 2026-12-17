@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
+<defs>
+  <radialGradient id="eg" cx="40%" cy="30%" r="75%">
+    <stop offset="0" stop-color="#fffdf3"/>
+    <stop offset="55%" stop-color="#f3e4c6"/>
+    <stop offset="100%" stop-color="#cbb38b"/>
+  </radialGradient>
+  <radialGradient id="yolk" cx="38%" cy="32%" r="70%">
+    <stop offset="0" stop-color="#ffd455"/>
+    <stop offset="70%" stop-color="#f2a81c"/>
+    <stop offset="100%" stop-color="#c97e08"/>
+  </radialGradient>
+</defs>
+<ellipse cx="32" cy="60" rx="18" ry="5" fill="#000" opacity=".18"/>
+<path d="M32 8c11 0 19 12 19 26S43 58 32 58 13 48 13 34 21 8 32 8z" fill="url(#eg)" stroke="#8a6c3f" stroke-width="2.2"/>
+<ellipse cx="24" cy="23" rx="5.5" ry="8.5" fill="#ffffff" opacity=".8" transform="rotate(-18 24 23)"/>
+<path d="M16 44c3 5 8 9 16 9" stroke="#a98a5c" stroke-width="1.6" fill="none" opacity=".55"/>
+<path d="M20 53c4 3 8 5 12 5s8-2 12-5" stroke="#e8dcc4" stroke-width="1.6" fill="none"/>
+
+</svg>

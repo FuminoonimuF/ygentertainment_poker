@@ -11,7 +11,8 @@ const A = (rel) => BASE_PATH + rel;
 
 let played = new Set();      // 已放过的 hand_id,避免刷新/重连重复放
 let lastShow = 0;
-const MIN_GAP_MS = 3000;     // 同一客户端连续两发之间至少 3 秒
+const MIN_GAP_MS = 5000;     // 同一客户端连续两发之间至少 5 秒
+const SHOW_MS = 5200;        // 特效总时长:升空 4.4s + 收尾
 
 function reduceMotion() {
   return !!(window.matchMedia &&
@@ -61,8 +62,11 @@ export function playRocket(ev) {
   rocket.innerHTML =
     '<span class="rk-flame"><img src="' + A("rocket/flame.svg") + '" alt="" draggable="false"></span>' +
     '<img class="rk-body" src="' + A("rocket/rocket.svg") + '" alt="" draggable="false">';
+  const flash = document.createElement("div");
+  flash.className = "rk-flash";
+  layer.appendChild(flash);
   layer.appendChild(rocket);
-  smoke(layer, slow ? 4 : 14);
+  smoke(layer, slow ? 5 : 22);
 
   const cap = document.createElement("div");
   cap.className = "rk-caption";
@@ -71,8 +75,15 @@ export function playRocket(ev) {
   layer.appendChild(cap);
   loc(layer);
 
-  playSfx("rocket-launch", 60, 0.6);
-  const life = slow ? 1600 : 3200;
+  playSfx("rocket-launch", 60, 0.75);
+  // 震屏与音效同步,特效结束时移除
+  const stage = $("#tableStage");
+  if (stage && !slow) {
+    stage.classList.remove("rocket-shake");
+    void stage.offsetWidth;
+    stage.classList.add("rocket-shake");
+  }
+  const life = slow ? 2200 : SHOW_MS;
   clearTimeout(layer._t);
   layer._t = setTimeout(() => {
     layer.classList.add("out");
@@ -81,6 +92,7 @@ export function playRocket(ev) {
       layer.classList.remove("out");
       layer.hidden = true;
       layer.innerHTML = "";
+      if (stage) stage.classList.remove("rocket-shake");
     }, 420);
   }, life);
 }

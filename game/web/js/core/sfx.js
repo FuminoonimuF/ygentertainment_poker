@@ -4,6 +4,9 @@ const SFX_FILES = {
   winner: "winner.mp3", tap: "two-taps.mp3",
   /* 道具互动与火箭:合成音效,路径与既有音效同目录(sfx/) */
   "throw-tomato": "throw-tomato.wav",
+  "throw-egg": "throw-egg.wav",
+  "throw-slipper": "throw-slipper.wav",
+  "throw-water": "throw-water.wav",
   "throw-poop": "throw-poop.wav",
   "throw-cappuccino": "throw-cappuccino.wav",
   "throw-whoosh": "throw-whoosh.wav",
@@ -11,8 +14,9 @@ const SFX_FILES = {
 };
 const SFX_VOL = {
   deal: 0.5, fold: 0.6, chips: 0.45, winner: 0.6, tap: 0.4,
-  "throw-tomato": 0.55, "throw-poop": 0.5, "throw-cappuccino": 0.55,
-  "throw-whoosh": 0.45, "rocket-launch": 0.6,
+  "throw-tomato": 0.55, "throw-egg": 0.6, "throw-slipper": 0.6,
+  "throw-water": 0.55, "throw-poop": 0.5, "throw-cappuccino": 0.55,
+  "throw-whoosh": 0.45, "rocket-launch": 0.8,
 };
 let lastSfx = { name: "", t: 0 };
 let ready = false;

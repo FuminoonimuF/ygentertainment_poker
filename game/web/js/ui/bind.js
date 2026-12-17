@@ -58,10 +58,14 @@ export function bind() {
       openPlayer(seat.dataset.identity, seat.dataset.name, seat.dataset.avatar);
     });
   };
-  // 资料卡底部「互动」:关掉资料卡并展开道具栏
+  // 资料卡底部「互动」:关掉资料卡,并把该玩家锁定为目标后展开道具栏
   $("#playerThrow").onclick = () => {
+    const name = $("#playerName")?.textContent || "";
+    const seat = Array.from(document.querySelectorAll(".seat:not(.empty)"))
+      .find((el) => el.dataset.name === name);
+    const pid = seat ? Number(seat.dataset.pid) : null;
     $("#playerMask").hidden = true;
-    openThrow();
+    openThrow(pid ? { targetPid: pid } : undefined);
   };
   $("#playerClose").onclick = () => ($("#playerMask").hidden = true);
   $("#playerMask").onclick = (e) => {

@@ -38,6 +38,8 @@ def make_room(*players):
         room.table.assign_seats([pid])
         room.table.players[pid].stack = 1000
         room.table.players[pid].sitting_out = False
+        # 与 Room.join 一致:新玩家初始道具额度为 0
+        room.throw_credits[pid] = I.initial_credits()
     return room
 
 
@@ -52,7 +54,7 @@ def errors(conn):
 class TestThrowRules(unittest.TestCase):
     def test_01_item_whitelist(self):
         """只接受番茄/便便/卡布奇诺,大小写与空格会规范化。"""
-        self.assertEqual(I.item_ids(), ["tomato", "poop", "cappuccino"])
+        self.assertEqual(I.item_ids(), ["tomato", "egg", "slipper", "water", "poop", "cappuccino"])
         self.assertEqual(check_throw(" Tomato ", 2, [1, 2], 1, now=0), "tomato")
         for bad in ("chair", "", None, "tomato.svg", "rocket"):
             with self.assertRaises(ThrowError):
@@ -113,6 +115,7 @@ class TestThrowServer(unittest.TestCase):
     def test_07_server_broadcasts_throw(self):
         """合法投掷:全桌所有在线客户端都收到同一条事件,并写入本手记录。"""
         room = make_room((1, "Alice"), (2, "Bob"), (3, "Carol"))
+        room.throw_credits[1] = 2
         asyncio.run(room.throw_item(room.conns[1], {"t": "throw", "item": "tomato", "to": "2"}))
         for pid in (1, 2, 3):
             got = throws(room.conns[pid])
@@ -124,13 +127,18 @@ class TestThrowServer(unittest.TestCase):
             self.assertEqual(errors(room.conns[pid]), [])
         self.assertEqual(len(room.throw_events), 1)
         view = room._view(2)
-        self.assertEqual(view["throw_items"], ["tomato", "poop", "cappuccino"])
+        self.assertEqual(view["throw_items"],
+                         ["tomato", "egg", "slipper", "water", "poop", "cappuccino"])
         self.assertEqual(len(view["throws"]), 1)
         self.assertIn("throw_cooldown", view)
+        # 额度:扔一次后 2 -> 1,并随事件回传给发送者
+        self.assertEqual(room.throw_credits[1], 1)
+        self.assertEqual(got[0]["credits"], 1)
 
     def test_08_server_rejects_cooldown_and_targets(self):
         """冷却中的第二次投掷、扔自己、目标不在桌上都只回错误,不广播。"""
         room = make_room((1, "Alice"), (2, "Bob"))
+        room.throw_credits[1] = 2
         a = room.conns[1]
         asyncio.run(room.throw_item(a, {"t": "throw", "item": "poop", "to": 2}))
         asyncio.run(room.throw_item(a, {"t": "throw", "item": "poop", "to": 2}))
@@ -147,6 +155,7 @@ class TestThrowServer(unittest.TestCase):
     def test_09_server_handle_route(self):
         """handle() 的 throw 分支走通,且不触发整桌 state 回包。"""
         room = make_room((1, "Alice"), (2, "Bob"))
+        room.throw_credits[1] = 1
         a = room.conns[1]
         asyncio.run(room.handle(a, {"t": "throw", "item": "cappuccino", "to": _as_pid("2")}))
         self.assertEqual(len(throws(room.conns[2])), 1)
@@ -154,6 +163,43 @@ class TestThrowServer(unittest.TestCase):
         self.assertFalse([m for m in room.conns[2].ws.sent if m.get("t") == "state"])
         self.assertEqual(_as_pid("4"), 4)
         self.assertIsNone(_as_pid("nope"))
+
+    def test_10_zero_credits_rejected(self):
+        """开局 0 个道具:没有额度时投掷被拒,且不广播、不写记录。"""
+        room = make_room((1, "Alice"), (2, "Bob"))
+        a = room.conns[1]
+        self.assertEqual(room.throw_credits[1], 0)
+        self.assertEqual(room._view(1)["throw_credits"], 0)
+        asyncio.run(room.throw_item(a, {"t": "throw", "item": "egg", "to": 2}))
+        err = errors(a)
+        self.assertEqual(len(err), 1)
+        self.assertIn("没有道具", err[0]["msg"])
+        self.assertEqual(throws(room.conns[2]), [])
+        self.assertEqual(room.throw_events, [])
+        # 额度耗尽后同样拒绝
+        room.throw_credits[1] = 1
+        room.throw_tracker.last.clear()
+        asyncio.run(room.throw_item(a, {"t": "throw", "item": "egg", "to": 2}))
+        self.assertEqual(room.throw_credits[1], 0)
+        room.throw_tracker.last.clear()
+        asyncio.run(room.throw_item(a, {"t": "throw", "item": "egg", "to": 2}))
+        self.assertEqual(len(errors(a)), 2)
+        self.assertEqual(len(throws(room.conns[2])), 1)
+
+    def test_11_winner_gets_credit(self):
+        """每手结束:赢得筹码最多的玩家 +1,可累积;并列取 pid 较小者。"""
+        self.assertEqual(I.initial_credits(), 0)
+        pots = [{"amount": 300, "winners": [1, 2], "awards": {1: 200, 2: 100}},
+                {"amount": 50, "winners": [2], "awards": {2: 50}}]
+        awards = I.awards_by_pid(pots)
+        self.assertEqual(awards, {1: 200, 2: 150})
+        self.assertEqual(I.hand_credit_winner(awards), 1)
+        self.assertEqual(I.hand_credit_winner({1: 5, 2: 5}), 1)
+        self.assertIsNone(I.hand_credit_winner({}))
+        self.assertIsNone(I.hand_credit_winner(None))
+        # 无 awards 字段时按 winners 均分
+        self.assertEqual(I.awards_by_pid([{"amount": 101, "winners": [3, 4]}]),
+                         {3: 51, 4: 50})
 
 
 if __name__ == "__main__":

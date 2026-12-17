@@ -64,8 +64,10 @@ export function makeState(over) {
     hand_id: "mock-hand-1",
     action_count: 3,
     last_action: { t: "action", pid: 13, action: "raise_to", to: 40 },
-    throw_items: ["tomato", "poop", "cappuccino"],
+    throw_items: ["tomato", "egg", "slipper", "water", "poop", "cappuccino"],
     throw_cooldown: 0,
+    throw_credits: 3,
+    throw_credit_pid: null,
     throws: [],
     text_log: [],
     log: [],
@@ -82,8 +84,11 @@ const CLIENT_SNIPPET = `
 (function () {
   let sock = null;
   /* 先建好 __mock:ws.js 在模块加载时就会 connect(),那时还没有页面脚本执行 */
-  window.__mock = { emit: null, sent: [], ws: null, onSend: null };
-  const emit = (obj) => { if (sock && sock.readyState === 1) sock.onmessage({ data: JSON.stringify(obj) }); };
+  window.__mock = { emit: null, sent: [], ws: null, onSend: null, lastState: null };
+  const emit = (obj) => {
+    if (obj && obj.t === "state") window.__mock.lastState = obj;
+    if (sock && sock.readyState === 1) sock.onmessage({ data: JSON.stringify(obj) });
+  };
   window.__mock.emit = emit;
   class FakeWS {
     constructor(url) {

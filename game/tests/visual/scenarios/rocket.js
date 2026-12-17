@@ -23,6 +23,13 @@ export default {
     step("caption carries pot", await page.locator("#rocketLayer .rk-caption")
       .evaluate((e) => e.dataset.pot) === "21500");
     step("smoke puffs", await page.locator("#rocketLayer .rk-smoke").count() >= 8);
+    // 起飞瞬间 scale(.55),等放大后再量尺寸
+    await page.waitForTimeout(1200);
+    const size = await page.locator("#rocketLayer .rk-rocket").boundingBox();
+    step("rocket bigger", !!size && size.width >= 90, { width: size && Math.round(size.width) });
+    step("flash layer", await page.locator("#rocketLayer .rk-flash").count() === 1);
+    step("stage shaking", await page.locator("#tableStage").evaluate(
+      (el) => el.classList.contains("rocket-shake")));
     const pe = await page.evaluate(() => getComputedStyle(document.querySelector("#rocketLayer")).pointerEvents);
     step("layer does not block clicks", pe === "none", { pointerEvents: pe });
 
@@ -38,6 +45,10 @@ export default {
     await page.waitForTimeout(900);
     await shot("03-climb");
 
+    // 加长后总时长约 5.2s:约 4s 时仍在飞
+    await page.waitForTimeout(1000);
+    step("still flying at 4s", await page.locator("#rocketLayer").isVisible());
+
     // 点击牌桌仍然可用(特效层不挡)
     await page.click("#throwBtn");
     await page.waitForTimeout(150);
@@ -45,8 +56,10 @@ export default {
     await page.keyboard.press("Escape");
 
     // 等待特效结束
-    await page.waitForTimeout(2400);
+    await page.waitForTimeout(2600);
     step("layer hidden after", await page.locator("#rocketLayer").isHidden());
+    step("shake cleared", await page.locator("#tableStage").evaluate(
+      (el) => !el.classList.contains("rocket-shake")));
     await shot("04-after");
   },
 };

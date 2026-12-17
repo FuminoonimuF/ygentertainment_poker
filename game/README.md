@@ -285,10 +285,16 @@ python3 tools/beta_cleanup.py --yes    # 删除 game/data/beta 与 game/data/roo
 
 ### 道具互动
 
-- 道具:番茄 / 便便 / 卡布奇诺;服务端白名单 `game/interactions.py:THROW_ITEMS`。
+- 道具(6 种):番茄 / 鸡蛋 / 拖鞋 / 泼水 / 便便 / 卡布奇诺;白名单见
+  `game/interactions.py:THROW_ITEMS`。
+- 道具额度:每人开局 **0 个**;每手结束后「赢得筹码最多」的玩家 +1(`CREDITS_PER_HAND`),
+  整轮游戏内累积;每次投掷消耗 1 个,额度为 0 时拒绝。新一轮 `start_game` 会清零。
 - 入口:牌桌右上角「互动」按钮;玩家资料卡底部同样有「互动」。
 - 交互:点「互动」→ 底部操作栏内出现紧凑选择栏(图标 28px,无全屏遮罩,不遮挡公共牌)
   → 点目标玩家头像投掷。支持 `×`、`Esc`、点空白处收起。
+- 已锁定目标时直接投:从玩家资料卡点「互动」会锁定该玩家,之后**点道具即投出**,
+  不需要再选一次玩家;选择栏里可用「→ 目标 ×」取消锁定。
+- 按钮上实时显示剩余额度,额度为 0 时置灰并提示获取方式。
 - 规则(服务端权威):只能扔本桌已就座玩家、不能扔自己、同一玩家两次投掷间隔 ≥1.5 秒
   (`THROW_COOLDOWN_SECONDS`)。
 - 广播:服务端向全桌推送 `{"t":"throw", seq, item, from, to, from_name, to_name, ts}`;
@@ -300,6 +306,8 @@ python3 tools/beta_cleanup.py --yes    # 删除 game/data/beta 与 game/data/roo
 - 规则:本手底池**严格大于 20000**(`game/celebrations.py:POT_ROCKET_THRESHOLD`)时,
   服务端向全桌广播一次 `{"t":"rocket", hand_id, pot, threshold}`;同一 `hand_id` 只触发一次。
 - 判定时机:开局与每次行动后(`server.py:after_action` → `_check_rocket`)。
+- 表现:约 4.4 秒升空(总特效 ~5.2 秒),104px 火箭 + 64px 尾焰、22 团烟雾、
+  升空闪光与牌桌轻微震屏、25px 金色提示;音效为 4.6 秒渐强式"紧张—爆发"。
 - 表现:`game/web/rocket/rocket.svg` + `flame.svg` 从画面左下升到右上,带烟雾与
   「底池突破 20,000!」提示;音效 `sfx/rocket-launch.wav`。
   特效层 `pointer-events: none`,不挡点击;支持 `prefers-reduced-motion`。

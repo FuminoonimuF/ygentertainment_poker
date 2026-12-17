@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>YGEPN 牌桌</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=20261218a">
 </head>
 <body>
 <div class="net-banner" id="netBanner" hidden role="alert">网络已断开,正在重连…</div>
@@ -119,7 +119,9 @@
       <div class="throw-wrap" id="throwWrap" hidden role="toolbar" aria-label="互动道具">
         <div class="throw-bar" id="throwBar">
           <span class="throw-title">互动</span>
+          <span class="throw-credits" id="throwCredits" title="可用道具数">×0</span>
           <div class="throw-items" id="throwItems" role="radiogroup" aria-label="选择道具"></div>
+          <button type="button" class="throw-target" id="throwTarget" hidden>→ 目标 ×</button>
           <span class="throw-hint" id="throwHint">先选道具,再点玩家头像</span>
           <button type="button" class="throw-cancel" aria-label="收起互动栏" title="收起 (Esc)">×</button>
         </div>
@@ -380,7 +382,7 @@
 
 <div class="toast" id="toast" hidden></div>
 <audio id="sfx" preload="none"></audio>
-<script src="i18n.js"></script>
-<script type="module" src="js/main.js"></script>
+<script src="i18n.js?v=20261218a"></script>
+<script type="module" src="js/main.js?v=20261218a"></script>
 </body>
 </html>

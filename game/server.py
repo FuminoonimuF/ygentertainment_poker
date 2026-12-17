@@ -298,6 +298,9 @@ class Room:
         self.throw_seq = 0
         self.throw_events: list[dict] = []
         self.throw_tracker = ThrowTracker(THROW_COOLDOWN_SECONDS)
+        # 道具额度:开局 0 个,每手结束后赢最多筹码的玩家 +1,整轮游戏内累积
+        self.throw_credits: dict[int, int] = {}
+        self.last_credit_pid: int | None = None
         # 底池火箭:严格大于 20000 时每手最多放一次
         self.rocket_gate = RocketGate(POT_ROCKET_THRESHOLD)
         self.created_at = time.time()
@@ -332,6 +335,8 @@ class Room:
         key = conn.key
         pid = self.keys.get(key)
         existing = pid is not None and pid in self.table.players
+        if existing:
+            self.throw_credits.setdefault(pid, interactions.initial_credits())
         if not existing:
             seated = sum(1 for p in self.table.players.values() if p.seat is not None)
             if seated >= self.settings.max_seats:
@@ -341,6 +346,7 @@ class Room:
             self.keys[key] = pid
             self.table.sit(pid, conn.name or f"玩家{pid}", conn.identity)
             self.table.assign_seats([pid])
+            self.throw_credits[pid] = interactions.initial_credits()
         conn.pid = pid
         conn.room = self
         self.conns[pid] = conn
@@ -550,6 +556,8 @@ class Room:
             "last_action": self.last_action,
             "throw_items": interactions.item_ids(),
             "throw_cooldown": self.throw_tracker.remaining(pid),
+            "throw_credits": int(self.throw_credits.get(pid, 0)),
+            "throw_credit_pid": self.last_credit_pid,
             "throws": list(self.throw_events),
             "text_log": text_log,
             "log": (hand.actions[-14:] if hand else []),
@@ -598,16 +606,18 @@ class Room:
                 self.leave(c)
 
     async def throw_item(self, conn: Conn, msg: dict) -> None:
-        """处理 {t:"throw", item, to}:校验 → 冷却 → 记录 → 全桌广播。"""
+        """处理 {t:"throw", item, to}:校验 → 额度 → 冷却 → 记录 → 全桌广播。"""
         pid = conn.pid
         try:
             item = interactions.check_throw(
                 msg.get("item"), _as_pid(msg.get("to")),
                 list(self.table.players.keys()), pid)
+            left = interactions.consume_credit(self.throw_credits.get(pid, 0))
             self.throw_tracker.check_and_mark(pid)
         except ThrowError as e:
             await self.send_error(pid, str(e))
             return
+        self.throw_credits[pid] = left
         target = self.table.players.get(int(msg.get("to")))
         me = self.table.players.get(pid)
         self.throw_seq += 1
@@ -615,11 +625,11 @@ class Room:
             pid, target.pid, item,
             sender_name=me.name if me else "",
             target_name=target.name if target else "",
-            seq=self.throw_seq)
+            seq=self.throw_seq, credits=left)
         self.throw_events = interactions.trim_events(
             self.throw_events + [event])
         beta_event("throw", table=self.id, pid=pid, item=item,
-                   target=target.pid if target else None)
+                   target=target.pid if target else None, credits=left)
         await self.send_throw(event)
 
     async def _check_rocket(self) -> None:
@@ -787,6 +797,14 @@ class Room:
         self.last_was_rit = bool(hand.board2)
         self.last_pot = hand.pot_total()
         hist = self.table.commit_hand(hand)
+        # 道具额度:本手赢得筹码最多的玩家 +1(整轮游戏内累积)
+        awards = interactions.awards_by_pid(hist.get("pots") or [])
+        credit_pid = interactions.hand_credit_winner(awards)
+        if credit_pid is not None:
+            self.throw_credits[credit_pid] = (
+                int(self.throw_credits.get(credit_pid, 0))
+                + interactions.CREDITS_PER_HAND)
+        self.last_credit_pid = credit_pid
         self._apply_pending_chip()
         names = {p.pid: p.name for p in self.table.players.values()}
         self.last_board = [f"{r}{s}" for r, s in hand.board]
@@ -1046,6 +1064,10 @@ class Room:
         if len(active) < 2:
             raise HandError("至少需要 2 名已买入玩家")
         self.session = "running"
+        # 新一轮游戏:道具额度从 0 开始
+        self.throw_credits = {p.pid: interactions.initial_credits()
+                              for p in self.table.players.values()}
+        self.last_credit_pid = None
         beta_event("game_start", table=self.id)
         self.start_hand()
         await self._after_start()
@@ -1059,6 +1081,8 @@ class Room:
             self._cancel_disconnect(pid)
         self.disconnect_away.clear()
         self.next_hand_pids.clear()
+        self.throw_credits.clear()
+        self.last_credit_pid = None
         rows = self.table.settlement(cash_out=True)
         settlement = [{"pid": pid, **row} for pid, row in rows.items()]
         beta_event("game_end", table=self.id, settlement=settlement,
@@ -1118,6 +1142,8 @@ class Room:
         self._cancel_disconnect(pid)
         self.disconnect_away.discard(pid)
         self.next_hand_pids.discard(pid)
+        self.throw_credits.pop(pid, None)
+        self.throw_tracker.forget(pid)
         p = self.table.players.get(pid)
         name = p.name if p else ""
         if p is not None:

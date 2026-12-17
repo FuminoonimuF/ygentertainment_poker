@@ -1,8 +1,8 @@
-/* 道具互动:选择道具 → 点玩家头像 → 服务端广播 → 全桌播放飞行/命中动画。
-   - 入口:牌桌右上角「🎯 互动」与玩家资料卡底部
+/* 道具互动:选道具 → 投给目标 → 服务端广播 → 全桌播放飞行/命中动画。
+   - 入口:牌桌右上角「互动」;玩家资料卡底部「互动」会直接锁定该玩家为目标
+   - 目标已锁定(资料卡进入 / 已点过座位)时,点道具立即投出,不用再选一次玩家
    - 选择栏在底部操作栏内,不遮挡公共牌;支持 ×、Esc、点空白收起
-   - 服务端权威:白名单/目标/1.5 秒冷却由 game/interactions.py 校验,
-     本模块只用冷却做按钮态提示,收到 {t:"throw"} 事件后播放动画
+   - 额度:每人开局 0 个,每手赢最多筹码的玩家 +1,整轮累积;服务端权威
 */
 import { $, toast } from "../../core/dom.js";
 import { tt, loc } from "../../core/i18n.js";
@@ -14,31 +14,50 @@ import { seatEls } from "./seats.js";
 import { BASE_PATH } from "../../core/env.js";
 const A = (rel) => BASE_PATH + rel;
 
+/* 与服务端 interactions.THROW_ITEMS 对应;真实列表以 state.throw_items 为准 */
 const ITEMS = [
-  { id: "tomato", icon: A("throw/tomato.svg") },
-  { id: "poop", icon: A("throw/poop.svg") },
-  { id: "cappuccino", icon: A("throw/cappuccino.svg") },
+  { id: "tomato", icon: A("throw/tomato.svg"), name: "番茄" },
+  { id: "egg", icon: A("throw/egg.svg"), name: "鸡蛋" },
+  { id: "slipper", icon: A("throw/slipper.svg"), name: "拖鞋" },
+  { id: "water", icon: A("throw/water.svg"), name: "泼水" },
+  { id: "poop", icon: A("throw/poop.svg"), name: "便便" },
+  { id: "cappuccino", icon: A("throw/cappuccino.svg"), name: "卡布奇诺" },
 ];
 const FALLBACK_ITEMS = ITEMS.map((i) => i.id);
 const COOLDOWN_MS = 1500;
 
 let active = false;              // 选择栏是否展开
 let item = "tomato";             // 当前选中的道具
+let targetPid = null;            // 已锁定的目标(资料卡进入 / 点过座位)
 let lastSentAt = 0;              // 最近一次发出的投掷时间(冷却用)
 let played = new Set();          // 已播放过的投掷 key,去重(同一条事件可能重放)
 let flightSeq = 0;
-let onPickCb = null;             // 资料卡入口打开选择栏后的回调(用于关掉弹窗)
 
 export function isThrowActive() { return active; }
 
 function itemsOf(st) {
   const ids = (st && st.throw_items) || FALLBACK_ITEMS;
-  return ids.map((id) => ITEMS.find((i) => i.id === id) || { id, icon: `throw/${id}.svg` });
+  return ids.map((id) => ITEMS.find((i) => i.id === id) || { id, icon: A(`throw/${id}.svg`) });
 }
 
 function iconOf(id) {
   const found = ITEMS.find((i) => i.id === id);
   return found ? found.icon : A(`throw/${id}.svg`);
+}
+
+function itemName(id) {
+  const found = ITEMS.find((i) => i.id === id);
+  return found ? found.name : id;
+}
+
+function creditsOf(st) {
+  const n = st && st.throw_credits;
+  return Number.isFinite(Number(n)) ? Math.max(0, Number(n)) : 0;
+}
+
+function seatName(pid) {
+  const s = ((rt.STATE && rt.STATE.seats) || []).find((x) => x.pid === pid);
+  return s ? s.name : "";
 }
 
 /* ---------------- 选择栏 ---------------- */
@@ -62,23 +81,31 @@ function renderBar(st) {
     b.classList.toggle("on", on);
     b.setAttribute("aria-checked", String(on));
   });
-  const pend = pendingCount();
-  $("#throwBar").classList.toggle("pick", pend > 0);
-  $("#throwHint").textContent = pend > 0
-    ? tt("点玩家头像投掷")
-    : tt("先选道具,再点玩家头像");
+
+  const credits = creditsOf(st);
+  const target = targetPid && seatName(targetPid);
+  const hint = $("#throwHint");
+  if (!credits) {
+    hint.textContent = tt("没有道具了:赢下最大底池可获得");
+  } else if (target) {
+    hint.textContent = tt(`点道具扔给 ${target}`);
+  } else {
+    hint.textContent = tt("选道具后点玩家头像");
+  }
+  $("#throwBar").classList.toggle("pick", !!target);
+  $("#throwBar").classList.toggle("no-credit", !credits);
+  const chip = $("#throwTarget");
+  if (chip) {
+    chip.hidden = !target;
+    chip.textContent = target ? `→ ${target} ×` : "";
+    chip.title = tt("点击取消目标");
+  }
+  const cnt = $("#throwCredits");
+  if (cnt) {
+    cnt.textContent = `×${credits}`;
+    cnt.classList.toggle("zero", !credits);
+  }
   syncCooldown();
-}
-
-function pendingCount() {
-  return rt.STATE ? (rt.STATE.seats || []).filter((s) => !s.is_me).length : 0;
-}
-
-function itemName(id) {
-  if (id === "tomato") return "番茄";
-  if (id === "poop") return "便便";
-  if (id === "cappuccino") return "卡布奇诺";
-  return id;
 }
 
 function syncCooldown() {
@@ -91,10 +118,31 @@ function syncCooldown() {
   return left;
 }
 
-export function openThrow(picked) {
+/* 按钮上的额度角标(牌桌收起时也看得到) */
+function renderBadge(st) {
+  const btn = $("#throwBtn");
+  if (!btn) return;
+  let badge = btn.querySelector(".throw-badge");
+  const credits = creditsOf(st);
+  if (!badge) {
+    badge = document.createElement("span");
+    badge.className = "throw-badge";
+    btn.appendChild(badge);
+  }
+  badge.textContent = String(credits);
+  badge.classList.toggle("zero", !credits);
+  btn.classList.toggle("no-credit", !credits);
+  btn.title = credits
+    ? tt(`互动(剩余 ${credits} 个)`)
+    : tt("互动:赢下最大底池可获得道具");
+}
+
+/* opts.targetPid: 直接锁定目标(资料卡入口用) */
+export function openThrow(opts) {
   if (!rt.STATE) return;
   active = true;
-  onPickCb = typeof picked === "function" ? picked : null;
+  const o = typeof opts === "object" && opts ? opts : {};
+  if (o.targetPid != null) targetPid = Number(o.targetPid);
   $("#throwWrap").hidden = false;
   $("#tableStage").classList.add("picking");
   renderBar(rt.STATE);
@@ -104,14 +152,13 @@ export function openThrow(picked) {
 
 export function closeThrow() {
   active = false;
-  const cb = onPickCb;
-  onPickCb = null;
+  targetPid = null;
   const wrap = $("#throwWrap");
   if (wrap) wrap.hidden = true;
   const stage = $("#tableStage");
   if (stage) stage.classList.remove("picking");
   document.querySelectorAll(".seat").forEach((el) => el.classList.remove("throw-target"));
-  return cb;
+  return null;
 }
 
 function toggleThrow() {
@@ -119,7 +166,34 @@ function toggleThrow() {
   else openThrow();
 }
 
-/* 点玩家头像:在选择栏展开时投掷,平时打开资料卡 */
+/* 真正发出一条投掷 */
+function throwTo(pid) {
+  const st = rt.STATE;
+  if (!st || !pid) return false;
+  if (!creditsOf(st)) {
+    toast("没有道具了:赢下最大底池可获得");
+    return false;
+  }
+  if (pid === st.you) {
+    toast("不能扔自己");
+    return false;
+  }
+  const left = syncCooldown();
+  if (left > 0) {
+    toast(`投掷太快了,请稍候 ${(left / 1000).toFixed(1)}s`);
+    return false;
+  }
+  if (!send({ t: "throw", item, to: pid })) return false;
+  lastSentAt = Date.now();
+  st.throw_credits = Math.max(0, creditsOf(st) - 1);   // 乐观扣减,服务端事件会再校准
+  renderBadge(st);
+  closeThrow();
+  renderBadge(rt.STATE);
+  setTimeout(syncCooldown, COOLDOWN_MS + 30);
+  return true;
+}
+
+/* 点玩家头像:选择栏展开时投掷,平时打开资料卡 */
 export function handleSeatPick(seatEl, openProfile) {
   if (!active) {
     if (openProfile) openProfile();
@@ -128,21 +202,8 @@ export function handleSeatPick(seatEl, openProfile) {
   const st = rt.STATE;
   if (!st || !seatEl) return;
   const pid = Number(seatEl.dataset.pid);
-  if (pid === st.you) {
-    toast("不能扔自己");
-    return;
-  }
-  const left = syncCooldown();
-  if (left > 0) {
-    toast(`投掷太快了,请稍候 ${(left / 1000).toFixed(1)}s`);
-    return;
-  }
-  if (!send({ t: "throw", item, to: pid })) return;
-  lastSentAt = Date.now();
-  closeThrow();
-  syncCooldown();
-  // 收起后「互动」按钮上显示冷却;冷却结束再刷新一次按钮态
-  setTimeout(syncCooldown, COOLDOWN_MS + 30);
+  targetPid = pid;
+  throwTo(pid);
 }
 
 /* ---------------- 动画 ---------------- */
@@ -227,6 +288,12 @@ export function playThrow(ev, opts) {
   if (played.size > 200) played = new Set(Array.from(played).slice(-100));
   const opt = opts || {};
   if (!opt.silentWhoosh) playSfx("throw-whoosh", 0, 0.45);
+  // 自己投出的事件带回剩余额度,以此校准服务端权威值
+  if (ev.from === (rt.STATE && rt.STATE.you) && ev.credits != null && rt.STATE) {
+    rt.STATE.throw_credits = Number(ev.credits);
+    renderBadge(rt.STATE);
+    if (active) renderBar(rt.STATE);
+  }
   playFlight(ev);
 }
 
@@ -238,14 +305,17 @@ export function initThrow() {
   if (!wrap) return;
   wrap.addEventListener("click", (e) => {
     if (e.target.closest(".throw-cancel")) { closeThrow(); return; }
+    if (e.target.closest("#throwTarget")) {
+      targetPid = null;
+      if (rt.STATE) renderBar(rt.STATE);
+      return;
+    }
     const b = e.target.closest(".throw-item");
     if (!b) return;
     item = b.dataset.item;
-    wrap.querySelectorAll(".throw-item").forEach((x) => {
-      const on = x.dataset.item === item;
-      x.classList.toggle("on", on);
-      x.setAttribute("aria-checked", String(on));
-    });
+    boxSelect(item);
+    // 已锁定目标:点道具直接投出,不用再点一次玩家
+    if (targetPid) { throwTo(targetPid); return; }
     setTimeout(syncCooldown, COOLDOWN_MS + 30);
   });
   // 点舞台空白处收起(选择栏本身与座位不算空白)
@@ -263,8 +333,18 @@ export function initThrow() {
   }, true);
 }
 
-/* 每次 state 渲染时刷新选择栏(道具列表/冷却提示) */
+function boxSelect(id) {
+  document.querySelectorAll(".throw-item").forEach((x) => {
+    const on = x.dataset.item === id;
+    x.classList.toggle("on", on);
+    x.setAttribute("aria-checked", String(on));
+  });
+}
+
+/* 每次 state 渲染时刷新选择栏与按钮角标 */
 export function renderThrow(st) {
+  if (!st) return;
+  renderBadge(st);
   if (!active) return;
   renderBar(st);
 }
