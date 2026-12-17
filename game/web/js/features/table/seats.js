@@ -69,6 +69,7 @@ function renderSeats(st) {
     el.classList.toggle("offline", !s.online);
     el.classList.toggle("has-pending", !!(pend && (pend.buyin || pend.buyout)));
     el.title = s.online ? "" : "离线";
+    el.dataset.pid = String(s.pid);
     el.dataset.identity = s.identity || "";
     el.dataset.name = s.name || "";
     el.dataset.avatar = s.avatar || "";

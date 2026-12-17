@@ -5,6 +5,7 @@ import { boot, applySession } from "./features/boot.js";
 import { render } from "./features/render.js";
 import { showLobby, showTable, renderLobby } from "./features/lobby.js";
 import { initBoard } from "./features/table/board.js";
+import { renderLive } from "./features/table/live.js";
 import {
   resetActionLock, renderActions, closeRaisePanel,
 } from "./features/table/actions.js";
@@ -22,7 +23,7 @@ initWs({
     if (rt.STATE) renderActions(rt.STATE);
   },
 });
-initBoard(() => render());
+initBoard(() => render(), () => { if (rt.STATE) renderLive(rt.STATE); });
 initDialogs(closeRaisePanel);
 boot();
 bind();

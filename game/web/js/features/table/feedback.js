@@ -9,8 +9,8 @@ let initTable = null;      // 首次进入牌桌只记录,不重放历史气泡
 let bubbleKey = "";
 let bubbleEl = null;
 let bubbleTimer = null;
-let winSeen = "";
-let winShown = "";
+let floatKey = "";
+let floatEls = [];
 
 function fxLayer() { return $("#fxLayer"); }
 
@@ -42,8 +42,8 @@ function renderBubble(st) {
   if (initTable !== table) {
     initTable = table;
     bubbleKey = key;
-    winSeen = st.result ? st.result.hand_id : "";
-    winShown = winSeen;
+    floatKey = st.result ? st.result.hand_id : "";
+    clearFloats();
     hideBubble();
     return;
   }
@@ -90,15 +90,22 @@ function winningsByPid(res) {
   return out;
 }
 
+function clearFloats() {
+  floatEls.forEach((el) => el.remove());
+  floatEls = [];
+}
+
+/* 赢家金额气泡保留到下一手开始;揭晓动画结束后才出现 */
 function renderFloats(st) {
-  const key = st.result ? st.result.hand_id : "";
-  if (key && key !== winSeen) {
-    winSeen = key;
-    winShown = "";
+  const res = st.result;
+  if (!res) {
+    if (floatKey) { floatKey = ""; clearFloats(); }
+    return;
   }
-  if (!key || winShown === key || boardsRevealing(st)) return;
-  winShown = key;
-  winningsByPid(st.result).forEach((amt, pid) => {
+  if (boardsRevealing(st) || floatKey === res.hand_id) return;
+  clearFloats();
+  floatKey = res.hand_id;
+  winningsByPid(res).forEach((amt, pid) => {
     if (!(amt > 0)) return;
     const pos = seatPos(pid, st);
     if (!pos) return;
@@ -109,7 +116,7 @@ function renderFloats(st) {
     el.style.left = pos.left;
     el.style.top = pos.top;
     fxLayer().appendChild(el);
-    setTimeout(() => el.remove(), 1800);
+    floatEls.push(el);
   });
 }
 

@@ -25,24 +25,53 @@
   to   { opacity: 1; transform: translate(-50%, -100%) scale(1); }
 }
 
-/* 赢家金额:从铭牌处上浮渐隐 */
+/* 赢家金额:铭牌上方气泡显示 +筹码,保留到下一手开始,不再自动淡出 */
 .win-float {
-  position: absolute; transform: translate(-50%, -50%);
-  color: #ffd76a; font-size: 13px; font-weight: 800;
-  letter-spacing: .01em; white-space: nowrap; pointer-events: none;
-  text-shadow: 0 1px 4px rgba(0,0,0,.9);
-  animation: winFloat 1.6s ease-out forwards;
+  position: absolute; transform: translate(-50%, -100%);
+  padding: 2px 9px; border-radius: 999px;
+  background: rgba(20,16,8,.88);
+  border: 1px solid rgba(240,194,78,.7);
+  box-shadow: 0 2px 9px rgba(0,0,0,.5);
+  color: var(--gold); font-size: 12px; font-weight: 800;
+  line-height: 1.35; letter-spacing: .01em;
+  white-space: nowrap; pointer-events: none;
+  animation: winFloatIn .3s ease-out;
 }
-.win-float.down { animation-name: winFloatDown; }
-@keyframes winFloat {
-  0%   { opacity: 0; transform: translate(-50%, -30%) scale(.85); }
-  18%  { opacity: 1; }
-  100% { opacity: 0; transform: translate(-50%, -170%) scale(1); }
+.win-float::before {
+  content: ""; display: inline-block; width: 8px; height: 8px;
+  margin-right: 4px; border-radius: 50%; vertical-align: 1px;
+  background: radial-gradient(circle at 35% 30%, #ffd86a 0%, #e0a928 55%, #a87913 100%);
+  box-shadow: 0 1px 0 rgba(0,0,0,.5);
 }
-@keyframes winFloatDown {
-  0%   { opacity: 0; transform: translate(-50%, -70%) scale(.85); }
-  18%  { opacity: 1; }
-  100% { opacity: 0; transform: translate(-50%, 70%) scale(1); }
+.win-float.down {
+  transform: translate(-50%, 140%);
+  animation-name: winFloatInDown;
+}
+@keyframes winFloatIn {
+  from { opacity: 0; transform: translate(-50%, calc(-100% + 7px)) scale(.86); }
+  to   { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+}
+@keyframes winFloatInDown {
+  from { opacity: 0; transform: translate(-50%, calc(140% - 7px)) scale(.86); }
+  to   { opacity: 1; transform: translate(-50%, 140%) scale(1); }
+}
+
+/* 跑马实时胜率:头像右上角小徽标;领跑者绿色,其余灰色 */
+.seat .pbox { position: relative; }
+.eq-badge {
+  position: absolute; z-index: 9; pointer-events: none;
+  min-width: 24px; padding: 1px 4px; border-radius: 999px;
+  font-size: 8.5px; font-weight: 800; line-height: 1.35;
+  letter-spacing: -.02em; text-align: center;
+  color: #d8dde3; background: rgba(70,74,82,.95);
+  border: 1px solid rgba(255,255,255,.22);
+  box-shadow: 0 1px 4px rgba(0,0,0,.5);
+  font-variant-numeric: tabular-nums;
+}
+.eq-badge.hot {
+  color: #0c2a19; background: var(--good);
+  border-color: #6fdc9e;
+  box-shadow: 0 0 8px rgba(46,204,113,.6);
 }
 
 /* 底池变化与下注筹码:轻弹提示数值更新 */

@@ -13,6 +13,7 @@ import {
 } from "../features/table/actions.js";
 import { getShowChoices, renderSeats } from "../features/table/seats.js";
 import { renderBets } from "../features/table/bets.js";
+import { renderLive } from "../features/table/live.js";
 import { openPlayer } from "../features/table/player-card.js";
 import { openChipPanel, chipAmounts } from "../features/table/chip-panel.js";
 import { renderLedger } from "../features/table/ledger.js";
@@ -156,10 +157,6 @@ export function bind() {
     if (!row) return;
     openReplay(row.dataset.hand, "replay");
   };
-  $("#resultBanner").onclick = (e) => {
-    const link = e.target.closest(".replay-link");
-    if (link) openReplay(link.dataset.hand, "replay");
-  };
   $("#chipBtn").onclick = () => openChipPanel(false);
   $("#chipClose").onclick = () => ($("#chipMask").hidden = true);
   $("#chipMask").onclick = (e) => {
@@ -255,5 +252,6 @@ export function bind() {
     if (!rt.STATE) return;
     renderSeats(rt.STATE);
     renderBets(rt.STATE);
+    renderLive(rt.STATE);
   });
 }

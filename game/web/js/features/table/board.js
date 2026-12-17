@@ -8,8 +8,16 @@ let ritCommonLen = 0;
 const boardView = { hand: "", shown: 0, board2Shown: 0, timer: null,
   dealTimer: null, animIdx: -1, animIdx2: -1, ready: false };
 let onUpdate = () => {};
+let onReveal = () => {};
 
-export function initBoard(fn) { onUpdate = fn; }
+export function initBoard(fn, revealFn) {
+  onUpdate = fn;
+  if (revealFn) onReveal = revealFn;
+}
+
+export function boardReveal() {
+  return { shown: boardView.shown, board2Shown: boardView.board2Shown };
+}
 
 function boardsRevealing(st) {
   if (boardView.shown < (st.board || []).length) return true;
@@ -224,6 +232,7 @@ function drawBoard(st) {
   box.innerHTML = html;
   boardView.animIdx = -1;
   boardView.animIdx2 = -1;
+  onReveal();
 }
 
 

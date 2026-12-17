@@ -109,10 +109,11 @@ export function seatSlots() {
 
   // 横向半径按“铭牌 + 外侧底牌”留边,避免底牌被舞台裁掉
   const a = Math.max(1, m.cx - Math.max(m.seatW, m.holeW) / 2 - 6);
-  const b = Math.max(1, m.cy - m.seatH / 2 - m.holeH - 10);
+  // 底部留边除底牌外还要容纳牌型行,避免座位贴近舞台底边被裁切
+  const b = Math.max(1, m.cy - m.seatH / 2 - m.holeH - 20);
   const reserveHalfH = (m.reserveBottom - m.reserveTop) / 2;
   // 铭牌必须完全落在中央留白带之外;若舞台太矮,以不裁掉底牌为准
-  const fitY = m.h - m.cy - m.seatH / 2 - m.holeH - 4;
+  const fitY = m.h - m.cy - m.seatH / 2 - m.holeH - 14;
   const clearY = Math.max(reserveHalfH,
     Math.min(reserveHalfH + m.seatH / 2 + 4, fitY));
   // 左右两侧上下两槽至少留出半个铭牌的高度,避免重合

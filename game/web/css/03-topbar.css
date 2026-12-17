@@ -5,7 +5,10 @@
   background: #1d1d1f; border-bottom: 1px solid #2e2e32;
   position: sticky; top: 0; z-index: 20; flex-wrap: wrap;
 }
-.brand { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; }
+.brand {
+  display: flex; align-items: center; gap: 6px;
+  font-weight: 700; font-size: 14px; line-height: 1.25;
+}
 .beta-tag {
   font-style: normal; font-size: 10px; color: var(--good);
   border: 1px solid var(--good); border-radius: 999px; padding: 0 6px; margin-left: 4px;
@@ -19,6 +22,8 @@
 .tbtn {
   border: 1px solid #3a3a3f; background: #2b2b2e; color: #fff;
   border-radius: 7px; padding: 6px 10px; font-size: 12px; cursor: pointer;
+  /* 中/英/日字体行盒高度不同,固定行高避免切换语言后顶栏高度变化 */
+  line-height: 1.25;
 }
 .tbtn:active { background: #343438; }
 .tbtn.danger-line { color: var(--bad); border-color: rgba(242,132,127,.55); }
