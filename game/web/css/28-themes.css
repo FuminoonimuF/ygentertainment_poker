@@ -1,12 +1,12 @@
 /* 牌面/牌背主题 — 自 style.css 第 1398-1524 行拆出,保持原有级联顺序 */
 /* 只替换纸色/墨色/纹背配色变量,纸纹、倒角、压边等材质层统一复用 05-cards.css */
 body[data-card-face="classic"] .card:not(.back) {
-  --card-paper-hi: #fffefb;
-  --card-paper: #fcf8ee;
-  --card-paper-lo: #f1e8d6;
-  --card-ink: #16181e;
-  --card-ink-red: #c01d2b;
-  --card-edge: rgba(122, 102, 64, .42);
+  --card-paper-hi: #ffffff;
+  --card-paper: #fefdfa;
+  --card-paper-lo: #f3f0e9;
+  --card-ink: #14161a;
+  --card-ink-red: #d42929;
+  --card-edge: rgba(122, 102, 64, .26);
 }
 body[data-card-face="cream"] .card:not(.back) {
   --card-paper-hi: #f8eed7;
@@ -59,19 +59,19 @@ body[data-card-face="four"] .card.card-c:not(.back) { color: #127a48; }
 
 /* 牌背主题:仅替换织纹/纸边/徽章配色 */
 body[data-card-back="red"] .card.back {
-  --back-hi: #d24a54;
-  --back-mid: #a11f2e;
-  --back-lo: #5e0c17;
-  --back-line: rgba(255, 224, 192, .46);
-  --back-line-soft: rgba(255, 224, 192, .20);
-  --back-dot: rgba(255, 235, 208, .55);
-  --back-rim: #f3ead8;
-  --back-key: #7a1220;
+  --back-hi: #e4817c;
+  --back-mid: #d05c58;
+  --back-lo: #a44341;
+  --back-line: rgba(255, 255, 255, .42);
+  --back-line-soft: rgba(255, 255, 255, .16);
+  --back-dot: rgba(255, 255, 255, .52);
+  --back-rim: #ffffff;
+  --back-key: #b35250;
   --back-emblem: "♠";
-  --back-emblem-ink: #f8e9cb;
-  --back-emblem-bg: radial-gradient(circle at 34% 28%, #d54a55 0%, #981c2a 55%, #560a13 100%);
-  --back-emblem-ring: rgba(255, 232, 198, .72);
-  --back-gloss: rgba(255, 255, 255, .20);
+  --back-emblem-ink: #fff6f4;
+  --back-emblem-bg: radial-gradient(circle at 34% 28%, #e88f8a 0%, #c95a57 55%, #9a413f 100%);
+  --back-emblem-ring: rgba(255, 255, 255, .75);
+  --back-gloss: rgba(255, 255, 255, .22);
 }
 body[data-card-back="blue"] .card.back {
   --back-hi: #4a7be0;

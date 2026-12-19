@@ -1,0 +1,115 @@
+/* 交互可用性修复:RIT 确认浮层 / 聊天可点击 / ALL IN 徽标不被手牌遮挡 */
+
+/* 1) 跑马确认条:视口中央固定浮层,高层级,桌面/手机横竖屏都可点击 */
+#tableView .rit-bar {
+  position: fixed; left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 70;
+  width: max-content; max-width: min(92vw, 520px);
+  padding: 14px 18px;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  background: var(--ui-toast-bg, #111214);
+  color: var(--ui-toast-ink, #f2f3f5);
+  border: 1px solid var(--ui-border-strong, #3f4147);
+  border-radius: 12px;
+  box-shadow: 0 16px 44px rgba(0, 0, 0, .62), 0 0 0 1px rgba(0, 0, 0, .35);
+  pointer-events: auto;
+  animation: none;
+  font-size: 13px; line-height: 1.45;
+  text-align: center;
+}
+#tableView .rit-bar[hidden] { display: none !important; }
+#tableView .rit-bar .rit-copy {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+#tableView .rit-bar .rit-question { font-size: 15px; font-weight: 700; }
+#tableView .rit-bar .rit-status {
+  font-size: 11.5px; color: var(--ui-text-2, #b5bac1); line-height: 1.5;
+}
+#tableView .rit-bar .rit-actions { display: flex; align-items: center; justify-content: center; gap: 10px; }
+#tableView .rit-bar .rit-btn {
+  min-height: 40px; min-width: 104px;
+  padding: 8px 18px !important; font-size: 13px !important; border-radius: 8px;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  #tableView .rit-bar { padding: 10px 14px; gap: 6px; }
+  #tableView .rit-bar .rit-question { font-size: 13px; }
+  #tableView .rit-bar .rit-btn { min-height: 34px; min-width: 92px; padding: 5px 14px !important; font-size: 12px !important; }
+}
+
+/* 2) 聊天窗口可点击:覆盖旧的 pointer-events:none,提升层级,输入框可聚焦 */
+#tableView .pn-log-preview.pn-chat {
+  pointer-events: auto;
+  z-index: 34;
+}
+#tableView .pn-chat-messages,
+#tableView .pn-chat-form,
+#tableView .pn-chat-input,
+#tableView .pn-chat-send { pointer-events: auto; }
+#tableView .pn-chat-input { cursor: text; }
+#tableView .pn-chat-form:focus-within { border-top-color: var(--ui-primary, #5865f2); }
+#tableView .pn-log-preview.pn-chat { cursor: text; }
+@media (max-width: 899px) and (orientation: portrait) {
+  #tableView #chatToggleBtn { pointer-events: auto; z-index: 31; }
+  #tableView.chat-open .pn-log-preview.pn-chat { z-index: 36; }
+}
+
+/* 3) ALL IN 徽标:移到铭牌右上角并置于最高层,不被手牌/头像/卡牌遮挡 */
+#seats .seat .badge {
+  left: auto; right: 4px; top: -13px;
+  transform: none;
+  z-index: 30;
+  padding: 2px 9px;
+  font-size: 10px;
+  letter-spacing: .03em;
+  border: 1px solid rgba(255, 255, 255, .28);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .45), 0 0 10px rgba(229, 57, 53, .55);
+}
+@media (max-width: 899px) and (orientation: portrait) {
+  #seats .seat .badge {
+    right: 0; top: -14px; padding: 1px 7px; font-size: 9px; z-index: 30;
+  }
+}
+
+/* 4) 下注面板绿色金额框放宽 */
+#tableView .actionbar .raise-bet-field .raise-input {
+  flex: 1 1 auto;
+  width: 100%;
+}
+@media (max-width: 899px) and (orientation: portrait) {
+  #tableView .actionbar .raise-bet-field .raise-input {
+    flex: 0 0 auto;
+    width: clamp(96px, 28vw, 124px);
+  }
+}
+
+/* 5) 跑马胜率徽标:移到铭牌右上角并放大;ALL IN 徽标改到左上角避免重叠 */
+#seats .seat > .eq-badge {
+  position: absolute;
+  left: auto; right: -8px; top: -15px;
+  z-index: 32;
+  min-width: 38px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 1.25;
+  font-weight: 800;
+  border: 1px solid rgba(255, 255, 255, .22);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .45);
+}
+@media (max-width: 899px) and (orientation: portrait) {
+  #seats .seat > .eq-badge {
+    right: -4px; top: -16px;
+    min-width: 34px;
+    padding: 2px 7px;
+    font-size: 11px;
+  }
+}
+#seats .seat .badge {
+  left: 4px; right: auto; top: -13px;
+}
+@media (max-width: 899px) and (orientation: portrait) {
+  #seats .seat .badge {
+    left: 0; right: auto; top: -14px;
+  }
+}

@@ -31,7 +31,9 @@ function actionText(a) {
   if (a.action === "call") return tt("跟注");
   if (a.action === "fold") return tt("弃牌");
   if (a.action === "raise_to") {
-    return a.all_in ? "ALL IN" : tt("加注至") + " " + fmtChips(a.to);
+    if (a.all_in) return "ALL IN";
+    const verb = a.open_bet ? tt("下注至") : tt("加注至");
+    return verb + " " + fmtChips(a.to);
   }
   return "";
 }

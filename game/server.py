@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+import logging
 import os
 import random
 import secrets
@@ -28,10 +29,16 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
+from game import celebrations
+from game import interactions
+from game.celebrations import POT_ROCKET_THRESHOLD, RocketGate
 from game.engine.evaluator import best7_combo, cat_label
 from game.engine.hand import HandError
 from game.engine.table import Table, TableSettings
+from game.interactions import THROW_COOLDOWN_SECONDS, ThrowError, ThrowTracker
 from game.textlog import build_text_log, fmt_card
+
+log = logging.getLogger("ygepn.game")
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.path.join(ROOT, "web")
@@ -92,7 +99,7 @@ _FONT_DIR = os.path.join(WEB_DIR, "fonts")
 if os.path.isdir(_FONT_DIR):
     app.mount("/fonts", StaticFiles(directory=_FONT_DIR), name="fonts")
 # 组件化后的按需静态目录(Flask 由 /game/<path> 兜底,这里保持 8001 直连可用)
-for _sub in ("js", "css"):
+for _sub in ("js", "css", "throw", "rocket"):
     _sub_dir = os.path.join(WEB_DIR, _sub)
     if os.path.isdir(_sub_dir):
         app.mount("/" + _sub, StaticFiles(directory=_sub_dir), name=_sub)
@@ -233,6 +240,16 @@ class Conn:
         self.pid: int | None = None
 
 
+def _as_pid(value) -> int | None:
+    """前端传来的座位玩家编号可能是数字或字符串,统一成 int;非法返回 None。"""
+    if value is None or value == "":
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
 class Room:
     """一张牌桌(单房间内多玩家、单一手牌)。"""
 
@@ -252,6 +269,10 @@ class Room:
         self.turn_deadline = 0.0
         self.bots: set[int] = set()
         self.bot_seq = 0
+        # 机器人行动任务与看门狗:任务异常/丢失时自动补一次,避免整桌停摆
+        self.bot_task: asyncio.Task | None = None
+        self.bot_task_pid: int | None = None
+        self.watchdog_task: asyncio.Task | None = None
         self.last_result: dict | None = None
         self.last_pot = 0
         self.last_action: dict | None = None
@@ -276,7 +297,27 @@ class Room:
         self.last_was_rit = False
         self.last_runout = False
         self.auto_delay = AUTO_NEXT_SECONDS
+        # 发牌动画锁:翻牌/转牌/河牌发完前,机器人不行动,行动计时也从发完开始
+        self.deal_ready_at = 0.0
+        self._last_board_len = 0
+        # 牌桌聊天记录(最近 50 条)
+        self.chat: list[dict] = []
+        self.chat_seq = 0
+        # 道具互动 / 表情攻击:最近投掷记录 + 冷却 + 额度
+        self.throw_seq = 0
+        self.throw_events: list[dict] = []
+        self.throw_tracker = ThrowTracker(THROW_COOLDOWN_SECONDS)
+        self.throw_credits: dict[int, int] = {}
+        self.last_credit_pid: int | None = None
+        # 底池火箭:严格大于 20000 时每手最多放一次
+        self.rocket_gate = RocketGate(POT_ROCKET_THRESHOLD)
         self.created_at = time.time()
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            loop = None
+        self.watchdog_task = (loop.create_task(self._bot_watchdog())
+                              if loop is not None else None)
         beta_event("table_create", table=tid, host=host_name,
                    host_key=host_key, settings=self._settings_dict())
 
@@ -308,6 +349,8 @@ class Room:
         key = conn.key
         pid = self.keys.get(key)
         existing = pid is not None and pid in self.table.players
+        if existing:
+            self.throw_credits.setdefault(pid, interactions.initial_credits())
         if not existing:
             seated = sum(1 for p in self.table.players.values() if p.seat is not None)
             if seated >= self.settings.max_seats:
@@ -317,6 +360,7 @@ class Room:
             self.keys[key] = pid
             self.table.sit(pid, conn.name or f"玩家{pid}", conn.identity)
             self.table.assign_seats([pid])
+            self.throw_credits[pid] = interactions.initial_credits()
         conn.pid = pid
         conn.room = self
         self.conns[pid] = conn
@@ -515,6 +559,7 @@ class Room:
             "runout": (bool(getattr(hand, "ran_out", False))
                        if hand is not None else self.last_runout),
             "rit_common_len": self.rit_common_len,
+            "chat": list(self.chat[-40:]),
             "rit_pending": rit_pending,
             "show_choices": show_choices,
             "show_remaining": max(0.0, self.show_deadline - now) if in_show else 0,
@@ -526,6 +571,11 @@ class Room:
                         (self.last_result or {}).get("hand_id", "")),
             "action_count": len(hand.actions) if hand else self.action_seq,
             "last_action": self.last_action,
+            "throw_items": interactions.item_ids(),
+            "throw_cooldown": self.throw_tracker.remaining(pid),
+            "throw_credits": int(self.throw_credits.get(pid, 0)),
+            "throw_credit_pid": self.last_credit_pid,
+            "throws": list(self.throw_events),
             "text_log": text_log,
             "log": (hand.actions[-14:] if hand else []),
         }
@@ -555,10 +605,68 @@ class Room:
             except Exception:                          # noqa: BLE001
                 pass
 
+    # ---------- 道具互动 / 底池火箭 ----------
+    async def send_throw(self, event: dict) -> None:
+        """向全桌广播一次投掷/表情动画(客户端只播动画,不再回写状态)。"""
+        for pid, c in list(self.conns.items()):
+            try:
+                await c.ws.send_json(event)
+            except Exception:                          # noqa: BLE001
+                self.leave(c)
+
+    async def send_rocket(self, event: dict) -> None:
+        """向全桌广播底池火箭;特效不阻塞牌局,发送失败不断开连接。"""
+        for pid, c in list(self.conns.items()):
+            try:
+                await c.ws.send_json(event)
+            except Exception:                          # noqa: BLE001
+                self.leave(c)
+
+    async def throw_item(self, conn: Conn, msg: dict) -> None:
+        """处理 {t:"throw", item, to}:校验 → 额度 → 冷却 → 记录 → 全桌广播。"""
+        pid = conn.pid
+        try:
+            item = interactions.check_throw(
+                msg.get("item"), _as_pid(msg.get("to")),
+                list(self.table.players.keys()), pid)
+            left = interactions.consume_credit(self.throw_credits.get(pid, 0))
+            self.throw_tracker.check_and_mark(pid)
+        except ThrowError as e:
+            await self.send_error(pid, str(e))
+            return
+        self.throw_credits[pid] = left
+        target = self.table.players.get(int(msg.get("to")))
+        me = self.table.players.get(pid)
+        self.throw_seq += 1
+        event = interactions.make_throw_event(
+            pid, target.pid, item,
+            sender_name=me.name if me else "",
+            target_name=target.name if target else "",
+            seq=self.throw_seq, credits=left)
+        self.throw_events = interactions.trim_events(
+            self.throw_events + [event])
+        beta_event("throw", table=self.id, pid=pid, item=item,
+                   target=target.pid if target else None, credits=left)
+        await self.send_throw(event)
+
+    async def _check_rocket(self) -> None:
+        """底池严格大于阈值时放一次火箭;同一 hand_id 只触发一次。"""
+        hand = self.hand
+        if hand is None:
+            return
+        pot = hand.pot_total()
+        if not self.rocket_gate.check(hand.hand_id, pot):
+            return
+        event = celebrations.make_rocket_event(hand.hand_id, pot,
+                                               self.rocket_gate.threshold)
+        beta_event("rocket", table=self.id, hand_id=hand.hand_id, pot=pot)
+        await self.send_rocket(event)
+
     # ---------- 计时/推进 ----------
     def _start_turn_timer(self):
         self._cancel_turn_timer()
-        self.turn_deadline = time.time() + max(5, int(self.settings.turn_seconds))
+        base = max(time.time(), self.deal_ready_at)
+        self.turn_deadline = base + max(5, int(self.settings.turn_seconds))
         self.turn_task = asyncio.create_task(self._turn_loop())
 
     def _cancel_turn_timer(self):
@@ -634,6 +742,8 @@ class Room:
         self.rit_common_len = 0
         self.last_was_rit = False
         self.last_runout = False
+        self.deal_ready_at = 0.0
+        self._last_board_len = 0
         self.last_text_log = []
         self.last_hole = {}
         self.last_folded = {}
@@ -661,6 +771,15 @@ class Room:
             if acts:
                 self.last_action = acts[-1]
             self.action_seq = len(hand.actions)
+        # 新街发牌锁:与前端公共牌逐张翻开动画对齐
+        board_len = len(hand.board)
+        if board_len > self._last_board_len:
+            added = board_len - self._last_board_len
+            # 翻牌 3 张:约 2.0s(等1s+3×0.3s+0.4s翻转);转/河 1 张:约 1.4s
+            self.deal_ready_at = time.time() + (2.05 if added >= 3 else 1.45)
+            self._last_board_len = board_len
+        elif board_len < self._last_board_len:
+            self._last_board_len = board_len
         if hand.state == "rit":
             self._cancel_turn_timer()
             self.rit_common_len = len(hand.board)
@@ -670,6 +789,11 @@ class Room:
             await self._maybe_bot_turn()
         else:
             await self._finish_hand()
+        # 开局与每次行动后检查底池火箭(严格大于阈值,每手一次)
+        try:
+            await self._check_rocket()
+        except Exception:                              # noqa: BLE001
+            log.exception("rocket check failed table=%s", self.id)
         await self.broadcast()
 
     def _apply_pending_chip(self):
@@ -707,6 +831,14 @@ class Room:
         self.last_runout = bool(getattr(hand, "ran_out", False))
         self.last_pot = hand.pot_total()
         hist = self.table.commit_hand(hand)
+        # 道具/表情额度:本手赢得筹码最多的玩家 +1(整轮游戏内累积)
+        awards = interactions.awards_by_pid(hist.get("pots") or [])
+        credit_pid = interactions.hand_credit_winner(awards)
+        if credit_pid is not None:
+            self.throw_credits[credit_pid] = (
+                int(self.throw_credits.get(credit_pid, 0))
+                + interactions.CREDITS_PER_HAND)
+        self.last_credit_pid = credit_pid
         self._apply_pending_chip()
         names = {p.pid: p.name for p in self.table.players.values()}
         self.last_board = [f"{r}{s}" for r, s in hand.board]
@@ -847,11 +979,44 @@ class Room:
         pid = hand.action_on
         if pid not in self.bots:
             return
-        asyncio.create_task(self._bot_act(pid))
+        # 同一机器人同时只允许一个行动任务(避免重复行动/任务堆积)
+        if self.bot_task and not self.bot_task.done() and self.bot_task_pid == pid:
+            return
+        self.bot_task_pid = pid
+        self.bot_task = asyncio.create_task(self._bot_act(pid))
+
+    async def _bot_watchdog(self):
+        """兜底:轮到机器人却迟迟没有行动任务时补一次,防止整桌卡死。"""
+        try:
+            while True:
+                await asyncio.sleep(2.0)
+                hand = self.hand
+                if (hand is None or hand.state != "betting"
+                        or self.session != "running"):
+                    continue
+                pid = hand.action_on
+                if pid not in self.bots:
+                    continue
+                if self.bot_task and not self.bot_task.done():
+                    continue
+                log.warning("bot watchdog: reschedule bot pid=%s table=%s",
+                            pid, self.id)
+                beta_event("bot_watchdog", table=self.id, pid=pid)
+                self.bot_task_pid = pid
+                self.bot_task = asyncio.create_task(self._bot_act(pid))
+        except asyncio.CancelledError:
+            return
+        except Exception:                              # noqa: BLE001
+            log.exception("bot watchdog crashed table=%s", self.id)
 
     async def _bot_act(self, pid: int):
         try:
-            await asyncio.sleep(random.uniform(0.7, 1.6))
+            delay = random.uniform(0.7, 1.6)
+            wait = self.deal_ready_at - time.time()
+            if wait > 0:
+                # 公共牌还在逐张翻开:等发完后再思考一小会儿
+                delay = max(delay, wait + random.uniform(0.25, 0.6))
+            await asyncio.sleep(delay)
             if (self.hand is None or self.hand.state != "betting"
                     or self.session != "running"):
                 return
@@ -878,6 +1043,17 @@ class Room:
             pass
         except HandError:
             pass
+        except Exception:                              # noqa: BLE001
+            # 机器人任务异常不能让整桌停摆:记录后兜底弃牌
+            log.exception("bot act failed pid=%s table=%s", pid, self.id)
+            try:
+                if (self.hand is not None and self.hand.state == "betting"
+                        and self.hand.action_on == pid):
+                    self.hand.act(pid, "fold")
+                    await self.after_action()
+            except Exception:                          # noqa: BLE001
+                log.exception("bot fallback fold failed pid=%s table=%s",
+                              pid, self.id)
 
     async def _maybe_bots_rit(self):
         if (self.hand is None or self.hand.state != "rit"
@@ -981,6 +1157,10 @@ class Room:
         if len(active) < 2:
             raise HandError("至少需要 2 名已买入玩家")
         self.session = "running"
+        # 新一轮游戏:道具/表情额度从 0 开始
+        self.throw_credits = {p.pid: interactions.initial_credits()
+                              for p in self.table.players.values()}
+        self.last_credit_pid = None
         beta_event("game_start", table=self.id)
         self.start_hand()
         await self._after_start()
@@ -994,6 +1174,9 @@ class Room:
             self._cancel_disconnect(pid)
         self.disconnect_away.clear()
         self.next_hand_pids.clear()
+        self.throw_credits.clear()
+        self.last_credit_pid = None
+        self.throw_events = []
         rows = self.table.settlement(cash_out=True)
         settlement = [{"pid": pid, **row} for pid, row in rows.items()]
         beta_event("game_end", table=self.id, settlement=settlement,
@@ -1053,6 +1236,8 @@ class Room:
         self._cancel_disconnect(pid)
         self.disconnect_away.discard(pid)
         self.next_hand_pids.discard(pid)
+        self.throw_credits.pop(pid, None)
+        self.throw_tracker.forget(pid)
         p = self.table.players.get(pid)
         name = p.name if p else ""
         if p is not None:
@@ -1204,6 +1389,21 @@ class Room:
                     beta_event("buyout", table=self.id, pid=pid,
                                name=p.name,
                                amount=p.total_buyout, stack=p.stack)
+            elif kind == "chat":
+                p = self.table.players.get(pid)
+                if p is None:
+                    raise HandError("玩家不存在")
+                raw = str(msg.get("text") or "")
+                text = "".join(ch for ch in raw if ch >= " " or ch == "\t").strip()[:200]
+                if not text:
+                    return
+                self.chat_seq += 1
+                self.chat.append({
+                    "id": self.chat_seq, "pid": pid, "name": p.name,
+                    "text": text, "ts": time.time(),
+                })
+                self.chat = self.chat[-50:]
+                beta_event("chat", table=self.id, pid=pid, name=p.name)
             elif kind == "action":
                 if not self.hand or pid != self.hand.action_on:
                     raise HandError("未轮到你行动")
@@ -1257,6 +1457,10 @@ class Room:
                 self.add_bot()
                 if self.session == "running" and self.hand is None:
                     self._schedule_next()
+            elif kind == "throw":
+                # 表情/道具互动不改变牌局状态:自行广播事件,不再触发整桌 state 回包
+                await self.throw_item(conn, msg)
+                return
             else:
                 raise HandError("未知指令")
             await self.broadcast()

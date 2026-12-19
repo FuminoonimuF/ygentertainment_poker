@@ -152,7 +152,7 @@ function renderSeats(st) {
     if (!ph) {
       ph = document.createElement("div");
       ph.className = "seat empty";
-      ph.innerHTML = '<div class="pbox"><div class="av">空座</div></div>';
+      ph.innerHTML = `<div class="pbox"><div class="av">${i + 1}</div></div>`;
       wrap.appendChild(ph);
       emptyEls[i] = ph;
     }

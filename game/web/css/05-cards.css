@@ -2,16 +2,16 @@
 /* 所有纹理均为自制 CSS/SVG,不引入外部图片资产 */
 .card {
   /* 纸面与油墨 */
-  --card-paper-hi: #fffefb;
-  --card-paper: #fcf8ee;
-  --card-paper-lo: #f1e8d6;
-  --card-ink: #16181e;
-  --card-ink-red: #c01d2b;
-  --card-edge: rgba(122, 102, 64, .42);
+  --card-paper-hi: #ffffff;
+  --card-paper: #fefdfa;
+  --card-paper-lo: #f3f0e9;
+  --card-ink: #14161a;
+  --card-ink-red: #d42929;
+  --card-edge: rgba(122, 102, 64, .26);
   --card-bevel-hi: rgba(255, 255, 255, .98);
   --card-bevel-lo: rgba(104, 82, 42, .14);
   --card-text-hi: rgba(255, 255, 255, .65);
-  --card-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 .42 0 0 0 0 .34 0 0 0 0 .22 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E");
+  --card-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 .42 0 0 0 0 .34 0 0 0 0 .22 0 0 0 .10 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E");
   /* 纸面高光/暗角 */
   --face-sheen: rgba(255, 255, 255, .55);
   --face-top-glow: rgba(255, 255, 255, .34);
@@ -75,17 +75,17 @@
 
 /* 牌背:深色丝绒底 + 菱形吉约谢细纹 + 纸边与中心徽章 */
 .card.back {
-  --back-hi: #d24a54;
-  --back-mid: #a11f2e;
-  --back-lo: #5e0c17;
-  --back-line: rgba(255, 224, 192, .46);
-  --back-line-soft: rgba(255, 224, 192, .20);
-  --back-dot: rgba(255, 235, 208, .55);
-  --back-rim: #f3ead8;
-  --back-key: #7a1220;
+  --back-hi: #e4817c;
+  --back-mid: #d05c58;
+  --back-lo: #a44341;
+  --back-line: rgba(255, 255, 255, .42);
+  --back-line-soft: rgba(255, 255, 255, .16);
+  --back-dot: rgba(255, 255, 255, .52);
+  --back-rim: #ffffff;
+  --back-key: #b35250;
   --back-emblem: "♠";
   --back-emblem-ink: #f8e9cb;
-  --back-emblem-bg: radial-gradient(circle at 34% 28%, #d54a55 0%, #981c2a 55%, #560a13 100%);
+  --back-emblem-bg: radial-gradient(circle at 34% 28%, #e88f8a 0%, #c95a57 55%, #9a413f 100%);
   --back-emblem-ring: rgba(255, 232, 198, .72);
   --back-gloss: rgba(255, 255, 255, .20);
   --back-tex: none;

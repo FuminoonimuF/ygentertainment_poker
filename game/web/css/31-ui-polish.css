@@ -489,6 +489,18 @@ html[data-ui-theme="kanban"] .felt {
 }
 .felt.custom-cloth::after { display: none; }
 
+.pot-wrap {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+}
+.pot-wrap[hidden] { display: none !important; }
+.pot-total {
+  position: absolute; top: -8px; right: 8px; z-index: 2;
+  padding: 1px 7px; border-radius: 999px;
+  background: rgba(0,0,0,.45); color: #fff;
+  font-size: 10px; font-weight: 700; line-height: 1.5; white-space: nowrap;
+  pointer-events: none;
+}
+.pot-total[hidden] { display: none !important; }
 .pot {
   background: var(--ui-primary);
   color: var(--ui-primary-ink);
@@ -536,6 +548,8 @@ html[data-ui-theme="kanban"] .felt {
 .seat .seat-no {
   background: var(--ui-input); border-color: var(--ui-border-strong); color: var(--ui-text-2);
 }
+/* 有人的座位不显示座位编号 */
+.seat:not(.empty) .seat-no { display: none; }
 .bet-chip {
   background: var(--ui-toast-bg);
   border: 1px solid rgba(255,255,255,.10);
@@ -723,7 +737,8 @@ html[data-ui-theme="kanban"] .cloth-sw.active { border-color: #1976d2; box-shado
 /* 空座占位:保留外层虚线框,内部只有居中的「空座」文字,无圆形外框 */
 .seat.empty .pbox,
 .seat.empty .plate {
-  width: 100%; justify-content: center;
+  width: 100%; justify-content: flex-start; align-items: flex-start;
+  padding: 4px 6px;
   background: rgba(0,0,0,.10);
   border: 1.5px dashed rgba(255,255,255,.18);
   border-radius: var(--ui-seat-radius);
@@ -732,9 +747,9 @@ html[data-ui-theme="kanban"] .cloth-sw.active { border-color: #1976d2; box-shado
 .seat.empty .av {
   width: auto; height: auto; min-width: 0;
   background: transparent; border: 0; box-shadow: none; border-radius: 0;
-  color: rgba(255,255,255,.45);
-  font-size: 10.5px; letter-spacing: .12em;
-  display: flex; align-items: center; justify-content: center;
+  color: rgba(255,255,255,.40);
+  font-size: 12px; letter-spacing: 0;
+  display: flex; align-items: flex-start; justify-content: flex-start;
 }
 
 /* ---------- 主题专属细节 ---------- */

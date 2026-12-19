@@ -130,11 +130,12 @@ function paintBadges(players, shares) {
       b = document.createElement("span");
       b.className = "eq-badge";
       b._shown = 0;   // 首次出现从 0 滚到当前胜率
-      box.appendChild(b);
+      // 挂在座位节点上,位于铭牌右上角(z-index 高于手牌/铭牌)
+      seatEl.appendChild(b);
     }
     rollBadge(b, Math.round(v * 100));
-    b.style.left = (av.offsetLeft + av.offsetWidth - 10) + "px";
-    b.style.top = (av.offsetTop - 10) + "px";
+    b.style.removeProperty("left");
+    b.style.removeProperty("top");
     b.classList.toggle("hot", v >= max - 1e-9);
   });
 }

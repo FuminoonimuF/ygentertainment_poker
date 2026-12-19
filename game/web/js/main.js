@@ -10,6 +10,8 @@ import {
   resetActionLock, renderActions, closeRaisePanel,
 } from "./features/table/actions.js";
 import { startTicking } from "./features/table/timers.js";
+import { initThrow, playThrow } from "./features/table/throw.js";
+import { initRocket, playRocket } from "./features/rocket.js";
 import { bind } from "./ui/bind.js";
 import { initDialogs } from "./ui/dialogs.js";
 
@@ -22,8 +24,12 @@ initWs({
     resetActionLock();
     if (rt.STATE) renderActions(rt.STATE);
   },
+  onThrow(ev) { playThrow(ev); },
+  onRocket(ev) { playRocket(ev); },
 });
 initBoard(() => render(), () => { if (rt.STATE) renderLive(rt.STATE); });
 initDialogs(closeRaisePanel);
+initThrow();
+initRocket();
 boot();
 bind();

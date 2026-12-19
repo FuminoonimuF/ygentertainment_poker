@@ -70,6 +70,15 @@ try{var t=localStorage.getItem("ygepn_ui_theme");if(["discord","kanban","telegra
     <button class="tbtn" id="historyBtn">历史</button>
     <button class="tbtn" id="ledgerBtn">账本</button>
     <button class="tbtn" id="chipBtn">筹码</button>
+    <button class="tbtn throw-btn" id="throwBtn" title="互动" aria-label="互动">
+      <svg viewBox="0 0 24 24" aria-hidden="true" class="throw-btn-ico">
+        <circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <circle cx="12" cy="12" r="4.4" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <circle cx="12" cy="12" r="1.5" fill="currentColor"/>
+      </svg>
+      <span>互动</span>
+    </button>
+    <button class="tbtn" id="chatToggleBtn">聊天</button>
     <button class="tbtn" id="adminBtn" hidden>设置</button>
   </header>
 
@@ -79,8 +88,12 @@ try{var t=localStorage.getItem("ygepn_ui_theme");if(["discord","kanban","telegra
       <button class="tbtn" id="leaveGameBtn">离开</button>
     </div>
     <div class="table-meta">
-      <span id="tableId" class="tid" role="button" tabindex="0" title="点击复制牌桌链接"></span>
-      <span id="sessionPill" class="pill"></span>
+      <span class="pn-owner" id="tableOwner"></span>
+      <span class="pn-blinds" id="tableBlinds"></span>
+      <span class="pn-submeta">
+        <span id="tableId" class="tid" role="button" tabindex="0" title="点击复制牌桌链接"></span>
+        <span id="sessionPill" class="pill"></span>
+      </span>
     </div>
     <div class="tc-right">
       <button class="tbtn icon-btn host-only" id="sessionBtn" title="开始" hidden>▶</button>
@@ -93,29 +106,54 @@ try{var t=localStorage.getItem("ygepn_ui_theme");if(["discord","kanban","telegra
     <div class="felt">
       <div class="felt-cloth" id="feltCloth"></div>
       <div class="felt-inner">
-        <div class="pot" id="potLabel"></div>
+        <div class="pot-wrap" id="potWrap" hidden>
+          <div class="pot" id="potLabel"></div>
+          <span class="pot-total" id="potTotal" hidden></span>
+        </div>
         <div class="board" id="board"></div>
         <div class="board-note" id="boardNote"></div>
-        <div class="rit-bar" id="ritBar" hidden>
-          <div class="rit-copy">
-            <span class="rit-question" id="ritText">跑马:是否发两次?</span>
-            <span class="rit-status" id="ritStatus"></span>
-          </div>
-          <div class="rit-actions">
-            <button class="btn text rit-btn" id="ritNo">只发一次</button>
-            <button class="btn primary rit-btn" id="ritYes">发两次</button>
-          </div>
-        </div>
         <div class="pause-banner" id="pauseBanner" hidden>该局游戏暂停</div>
       </div>
     </div>
     <div class="bets" id="bets"></div>
     <div class="seats" id="seats"></div>
     <div class="fx-layer" id="fxLayer"></div>
+    <div class="rocket-layer" id="rocketLayer" hidden aria-hidden="true"></div>
+  </div>
+
+  <!-- 跑马确认条移出桌布叠层,固定在视口中央高层级,避免被座位/按钮/手牌遮挡 -->
+  <div class="rit-bar" id="ritBar" hidden>
+    <div class="rit-copy">
+      <span class="rit-question" id="ritText">跑马:是否发两次?</span>
+      <span class="rit-status" id="ritStatus"></span>
+    </div>
+    <div class="rit-actions">
+      <button class="btn text rit-btn" id="ritNo">只发一次</button>
+      <button class="btn primary rit-btn" id="ritYes">发两次</button>
+    </div>
+  </div>
+
+  <div class="pn-log-preview pn-chat" id="pnChat">
+    <div class="pn-chat-messages" id="pnChatMessages"></div>
+    <form class="pn-chat-form" id="pnChatForm" autocomplete="off">
+      <input id="pnChatInput" class="pn-chat-input" type="text" maxlength="200"
+             placeholder="输入消息…" aria-label="聊天消息">
+      <button type="submit" class="pn-chat-send" id="pnChatSend" aria-label="发送">发送</button>
+    </form>
   </div>
 
   <div class="bottom-area">
     <div class="actionbar" id="actionBar">
+      <div class="throw-wrap" id="throwWrap" hidden role="toolbar" aria-label="互动道具">
+        <div class="throw-bar" id="throwBar">
+          <span class="throw-title">互动</span>
+          <span class="throw-credits" id="throwCredits" title="可用道具数">×0</span>
+          <div class="throw-items" id="throwItems" role="radiogroup" aria-label="选择道具"></div>
+          <button type="button" class="throw-target" id="throwTarget" hidden>→ 目标 ×</button>
+          <span class="throw-hint" id="throwHint">先选道具,再点玩家头像</span>
+          <button type="button" class="throw-cancel" aria-label="收起互动栏" title="收起 (Esc)">×</button>
+        </div>
+      </div>
       <div class="wait" id="waitLabel"></div>
       <div class="act-buttons">
         <button class="btn act" id="actFold">弃牌</button>
@@ -129,18 +167,30 @@ try{var t=localStorage.getItem("ygepn_ui_theme");if(["discord","kanban","telegra
         </div>
       </div>
       <div class="raise-wrap" id="raiseWrap" hidden>
-        <div class="raise-presets" id="raisePresets">
-          <button class="btn raise-preset" data-raise="min">最小</button>
-          <button class="btn raise-preset" data-pot="0.5">½ 底池</button>
-          <button class="btn raise-preset" data-pot="0.75">¾ 底池</button>
-          <button class="btn raise-preset" data-pot="1">1 底池</button>
+        <div class="raise-bet-box">
+          <span class="raise-bet-label">你的下注</span>
+          <div class="raise-bet-field">
+            <input type="number" id="raiseInput" class="raise-input" inputmode="numeric" step="1" aria-label="下注金额">
+            <span class="raise-bb" id="raiseBB"></span>
+          </div>
         </div>
-        <div class="raise-line">
-          <input type="range" id="raiseSlider" min="0" max="100" value="0" aria-label="加注金额">
-          <input type="number" id="raiseInput" class="raise-input" inputmode="numeric" step="1" aria-label="加注至">
-          <button class="btn primary" id="raiseConfirm">加注</button>
-          <button class="btn danger" id="raiseAllIn">ALL IN</button>
-          <button class="btn raise-cancel" id="raiseCancel" aria-label="取消加注" title="取消加注">×</button>
+        <div class="raise-controls">
+          <div class="raise-presets" id="raisePresets">
+            <button class="btn raise-preset" data-raise="min">最小加注</button>
+            <button class="btn raise-preset" data-pot="0.5">½ 底池</button>
+            <button class="btn raise-preset" data-pot="0.75">¾ 底池</button>
+            <button class="btn raise-preset" data-pot="1">底池</button>
+            <button class="btn raise-allin" id="raiseAllIn">ALL IN</button>
+          </div>
+          <div class="raise-line raise-slider-row">
+            <button type="button" class="raise-step" id="raiseMinus" aria-label="减少">−</button>
+            <input type="range" id="raiseSlider" min="0" max="100" value="0" aria-label="下注金额">
+            <button type="button" class="raise-step" id="raisePlus" aria-label="增加">+</button>
+          </div>
+        </div>
+        <div class="raise-actions">
+          <button class="btn raise-back" id="raiseCancel"><span>返回</span><kbd>ESC</kbd></button>
+          <button class="btn primary raise-confirm" id="raiseConfirm">加注</button>
         </div>
       </div>
       <div class="raise-hint" id="raiseHint" hidden></div>
@@ -164,6 +214,7 @@ try{var t=localStorage.getItem("ygepn_ui_theme");if(["discord","kanban","telegra
     </div>
     <p class="up-hint" id="playerHint"></p>
     <div class="dlg-row">
+      <button class="btn outlined" id="playerThrow">互动</button>
       <button class="btn text" id="playerClose">关闭</button>
     </div>
   </div>

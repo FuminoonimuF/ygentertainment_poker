@@ -184,6 +184,7 @@ class Hand:
         p = self.players[pid]
         legal = self.legal(pid)
         ev = []
+        is_open_bet = False
         if action == "fold":
             p.folded = True
         elif action == "check":
@@ -217,6 +218,7 @@ class Hand:
             if not p.all_in and raise_size < self.min_raise:
                 raise HandError("加注不足最小加注")
             full_raise = (not p.all_in) and raise_size >= self.min_raise
+            is_open_bet = self.current_bet <= 0
             self.current_bet = max(self.current_bet, new_to)
             if full_raise:
                 self.min_raise = raise_size
@@ -230,7 +232,8 @@ class Hand:
         p.acted = True
         ev.append({"t": "action", "pid": pid, "action": action,
                    "amount": amount, "to": p.bet,
-                   "street": STREETS[self.street], "all_in": p.all_in})
+                   "street": STREETS[self.street], "all_in": p.all_in,
+                   "open_bet": bool(is_open_bet)})
         self.actions.extend(ev)
         self._advance()
         return ev
