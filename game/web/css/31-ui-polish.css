@@ -86,7 +86,7 @@
 }
 
 /* ---------- 看板风格:Material Design 3 浅色 ---------- */
-html[data-ui-theme="kanban"] {
+html[data-ui-theme="kanban-light"] {
   color-scheme: light;
   --ui-font: Roboto, "Helvetica Neue", "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
   --ui-bg: #f4f6fa;
@@ -355,7 +355,7 @@ select:focus-visible, .table-card:focus-visible {
 html[data-ui-theme="x"] .table-controls { background: #000; border-bottom-color: #2f3336; }
 html[data-ui-theme="x"] .tbtn { background: transparent; }
 html[data-ui-theme="x"] .tbtn:hover { background: rgba(231,233,234,.10); }
-html[data-ui-theme="kanban"] .table-controls { background: #fff; border-bottom-color: #dfe4ec; }
+html[data-ui-theme="kanban-light"] .table-controls { background: #fff; border-bottom-color: #dfe4ec; }
 .tid { color: var(--ui-muted); }
 .tid:hover { color: var(--ui-accent-text); }
 .pill {
@@ -364,12 +364,12 @@ html[data-ui-theme="kanban"] .table-controls { background: #fff; border-bottom-c
 }
 .pill.s-waiting { color: var(--ui-warn); background: var(--ui-warn-soft); border-color: transparent; }
 .pill.s-running { color: var(--ui-good); background: rgba(35,165,90,.14); border-color: transparent; }
-html[data-ui-theme="kanban"] .pill.s-running { color: #2e7d32; background: #e4f3e5; }
+html[data-ui-theme="kanban-light"] .pill.s-running { color: #2e7d32; background: #e4f3e5; }
 .pill.s-paused { color: var(--ui-bad); background: var(--ui-bad-soft); border-color: transparent; }
-html[data-ui-theme="kanban"] .pill { background: #edf1f7; color: #5b6470; }
-html[data-ui-theme="kanban"] .pill.s-waiting { color: #b26a00; background: #fdf0d5; }
-html[data-ui-theme="kanban"] .pill.s-running { color: #2e7d32; background: #e4f3e5; }
-html[data-ui-theme="kanban"] .pill.s-paused { color: #d32f2f; background: #fbe6e5; }
+html[data-ui-theme="kanban-light"] .pill { background: #edf1f7; color: #5b6470; }
+html[data-ui-theme="kanban-light"] .pill.s-waiting { color: #b26a00; background: #fdf0d5; }
+html[data-ui-theme="kanban-light"] .pill.s-running { color: #2e7d32; background: #e4f3e5; }
+html[data-ui-theme="kanban-light"] .pill.s-paused { color: #d32f2f; background: #fbe6e5; }
 
 /* ---------- 通用按钮 / 输入 ---------- */
 .btn {
@@ -445,8 +445,8 @@ select.field option { background: var(--ui-surface); color: var(--ui-text); }
   background: var(--ui-ghost-bg); border: 1px solid transparent;
   border-radius: 6px; color: var(--ui-text);
 }
-.theme-mini { width: auto; min-width: 84px; max-width: 110px; padding: 0 6px; }
-html[data-ui-theme="kanban"] .lang-mini { background: #edf1f7; color: #1c1b1f; }
+.theme-mini { width: auto; min-width: 98px; max-width: 132px; padding: 0 6px; }
+html[data-ui-theme="kanban-light"] .lang-mini { background: #edf1f7; color: #1c1b1f; }
 html[data-ui-theme="x"] .lang-mini { border-color: #2f3336; background: #000; color: #e7e9ea; }
 
 /* ---------- 牌桌环境 / 绒面桌布 ---------- */
@@ -469,7 +469,7 @@ html[data-ui-theme="x"] .lang-mini { border-color: #2f3336; background: #000; co
     0 10px 24px rgba(0,0,0,.35),
     0 28px 64px rgba(0,0,0,.28);
 }
-html[data-ui-theme="kanban"] .felt {
+html[data-ui-theme="kanban-light"] .felt {
   box-shadow:
     inset 0 0 0 1px rgba(255,255,255,.18),
     inset 0 0 0 4px rgba(0,0,0,.30),
@@ -624,10 +624,10 @@ html[data-ui-theme="kanban"] .felt {
 #actFold:disabled, #actCheck:disabled, #actCall:disabled, #actRaise:disabled {
   background: var(--ui-surface-2); border-color: transparent; color: var(--ui-muted); box-shadow: none; opacity: .55;
 }
-html[data-ui-theme="kanban"] #actFold:disabled,
-html[data-ui-theme="kanban"] #actCheck:disabled,
-html[data-ui-theme="kanban"] #actCall:disabled,
-html[data-ui-theme="kanban"] #actRaise:disabled { background: #edf1f7; color: #9aa2af; opacity: 1; }
+html[data-ui-theme="kanban-light"] #actFold:disabled,
+html[data-ui-theme="kanban-light"] #actCheck:disabled,
+html[data-ui-theme="kanban-light"] #actCall:disabled,
+html[data-ui-theme="kanban-light"] #actRaise:disabled { background: #edf1f7; color: #9aa2af; opacity: 1; }
 html[data-ui-theme="x"] #actFold, html[data-ui-theme="x"] #actCheck, html[data-ui-theme="x"] #actCall, html[data-ui-theme="x"] #actRaise { border: 1px solid var(--ui-border); }
 html[data-ui-theme="x"] #actCheck, html[data-ui-theme="x"] #actCall, html[data-ui-theme="x"] #actRaise { border-color: transparent; }
 html[data-ui-theme="x"] #actFold:disabled, html[data-ui-theme="x"] #actCheck:disabled,
@@ -662,7 +662,7 @@ html[data-ui-theme="x"] .show-btn { background: #16181c; border: 1px solid #2f33
   color: var(--ui-text);
   box-shadow: var(--ui-shadow-dialog);
 }
-html[data-ui-theme="kanban"] .dlg { background: #fff; border-color: #e3e8ef; }
+html[data-ui-theme="kanban-light"] .dlg { background: #fff; border-color: #e3e8ef; }
 html[data-ui-theme="x"] .dlg { background: #000; border-color: #2f3336; }
 .dlg h2 { color: var(--ui-text); font-size: 20px; font-weight: 700; }
 .dlg-sub { color: var(--ui-text-2); }
@@ -687,7 +687,7 @@ html[data-ui-theme="x"] .dlg { background: #000; border-color: #2f3336; }
 }
 .cloth-sw { border-radius: 8px; }
 .cloth-sw.active { border-color: #fff; box-shadow: 0 0 0 2px var(--ui-primary); }
-html[data-ui-theme="kanban"] .cloth-sw.active { border-color: #1976d2; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1976d2; }
+html[data-ui-theme="kanban-light"] .cloth-sw.active { border-color: #1976d2; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1976d2; }
 .chip-big b { color: var(--ui-warn); }
 .chip-notice { background: var(--ui-warn-soft); color: var(--ui-warn); border-radius: 8px; }
 .chip-quick .btn { background: var(--ui-secondary-bg); border-color: transparent; color: var(--ui-secondary-ink); }
@@ -760,11 +760,11 @@ html[data-ui-theme="x"] .table-card { border-color: #2f3336; }
 html[data-ui-theme="x"] .beta-tag { border-radius: 4px; background: #1d9bf0; color: #fff; }
 html[data-ui-theme="x"] .tbtn { font-weight: 700; }
 html[data-ui-theme="x"] .dlg h2 { font-weight: 800; }
-html[data-ui-theme="kanban"] .beta-tag { border-radius: 999px; padding: 1px 7px; letter-spacing: .04em; }
-html[data-ui-theme="kanban"] .style-sw { border-radius: 12px; }
-html[data-ui-theme="kanban"] .pill { border-radius: 999px; }
-html[data-ui-theme="kanban"] .topbar { box-shadow: 0 1px 3px rgba(16,24,40,.08); }
-html[data-ui-theme="kanban"] .table-controls { box-shadow: 0 1px 0 #dfe4ec; }
+html[data-ui-theme="kanban-light"] .beta-tag { border-radius: 999px; padding: 1px 7px; letter-spacing: .04em; }
+html[data-ui-theme="kanban-light"] .style-sw { border-radius: 12px; }
+html[data-ui-theme="kanban-light"] .pill { border-radius: 999px; }
+html[data-ui-theme="kanban-light"] .topbar { box-shadow: 0 1px 3px rgba(16,24,40,.08); }
+html[data-ui-theme="kanban-light"] .table-controls { box-shadow: 0 1px 0 #dfe4ec; }
 
 /* ========== 交互动效 ========== */
 @keyframes dlgMaskIn { from { opacity: 0; } to { opacity: 1; } }

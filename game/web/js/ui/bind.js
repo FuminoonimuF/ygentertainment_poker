@@ -28,15 +28,18 @@ import {
 } from "../features/appearance.js";
 
 /* ---------------- 事件绑定 ---------------- */
-const UI_THEMES = ["discord", "kanban", "telegram", "x"];
+const UI_THEMES = ["discord", "kanban-light", "kanban-dark", "telegram", "x"];
+const LEGACY_THEMES = { kanban: "kanban-light" };
+function normTheme(v) {
+  const t = LEGACY_THEMES[v] || v;
+  return UI_THEMES.includes(t) ? t : "discord";
+}
 function storedUiTheme() {
-  try {
-    const t = localStorage.getItem("ygepn_ui_theme");
-    return UI_THEMES.includes(t) ? t : "discord";
-  } catch (e) { return "discord"; }
+  try { return normTheme(localStorage.getItem("ygepn_ui_theme")); }
+  catch (e) { return "discord"; }
 }
 export function applyUiTheme(value, persist = true) {
-  const theme = UI_THEMES.includes(value) ? value : "discord";
+  const theme = normTheme(value);
   document.documentElement.dataset.uiTheme = theme;
   if (persist) {
     try { localStorage.setItem("ygepn_ui_theme", theme); } catch (e) { /* ignore */ }

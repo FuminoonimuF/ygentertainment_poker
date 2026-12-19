@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>YGEPN 手牌回放</title>
 <script>
-try{var t=localStorage.getItem("ygepn_ui_theme");if(["discord","kanban","telegram","x"].indexOf(t)>=0)document.documentElement.dataset.uiTheme=t;}catch(e){}
+try{var t=localStorage.getItem("ygepn_ui_theme");if(t==="kanban")t="kanban-light";if(["discord","kanban-light","kanban-dark","telegram","x"].indexOf(t)>=0)document.documentElement.dataset.uiTheme=t;}catch(e){}
 </script>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="replayer.css">

@@ -39,6 +39,8 @@
     [" · 可预输入"," · pre-action available"," · プリアクション可"],
     ["界面风格", "UI theme", "UI テーマ"],
     ["看板", "Dashboard", "ダッシュボード"],
+    ["看板（浅色）", "Dashboard (Light)", "ダッシュボード（ライト）"],
+    ["看板（深色）", "Dashboard (Dark)", "ダッシュボード（ダーク）"],
     ["我的桌布", "My table felt", "マイテーブルクロス"],
     ["我的牌面","My card faces","マイカード表"],
     ["我的牌背","My card backs","マイカード裏"],

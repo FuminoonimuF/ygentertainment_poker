@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>YGEPN 牌桌</title>
 <script>
-try{var t=localStorage.getItem("ygepn_ui_theme");if(["discord","kanban","telegram","x"].indexOf(t)>=0)document.documentElement.dataset.uiTheme=t;}catch(e){}
+try{var t=localStorage.getItem("ygepn_ui_theme");if(t==="kanban")t="kanban-light";if(["discord","kanban-light","kanban-dark","telegram","x"].indexOf(t)>=0)document.documentElement.dataset.uiTheme=t;}catch(e){}
 </script>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -24,7 +24,8 @@ try{var t=localStorage.getItem("ygepn_ui_theme");if(["discord","kanban","telegra
     </select>
     <select id="lobbyTheme" class="lang-mini theme-mini" aria-label="界面风格" title="界面风格">
       <option value="discord">Discord</option>
-      <option value="kanban">看板</option>
+      <option value="kanban-light">看板（浅色）</option>
+      <option value="kanban-dark">看板（深色）</option>
       <option value="telegram">Telegram</option>
       <option value="x">X</option>
     </select>
@@ -297,7 +298,8 @@ try{var t=localStorage.getItem("ygepn_ui_theme");if(["discord","kanban","telegra
       <h3>界面风格</h3>
       <select id="uiThemeSelect" class="field" aria-label="界面风格">
         <option value="discord">Discord</option>
-        <option value="kanban">看板</option>
+        <option value="kanban-light">看板（浅色）</option>
+        <option value="kanban-dark">看板（深色）</option>
         <option value="telegram">Telegram</option>
         <option value="x">X</option>
       </select>
