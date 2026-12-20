@@ -63,6 +63,52 @@ export function playStreak(ev) {
     setTimeout(() => el.classList.remove("streak-hot"), 1400);
   }
   playSfx("streak", 0, 0.6);
+  // 「+N」只在牌局结束时露一下(2.6s),不再常驻
+  showStreakTag(ev.pid, Number(ev.streak) || 3);
+}
+
+/* 短暂显示「+N」:复用火焰环的跟随逻辑定位,2.6s 后淡出 */
+function showStreakTag(pid, n) {
+  const layer = $("#fxLayer");
+  const s = (rt.STATE.seats || []).find((x) => x.pid === pid);
+  const seatEl = s && seatEls.get(s.seat);
+  if (!layer || !seatEl) return;
+  let fx = streakFx.get(pid);
+  if (!fx) {
+    fx = { tag: null, canvas: null, ctx: null, boost: 0 };
+    streakFx.set(pid, fx);
+  }
+  fx.seatEl = seatEl;
+  if (!fx.tag) {
+    const tag = document.createElement("div");
+    tag.className = "streak-tag";
+    tag.innerHTML = FLAME_SVG;
+    tag.appendChild(document.createElement("span"));
+    layer.appendChild(tag);
+    fx.tag = tag;
+  }
+  const span = fx.tag.querySelector("span");
+  const text = `+${n}`;
+  if (span && span.textContent !== text) span.textContent = text;
+  fx.tag.title = tt(`火热手感 ×${n}`);
+  // 首帧先摆到位,避免出现在左上角再跳过去
+  const stage = $("#tableStage");
+  const plate = seatEl.querySelector(".pbox") || seatEl;
+  if (stage) {
+    const pr = plate.getBoundingClientRect();
+    const sr = stage.getBoundingClientRect();
+    fx.tag.style.left = (pr.right - sr.left - 4) + "px";
+    fx.tag.style.top = (pr.bottom - sr.top - 3) + "px";
+  }
+  fx.tag.classList.remove("fade");
+  clearTimeout(fx.tagTimer);
+  fx.tagTimer = setTimeout(() => {
+    const tag = fx.tag;
+    fx.tag = null;
+    if (!tag) return;
+    tag.classList.add("fade");
+    setTimeout(() => tag.remove(), 340);
+  }, 2600);
 }
 
 function ensureRing(fx, layer, w, h) {
@@ -243,24 +289,7 @@ function syncStreakTags(st) {
     }
 
 
-    // 只显示「+N」,钉在名牌内部右下角:任何视角下都不会压到公共牌/筹码/底牌
-    if (!fx.tag) {
-      const tag = document.createElement("div");
-      tag.className = "streak-tag";
-      tag.innerHTML = FLAME_SVG;
-      tag.appendChild(document.createElement("span"));
-      layer.appendChild(tag);
-      fx.tag = tag;
-    }
-    const tag = fx.tag;
-    tag.classList.remove("side-left", "side-right");
-    tag.style.left = (pr.right - sr.left - 4) + "px";
-    tag.style.top = (pr.bottom - sr.top - 3) + "px";
-    const span = tag.querySelector("span");
-    const text = `+${n}`;
-    if (span && span.textContent !== text) span.textContent = text;
-    tag.title = tt(`火热手感 ×${n}`);
-
+    // 「+N」不再常驻:由 playStreak 在牌局结束时短暂显示(见 showStreakTag)
     // 火焰环:围着名牌四边
     if (!reduceMotion()) {
       fx.seatEl = seatEl;

@@ -26,9 +26,6 @@ export default {
   state: () => makeState({ result: null }),
   async run({ page, shot, step }) {
     // 1) 连胜
-    await page.evaluate(() => window.__mockEmit({
-      t: "streak", pid: 12, name: "Mia", streak: 3, label: "火热手感 ×3",
-    }));
     // 无头环境下动画帧要靠绘制推进:先强制两帧,再等动画跑出可读状态
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(
       () => requestAnimationFrame(r))));
@@ -43,10 +40,21 @@ export default {
     });
     await page.evaluate(withStreak, 3);
     await page.waitForTimeout(160);
-    step("streak tag shown", await page.locator(".streak-tag").count() === 1);
+    // +N 不再常驻:仅靠 state 不显示
+    step("no tag from state alone", await page.locator(".streak-tag").count() === 0);
+    step("ring from state", await page.locator(".streak-ring").count() === 1);
+    // 牌局结束事件 -> 短暂显示 +3
+    await page.evaluate(() => window.__mockEmit({
+      t: "streak", pid: 12, name: "Mia", streak: 3,
+    }));
+    await page.waitForTimeout(120);
+    step("tag shown at hand end", await page.locator(".streak-tag").count() === 1);
     step("streak tag text +3",
       (await page.locator(".streak-tag span").textContent() || "").trim() === "+3");
     await page.evaluate(withStreak, 4);
+    await page.evaluate(() => window.__mockEmit({
+      t: "streak", pid: 12, name: "Mia", streak: 4,
+    }));
     await page.waitForTimeout(140);
     step("streak tag increments",
       (await page.locator(".streak-tag span").textContent() || "").trim() === "+4");
@@ -94,13 +102,13 @@ export default {
     });
     step("fire has pixels", !!firePixels && firePixels.max > 40 && firePixels.nonzero > 100, { firePixels });
     await shot("01-streak");
-    await page.waitForTimeout(2400);
-    step("tag persists after burst", await page.locator(".streak-tag").count() === 1);
+    await page.waitForTimeout(2600);
+    step("tag auto hides", await page.locator(".streak-tag").count() === 0);
     step("ring persists while streak", await page.locator(".streak-ring").count() === 1);
     // 输一手:state 里 streak 归零 -> 标签淡出
     await page.evaluate(withStreak, 0);
     await page.waitForTimeout(420);
-    step("tag removed after loss", await page.locator(".streak-tag").count() === 0);
+    step("ring removed after loss", await page.locator(".streak-ring").count() === 0);
 
     // 2) 结算:筹码飞行
     await page.evaluate((res) => window.__mockEmit({
