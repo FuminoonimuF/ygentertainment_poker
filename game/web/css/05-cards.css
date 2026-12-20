@@ -144,6 +144,40 @@
   to   { transform: rotateY(0) translateY(0); opacity: 1; }
 }
 
+/* 全下跑马的最后一张公共牌(河牌):放慢,并从牌面中心柔和地向外扩散显现,
+   用来强调"这张牌决定胜负"。用径向遮罩做柔边,避免出现硬边白圆。 */
+.board .card.iris-reveal {
+  -webkit-mask-image: radial-gradient(circle at 50% 50%,
+    #000 46%, rgba(0, 0, 0, .72) 68%, rgba(0, 0, 0, .18) 86%, transparent 100%);
+  mask-image: radial-gradient(circle at 50% 50%,
+    #000 46%, rgba(0, 0, 0, .72) 68%, rgba(0, 0, 0, .18) 86%, transparent 100%);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: 50% 50%;
+  mask-position: 50% 50%;
+  -webkit-mask-size: 6% 6%;
+  mask-size: 6% 6%;
+  animation: irisMask 1.6s cubic-bezier(.34,.06,.26,1) both,
+             irisTone 1.6s cubic-bezier(.34,.06,.26,1) both;
+  will-change: mask-size, transform, filter;
+}
+@keyframes irisMask {
+  0%   { -webkit-mask-size: 6% 6%; mask-size: 6% 6%; }
+  55%  { -webkit-mask-size: 70% 70%; mask-size: 70% 70%; }
+  100% { -webkit-mask-size: 190% 190%; mask-size: 190% 190%; }
+}
+@keyframes irisTone {
+  0%   { transform: scale(.95); filter: brightness(2) saturate(1.2); }
+  45%  { transform: scale(1.03); filter: brightness(1.35) saturate(1.06); }
+  100% { transform: scale(1); filter: brightness(1) saturate(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .board .card.iris-reveal {
+    animation-duration: .2s;
+    -webkit-mask-size: 190% 190%; mask-size: 190% 190%;
+  }
+}
+
 /* 跑马: turn/river 牌背过渡出现(淡入 + 轻微下落缩放),不再突然弹出 */
 .board .card.back {
   animation: boardBackIn .3s cubic-bezier(.2,.7,.3,1) both;
