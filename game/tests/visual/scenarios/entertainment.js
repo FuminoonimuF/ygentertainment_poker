@@ -44,12 +44,42 @@ export default {
     await page.evaluate(withStreak, 3);
     await page.waitForTimeout(160);
     step("streak tag shown", await page.locator(".streak-tag").count() === 1);
-    step("streak tag text x3",
-      /×3/.test(await page.locator(".streak-tag span").textContent() || ""));
+    step("streak tag text +3",
+      (await page.locator(".streak-tag span").textContent() || "").trim() === "+3");
     await page.evaluate(withStreak, 4);
     await page.waitForTimeout(140);
     step("streak tag increments",
-      /×4/.test(await page.locator(".streak-tag span").textContent() || ""));
+      (await page.locator(".streak-tag span").textContent() || "").trim() === "+4");
+    step("seat highlighted", await page.locator('.seat[data-pid="12"]')
+      .evaluate((el) => el.classList.contains("streak-hot")));
+    // 标签必须落在名牌内,且不与公共牌/底池重叠
+    const overlap = async () => page.evaluate(() => {
+      const tag = document.querySelector(".streak-tag");
+      const board = document.querySelector("#board");
+      const pot = document.querySelector("#potLabel");
+      if (!tag || !board) return { missing: true };
+      const r = tag.getBoundingClientRect();
+      const hit = (el) => {
+        if (!el) return false;
+        const b = el.getBoundingClientRect();
+        return !(r.right <= b.left || r.left >= b.right
+          || r.bottom <= b.top || r.top >= b.bottom);
+      };
+      return { board: hit(board), pot: hit(pot) };
+    });
+    const ov1 = await overlap();
+    step("tag not over board/pot", !ov1.missing && !ov1.board && !ov1.pot, ov1);
+    // 换一个视角(座位旋转)后仍不能压到公共牌
+    await page.evaluate(() => window.__mockEmit({
+      t: "state", ...window.__mock.lastState, you: 13,
+    }));
+    await page.waitForTimeout(200);
+    const ov2 = await overlap();
+    step("tag safe from other view", !ov2.missing && !ov2.board && !ov2.pot, ov2);
+    await page.evaluate(() => window.__mockEmit({
+      t: "state", ...window.__mock.lastState, you: 11,
+    }));
+    await page.waitForTimeout(200);
     step("streak ring canvas", await page.locator(".streak-ring").count() === 1);
     const firePixels = await page.evaluate(() => {
       const c = document.querySelector(".streak-ring");
@@ -63,8 +93,6 @@ export default {
       return { max, nonzero };
     });
     step("fire has pixels", !!firePixels && firePixels.max > 40 && firePixels.nonzero > 100, { firePixels });
-    step("seat highlighted", await page.locator('.seat[data-pid="12"]')
-      .evaluate((el) => el.classList.contains("streak-hot")));
     await shot("01-streak");
     await page.waitForTimeout(2400);
     step("tag persists after burst", await page.locator(".streak-tag").count() === 1);

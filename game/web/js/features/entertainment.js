@@ -136,6 +136,24 @@ function tongue(ctx, x, y, dx, dy, len, halfW, sway, alpha) {
 function drawRing(fx, now) {
   const { ctx, w, h, pad } = fx;
   if (!ctx) return;
+  // 座位有 .25s 位移过渡:每帧跟随,避免换视角后标签/火焰环停留在旧位置
+  if (fx.seatEl && (!fx.lastLayout || now - fx.lastLayout > 80)) {
+    fx.lastLayout = now;
+    const stage = $("#tableStage");
+    const plate = fx.seatEl.querySelector(".pbox") || fx.seatEl;
+    if (stage && plate) {
+      const pr = plate.getBoundingClientRect();
+      const sr = stage.getBoundingClientRect();
+      if (fx.tag) {
+        fx.tag.style.left = (pr.right - sr.left - 4) + "px";
+        fx.tag.style.top = (pr.bottom - sr.top - 3) + "px";
+      }
+      if (fx.canvas) {
+        fx.canvas.style.left = (pr.left - sr.left - pad) + "px";
+        fx.canvas.style.top = (pr.top - sr.top - pad) + "px";
+      }
+    }
+  }
   const t = now / 1000;
   const boost = fx.boost ? Math.max(0, 1 - (now - fx.boost) / 900) : 0;
   const power = 1 + boost * 0.75;
@@ -189,6 +207,16 @@ function drawRing(fx, now) {
     flame(x1, y, 1, 0, i * 0.8 + 2.4);     // 右边向右
     i += 1;
   }
+  // 四个圆角补火舌,避免角上出现断口
+  const d = Math.SQRT1_2;
+  const cx0 = x0 + r * 0.42;
+  const cy0 = y0 + r * 0.42;
+  const cx1 = x1 - r * 0.42;
+  const cy1 = y1 - r * 0.42;
+  flame(cx0, cy0, -d, -d, 0.3);
+  flame(cx1, cy0, d, -d, 1.5);
+  flame(cx0, cy1, -d, d, 2.7);
+  flame(cx1, cy1, d, d, 3.9);
   ctx.globalCompositeOperation = "source-over";
 }
 
@@ -215,8 +243,7 @@ function syncStreakTags(st) {
     }
 
 
-    // 放在靠近桌面中心的一侧:筹码在名牌上方、底牌在外侧,中间高度是空的
-    const onLeft = pr.left + pr.width / 2 - sr.left >= sr.width / 2;
+    // 只显示「+N」,钉在名牌内部右下角:任何视角下都不会压到公共牌/筹码/底牌
     if (!fx.tag) {
       const tag = document.createElement("div");
       tag.className = "streak-tag";
@@ -226,16 +253,17 @@ function syncStreakTags(st) {
       fx.tag = tag;
     }
     const tag = fx.tag;
-    tag.classList.toggle("side-left", onLeft);
-    tag.classList.toggle("side-right", !onLeft);
-    tag.style.left = (onLeft ? pr.left - sr.left - 6 : pr.right - sr.left + 6) + "px";
-    tag.style.top = (pr.top + pr.height / 2 - sr.top) + "px";
+    tag.classList.remove("side-left", "side-right");
+    tag.style.left = (pr.right - sr.left - 4) + "px";
+    tag.style.top = (pr.bottom - sr.top - 3) + "px";
     const span = tag.querySelector("span");
-    const text = tt(`火热手感 ×${n}`);
+    const text = `+${n}`;
     if (span && span.textContent !== text) span.textContent = text;
+    tag.title = tt(`火热手感 ×${n}`);
 
     // 火焰环:围着名牌四边
     if (!reduceMotion()) {
+      fx.seatEl = seatEl;
       ensureRing(fx, layer, Math.round(pr.width), Math.round(pr.height));
       resizeRing(fx, Math.round(pr.width), Math.round(pr.height));
       if (fx.canvas) {
