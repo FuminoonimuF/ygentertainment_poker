@@ -207,6 +207,19 @@
   #seats .seat.me .hole-wrap { margin-bottom: -6px; }
   #seats .seat.me .hand-types,
   #seats .seat.me .hand-types.own { bottom: 8px; }
+  /* 顶部居中座位:底牌放到铭牌下方,避免超出屏幕上沿 */
+  #seats .seat.topmost .hole-wrap,
+  #seats .seat.topmost.upper .hole-wrap {
+    top: 100%; bottom: auto; margin: 3px 0 0;
+    z-index: 2;
+  }
+  #seats .seat.topmost.faces-up .hole-wrap {
+    margin-top: 3px; z-index: 8;
+  }
+  #seats .seat.topmost .hand-types,
+  #seats .seat.topmost .hand-types.own {
+    top: 100%; bottom: auto; margin: 2px 0 0;
+  }
   #seats .seat .hole {
     height: auto; margin-top: 0; align-items: flex-end; justify-content: center;
   }

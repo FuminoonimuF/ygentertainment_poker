@@ -1,6 +1,7 @@
 /* 全局事件绑定:所有 DOM 事件在此接线,业务逻辑调用各 feature 模块。 */
 import { $, toast } from "../core/dom.js";
 import { tt, loc } from "../core/i18n.js";
+import { tsec } from "../core/timing.js";
 import { fmtChips } from "../core/format.js";
 import { rt } from "../state/rt.js";
 import { send, setTableUrl } from "../net/ws.js";
@@ -167,7 +168,7 @@ export function bind() {
     setTableUrl(null);
     showLobby();
     renderLobby();
-    setTimeout(() => send({ t: "list" }), 200);
+    setTimeout(() => send({ t: "list" }), tsec("feedback", "lobby_list_delay_ms", 200));
   };
   $("#actFold").onclick = () => actionClick("fold");
   $("#actCheck").onclick = () => actionClick("check");
@@ -200,7 +201,12 @@ export function bind() {
     if (b) applyRaisePreset(b.dataset.raise, b.dataset.pot);
   };
   $("#raiseCancel").onclick = closeRaisePanel;
-  $("#raiseAllIn").onclick = sendAllIn;
+  // ALL IN 预设只把滑杆/输入框拉满到筹码上限,不直接发送;再点「加注/下注」才全下
+  $("#raiseAllIn").onclick = () => {
+    const limits = getRaiseLimits();
+    if (!limits) return;
+    setRaiseValue(limits.max);
+  };
   $("#raiseConfirm").onclick = sendRaiseInput;
   $("#sessionBtn").onclick = () => {
     const s = rt.STATE && rt.STATE.session;

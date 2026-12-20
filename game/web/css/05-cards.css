@@ -138,7 +138,7 @@
   text-shadow: 0 1px 1px rgba(0, 0, 0, .45);
   pointer-events: none;
 }
-.card.flip { animation: flipIn .4s cubic-bezier(.2,.8,.3,1) both; }
+.card.flip { animation: flipIn var(--flip-ms, 400ms) cubic-bezier(.2,.8,.3,1) both; }
 @keyframes flipIn {
   from { transform: rotateY(90deg) translateY(8px); opacity: .2; }
   to   { transform: rotateY(0) translateY(0); opacity: 1; }

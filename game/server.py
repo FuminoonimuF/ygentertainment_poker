@@ -37,6 +37,7 @@ from game.engine.hand import HandError
 from game.engine.table import Table, TableSettings
 from game.interactions import THROW_COOLDOWN_SECONDS, ThrowError, ThrowTracker
 from game.textlog import build_text_log, fmt_card
+from game.timing_config import TIMING, TIMING_FILE
 
 log = logging.getLogger("ygepn.game")
 
@@ -45,10 +46,10 @@ WEB_DIR = os.path.join(ROOT, "web")
 BETA_DIR = os.path.join(ROOT, "data", "beta")
 FLASK = "http://127.0.0.1:8787"
 BETA_VERSION = "2.0.0-betaO"
-TURN_SECONDS = 30
-SHOW_SECONDS = 5
-AUTO_NEXT_SECONDS = 5.5
-DISCONNECT_GRACE_SECONDS = 8.0
+TURN_SECONDS = int(TIMING["turn"]["default_turn_seconds"])
+SHOW_SECONDS = int(TIMING["show"]["default_show_seconds"])
+AUTO_NEXT_SECONDS = float(TIMING["show"]["auto_next_seconds"])
+DISCONNECT_GRACE_SECONDS = float(TIMING["disconnect"]["grace_seconds"])
 
 os.makedirs(BETA_DIR, exist_ok=True)
 
@@ -118,6 +119,11 @@ def style_css():
 @app.get("/i18n.js")
 def i18n_js():
     return FileResponse(os.path.join(WEB_DIR, "i18n.js"))
+
+
+@app.get("/timing.json")
+def timing_json():
+    return FileResponse(TIMING_FILE)
 
 
 def _replayer_html(asset_base: str) -> HTMLResponse:
@@ -266,7 +272,9 @@ class Room:
         self.session = "waiting"          # waiting|running|paused
         self.turn_task: asyncio.Task | None = None
         self.auto_task: asyncio.Task | None = None
+        self.rit_task: asyncio.Task | None = None
         self.turn_deadline = 0.0
+        self.rit_deadline = 0.0
         self.bots: set[int] = set()
         self.bot_seq = 0
         # 机器人行动任务与看门狗:任务异常/丢失时自动补一次,避免整桌停摆
@@ -559,6 +567,10 @@ class Room:
             "runout": (bool(getattr(hand, "ran_out", False))
                        if hand is not None else self.last_runout),
             "rit_common_len": self.rit_common_len,
+            "rit_remaining": (max(0.0, self.rit_deadline - now)
+                              if (hand is not None and hand.state == "rit"
+                                  and self.rit_deadline) else 0.0),
+            "rit_confirm_seconds": float(TIMING["rit"].get("confirm_seconds", 10) or 0),
             "chat": list(self.chat[-40:]),
             "rit_pending": rit_pending,
             "show_choices": show_choices,
@@ -571,6 +583,7 @@ class Room:
                         (self.last_result or {}).get("hand_id", "")),
             "action_count": len(hand.actions) if hand else self.action_seq,
             "last_action": self.last_action,
+            "timing": TIMING,
             "throw_items": interactions.item_ids(),
             "throw_cooldown": self.throw_tracker.remaining(pid),
             "throw_credits": int(self.throw_credits.get(pid, 0)),
@@ -666,7 +679,10 @@ class Room:
     def _start_turn_timer(self):
         self._cancel_turn_timer()
         base = max(time.time(), self.deal_ready_at)
-        self.turn_deadline = base + max(5, int(self.settings.turn_seconds))
+        turn_cfg = TIMING["turn"]
+        secs = max(int(turn_cfg["min_turn_seconds"]),
+                   int(self.settings.turn_seconds))
+        self.turn_deadline = base + secs
         self.turn_task = asyncio.create_task(self._turn_loop())
 
     def _cancel_turn_timer(self):
@@ -674,6 +690,68 @@ class Room:
             self.turn_task.cancel()
             self.turn_task = None
         self.turn_deadline = 0
+
+    def _ensure_rit_timer(self):
+        cfg = TIMING["rit"]
+        secs = float(cfg.get("confirm_seconds", 10) or 0)
+        if secs <= 0:
+            return
+        if not self.rit_deadline:
+            self.rit_deadline = time.time() + secs
+        if not self.rit_task or self.rit_task.done():
+            self.rit_task = asyncio.create_task(self._rit_timeout_loop())
+
+    def _cancel_rit_timer(self):
+        if self.rit_task:
+            self.rit_task.cancel()
+            self.rit_task = None
+        self.rit_deadline = 0.0
+
+    async def _rit_timeout_loop(self):
+        """跑马确认倒计时:超时后按 timing.json 的 confirm_timeout_choice 自动选择。"""
+        try:
+            while True:
+                hand = self.hand
+                if hand is None or hand.state != "rit":
+                    return
+                if self.session == "paused":
+                    if self.rit_deadline:
+                        self.rit_deadline += 0.25
+                    await asyncio.sleep(0.25)
+                    continue
+                left = self.rit_deadline - time.time()
+                if left <= 0:
+                    await self._resolve_rit_timeout()
+                    return
+                await asyncio.sleep(min(0.25, left))
+        except asyncio.CancelledError:
+            pass
+
+    async def _resolve_rit_timeout(self):
+        hand = self.hand
+        if hand is None or hand.state != "rit" or self.session != "running":
+            return
+        mode = str(TIMING["rit"].get("confirm_timeout_choice", "once")).lower()
+        choice = mode == "twice"
+        pending = [p for p in hand.active() if p.rit_choice is None]
+        for p in pending:
+            if self.hand is None or self.hand.state != "rit":
+                break
+            try:
+                self.hand.set_rit(p.pid, choice)
+            except HandError:
+                pass
+        beta_event("rit_timeout", table=self.id, choice=choice,
+                   pending=[p.pid for p in pending])
+        # 当前协程就是倒计时任务时不能 cancel 自己,否则后续 await 会被中断
+        if self.rit_task is asyncio.current_task():
+            self.rit_deadline = 0.0
+            self.rit_task = None
+        else:
+            self._cancel_rit_timer()
+        if self.hand is not None and self.hand.state == "done":
+            await self._finish_hand()
+        await self.broadcast()
 
     async def _turn_loop(self):
         try:
@@ -689,7 +767,7 @@ class Room:
                             pass
                         await self.after_action()
                     return
-                await asyncio.sleep(0.5)
+                await asyncio.sleep(float(TIMING["turn"]["timeout_poll_ms"]) / 1000.0)
         except asyncio.CancelledError:
             pass
 
@@ -707,7 +785,10 @@ class Room:
         if len(active) < 2:
             return
         # 跑马逐张翻牌耗时较长,展示窗口按发牌时长整体延后
-        self.auto_delay = max(5.0, float(self.settings.show_seconds),
+        show_cfg = TIMING["show"]
+        self.auto_delay = max(float(show_cfg["min_next_hand_seconds"]),
+                              float(show_cfg["settle_seconds"]),
+                              float(self.settings.show_seconds),
                               self.show_delay)
         self.auto_task = asyncio.create_task(self._auto_next())
 
@@ -736,6 +817,7 @@ class Room:
         left = self.show_deadline - time.time()
         if self.last_hole and left > 0:
             raise HandError(f"Show 还可进行 {int(left) + 1} 秒")
+        self._cancel_rit_timer()
         self.last_result = None
         self.last_action = None
         self.action_seq = 0
@@ -775,8 +857,11 @@ class Room:
         board_len = len(hand.board)
         if board_len > self._last_board_len:
             added = board_len - self._last_board_len
-            # 翻牌 3 张:约 2.0s(等1s+3×0.3s+0.4s翻转);转/河 1 张:约 1.4s
-            self.deal_ready_at = time.time() + (2.05 if added >= 3 else 1.45)
+            bot_cfg = TIMING["bot"]
+            # 翻牌 3 张 / 转牌河牌 1 张:等待前端翻牌动画完成后再允许机器人行动
+            lock_sec = (float(bot_cfg["flop_deal_lock_seconds"]) if added >= 3
+                        else float(bot_cfg["turn_river_deal_lock_seconds"]))
+            self.deal_ready_at = time.time() + lock_sec
             self._last_board_len = board_len
         elif board_len < self._last_board_len:
             self._last_board_len = board_len
@@ -784,10 +869,16 @@ class Room:
             self._cancel_turn_timer()
             self.rit_common_len = len(hand.board)
             await self._maybe_bots_rit()
+            if self.hand is not None and self.hand.state == "rit":
+                self._ensure_rit_timer()
+            else:
+                self._cancel_rit_timer()
         elif hand.state == "betting":
+            self._cancel_rit_timer()
             self._start_turn_timer()
             await self._maybe_bot_turn()
         else:
+            self._cancel_rit_timer()
             await self._finish_hand()
         # 开局与每次行动后检查底池火箭(严格大于阈值,每手一次)
         try:
@@ -823,6 +914,7 @@ class Room:
 
     async def _finish_hand(self):
         self._cancel_turn_timer()
+        self._cancel_rit_timer()
         if self.hand is None or self.hand.state != "done":
             return
         hand = self.hand
@@ -888,30 +980,44 @@ class Room:
                 win_board[run].update(
                     i for i, c in enumerate(board) if c in combo)
         self.show_delay = 0.0
+        show_cfg = TIMING["show"]
+        min_show = int(show_cfg["min_show_seconds"])
+        show_wait = max(min_show, int(self.settings.show_seconds))
         if self.last_runout:
             two_runs = bool(hand.board2)
             common = max(0, min(self.rit_common_len, len(hand.board),
                                 len(hand.board2 or hand.board)))
-            # 与前端 scheduleRunout 一致:先等 2s;翻前 1s 发完 flop,
-            # 停 3s 出 turn 牌背、1s 翻转,再停 3s 出 river 牌背、1s 翻转;
-            # 翻后从 turn/river 剩余街开始按同样牌背→翻转节奏;
-            # 发两次两轮间隔 3s;只发一次只跑第一轮;末尾计入 0.4s 翻转动画
+            # 与前端 scheduleRunout 共用 timing.json 的跑马时间线
+            d_cfg = TIMING["deal"]
+            r_cfg = TIMING["rit"]
+            flip_s = float(d_cfg["flip_duration_ms"]) / 1000.0
+            stagger_s = float(r_cfg["flop_stagger_ms"]) / 1000.0
+            flop_window_s = flip_s + 2.0 * stagger_s
+            start_s = float(r_cfg["start_wait_ms"]) / 1000.0
+            wait_s = float(r_cfg["back_wait_ms"]) / 1000.0
+            hold_s = float(r_cfg["back_hold_ms"]) / 1000.0
+            gap_s = float(r_cfg["run_gap_ms"]) / 1000.0
+            show_gap_s = float(r_cfg["river_to_show_ms"]) / 1000.0
             if common >= 5:
                 runout = 0.0
             else:
                 if common >= 4:
-                    run_sec = 1.0
+                    run_sec = hold_s
                 elif common >= 3:
-                    run_sec = 5.0
+                    run_sec = wait_s + 2.0 * hold_s
                 else:
-                    run_sec = 9.0
+                    run_sec = flop_window_s + 2.0 * (wait_s + hold_s)
                 if two_runs:
-                    runout = 2.0 + run_sec + 3.0 + run_sec + 0.4
+                    runout = start_s + run_sec + gap_s + run_sec + show_gap_s
                 else:
-                    runout = 2.0 + run_sec + 0.4
-            self.show_delay = runout + max(5, int(self.settings.show_seconds))
-        self.show_deadline = time.time() + (self.show_delay
-                                            or max(5, int(self.settings.show_seconds)))
+                    runout = start_s + run_sec + show_gap_s
+            self.show_delay = runout + show_wait
+        elif hand.went_to_showdown:
+            # 普通(非跑马)河牌摊牌:先停留 river_to_show_ms 再亮牌/展示结果
+            river_gap_ms = float(show_cfg.get("river_to_show_ms", 0) or 0)
+            if river_gap_ms > 0:
+                self.show_delay = river_gap_ms / 1000.0 + show_wait
+        self.show_deadline = time.time() + (self.show_delay or show_wait)
         try:
             self.last_text_log = build_text_log(hist, names)
         except Exception:                      # noqa: BLE001
@@ -989,7 +1095,7 @@ class Room:
         """兜底:轮到机器人却迟迟没有行动任务时补一次,防止整桌卡死。"""
         try:
             while True:
-                await asyncio.sleep(2.0)
+                await asyncio.sleep(float(TIMING["bot"]["watchdog_poll_seconds"]))
                 hand = self.hand
                 if (hand is None or hand.state != "betting"
                         or self.session != "running"):
@@ -1011,11 +1117,15 @@ class Room:
 
     async def _bot_act(self, pid: int):
         try:
-            delay = random.uniform(0.7, 1.6)
+            bot_cfg = TIMING["bot"]
+            delay = random.uniform(float(bot_cfg["act_min_seconds"]),
+                                   float(bot_cfg["act_max_seconds"]))
             wait = self.deal_ready_at - time.time()
             if wait > 0:
                 # 公共牌还在逐张翻开:等发完后再思考一小会儿
-                delay = max(delay, wait + random.uniform(0.25, 0.6))
+                extra = random.uniform(float(bot_cfg["deal_lock_extra_min_seconds"]),
+                                       float(bot_cfg["deal_lock_extra_max_seconds"]))
+                delay = max(delay, wait + extra)
             await asyncio.sleep(delay)
             if (self.hand is None or self.hand.state != "betting"
                     or self.session != "running"):
@@ -1061,7 +1171,7 @@ class Room:
             return
         for p in self.hand.active():
             if p.rit_choice is None and p.pid in self.bots:
-                await asyncio.sleep(0.3)
+                await asyncio.sleep(float(TIMING["bot"]["rit_choice_delay_seconds"]))
                 if (self.hand and self.hand.state == "rit"
                         and self.session == "running"):
                     self.hand.set_rit(p.pid, random.random() < 0.6)
@@ -1109,10 +1219,16 @@ class Room:
                 raise HandError("跑马设置非法")
             self.settings.rit_mode = rit_mode
             self.settings.rit_enabled = rit_mode != "once"
+        turn_cfg = TIMING["turn"]
+        show_cfg = TIMING["show"]
         if turn_seconds:
-            self.settings.turn_seconds = max(10, min(180, int(turn_seconds)))
+            self.settings.turn_seconds = max(int(turn_cfg["min_turn_seconds"]),
+                                             min(int(turn_cfg["max_turn_seconds"]),
+                                                 int(turn_seconds)))
         if show_seconds:
-            self.settings.show_seconds = max(5, min(30, int(show_seconds)))
+            self.settings.show_seconds = max(int(show_cfg["min_show_seconds"]),
+                                             min(int(show_cfg["max_show_seconds"]),
+                                                 int(show_seconds)))
         beta_event("config", table=self.id, settings=self._settings_dict())
 
     def pause(self):
@@ -1142,6 +1258,8 @@ class Room:
                 await self._maybe_bot_turn()
             elif self.hand.state == "rit":
                 await self._maybe_bots_rit()
+                if self.hand is not None and self.hand.state == "rit":
+                    self._ensure_rit_timer()
             await self.broadcast()
 
     async def start_game(self):
@@ -1170,6 +1288,7 @@ class Room:
             raise HandError("请等待本手结束再结束游戏")
         self._cancel_auto()
         self._cancel_turn_timer()
+        self._cancel_rit_timer()
         for pid in list(self.disconnect_tasks):
             self._cancel_disconnect(pid)
         self.disconnect_away.clear()

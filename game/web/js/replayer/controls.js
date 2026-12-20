@@ -4,11 +4,33 @@ import { tt } from "../common/i18n.js";
 import { playSfx } from "../common/sfx.js";
 import { render } from "./render.js";
 import { rp } from "./state.js";
+import { tsec } from "../core/timing.js";
 
 export function stopPlay() {
   rp.playing = false;
-  if (rp.timer) { clearInterval(rp.timer); rp.timer = null; }
+  if (rp.timer) { clearTimeout(rp.timer); rp.timer = null; }
   $("#playBtn").textContent = tt("播放");
+}
+
+function frameDelay(frame) {
+  const d = frame && Number(frame.delay);
+  return d > 0 ? d : tsec("replayer", "step_ms", 850);
+}
+
+function scheduleNext() {
+  if (!rp.playing) return;
+  const next = rp.frames[rp.idx + 1];
+  if (!next) { stopPlay(); render(true); return; }
+  const wait = Math.max(30, frameDelay(next) / (rp.playSpeed || 1));
+  rp.timer = setTimeout(() => {
+    rp.timer = null;
+    if (!rp.playing) return;
+    if (rp.idx >= rp.frames.length - 1) { stopPlay(); render(true); return; }
+    rp.idx += 1;
+    render(false);
+    if (rp.idx >= rp.frames.length - 1) { stopPlay(); return; }
+    scheduleNext();
+  }, wait);
 }
 
 export function startPlay() {
@@ -18,11 +40,7 @@ export function startPlay() {
   render(true);
   if (rp.frames[rp.idx] && rp.frames[rp.idx].sound) playSfx(rp.frames[rp.idx].sound);
   $("#playBtn").textContent = tt("暂停");
-  rp.timer = setInterval(() => {
-    if (rp.idx >= rp.frames.length - 1) { stopPlay(); render(true); return; }
-    rp.idx += 1;
-    render(false);
-  }, 850 / rp.playSpeed);
+  scheduleNext();
 }
 
 export function go(delta) {

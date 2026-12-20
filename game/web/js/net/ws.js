@@ -3,6 +3,7 @@ import { $, toast } from "../core/dom.js";
 import { tt } from "../core/i18n.js";
 import { IN_GAME_PATH, BASE_PATH } from "../core/env.js";
 import { rt } from "../state/rt.js";
+import { setTiming, tsec } from "../core/timing.js";
 
 let reconnectTried = 0;
 const hooks = {
@@ -33,6 +34,7 @@ export function connect(name) {
       rt.LOBBY = d;
       if (!rt.inTable) hooks.onLobby();
     } else if (d.t === "state") {
+      if (d.timing) setTiming(d.timing);
       rt.STATE = d;
       rt.inTable = true;
       rt.pendingTable = null;
@@ -54,7 +56,7 @@ export function connect(name) {
       hooks.onNavigateLobby();
       toast("牌桌已结束,已回到主页");
     } else if (d.t === "notice") {
-      toast(tt(d.msg || ""), 2400);
+      toast(tt(d.msg || ""), tsec("feedback", "toast_default_ms", 2400));
     } else if (d.t === "error") {
       hooks.onActionError();
       toast(d.msg);
@@ -83,8 +85,8 @@ export function connect(name) {
         net.classList.remove("error");
         net.hidden = false;
       }
-      toast("连接已断开,重连中…", 1500);
-      setTimeout(() => connect(rt.NAME || ""), 1200);
+      toast("连接已断开,重连中…", tsec("feedback", "toast_short_ms", 1500));
+      setTimeout(() => connect(rt.NAME || ""), tsec("feedback", "ws_reconnect_delay_ms", 1200));
     } else {
       if (net) {
         net.textContent = tt("网络异常,点击刷新页面");

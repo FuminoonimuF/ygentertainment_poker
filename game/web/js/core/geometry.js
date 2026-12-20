@@ -33,20 +33,54 @@ const DESKTOP_SEAT_SLOTS = [
 ];
 const isDesktopTable = (w, h) => w >= 900 && w > h;
 
-/* 竖屏手机端(PokerNow 移动端布局)固定 10 个座位槽位百分比:
-   自己固定在下方居中,对手在左下,其余沿圆角桌布两侧/顶部排列 */
-const PORTRAIT_SEAT_SLOTS = [
-  { left: 49.5, top: 82.8 },   // 0 自己:下方居中
-  { left: 15.0, top: 74.5 },   // 1 左下
-  { left: 14.0, top: 55.0 },   // 2 左下侧
-  { left: 14.0, top: 32.0 },   // 3 左中
-  { left: 14.0, top: 15.0 },   // 4 左上侧
-  { left: 35.0, top: 8.5 },    // 5 上左
-  { left: 65.0, top: 8.5 },    // 6 上右
-  { left: 86.0, top: 15.0 },   // 7 右上侧
-  { left: 86.0, top: 32.0 },   // 8 右中
-  { left: 86.0, top: 55.0 },   // 9 右下侧
+/* 竖屏手机端(PokerNow 移动端布局):10 个环形槽位按屏幕顺时针排列
+   (自己下方居中 → 左侧由下往上 → 顶部 → 右侧由上往下);下注顺序与引擎座位号递增一致。 */
+const PORTRAIT_RING = [
+  { left: 49.5, top: 86.0 },   // 0 自己:下方居中
+  { left: 14.0, top: 76.0 },   // 1 左下
+  { left: 14.0, top: 62.0 },   // 2 左中下
+  { left: 14.0, top: 31.0 },   // 3 左中上
+  { left: 14.0, top: 16.0 },   // 4 左上
+  { left: 49.5, top: 5.5 },    // 5 顶部居中
+  { left: 86.0, top: 16.0 },   // 6 右上
+  { left: 86.0, top: 31.0 },   // 7 右中上
+  { left: 86.0, top: 62.0 },   // 8 右中下
+  { left: 86.0, top: 76.0 },   // 9 右下
 ];
+/* 按人数选槽:保持左右对称,并且顺时针依次递增;满 10 人时正好占满整圈。 */
+function portraitSlotsFor(n) {
+  const R = PORTRAIT_RING;
+  switch (n) {
+    case 0: return [];
+    case 1: return [R[0]];
+    case 2: return [R[0], R[5]];
+    case 3: return [R[0], R[2], R[8]];
+    case 4: return [R[0], { left: 14.0, top: 46.5 }, R[5], { left: 86.0, top: 46.5 }];
+    case 5: return [R[0], R[2], R[3], R[7], R[8]];
+    case 6: return [R[0], R[2], R[3], R[5], R[7], R[8]];
+    case 7: return [R[0], R[2], R[3], R[4], R[6], R[7], R[8]];
+    case 8: return [R[0], R[1], R[2], R[3], R[5], R[7], R[8], R[9]];
+    case 9: return [R[0], R[1], R[2], R[3], R[4], R[6], R[7], R[8], R[9]];
+    default: return R.slice();
+  }
+}
+/* 竖屏空座占位:从环形槽位里挑离已占座位最远的剩余槽位,避免重叠。 */
+function portraitEmptySlots(n, m) {
+  if (n <= 0) return PORTRAIT_RING.slice();
+  if (n >= PORTRAIT_RING.length) return [];
+  const used = portraitSlotsFor(n);
+  const candidates = PORTRAIT_RING.filter((p) => !used.includes(p));
+  const w = (m && m.w) || 390, h = (m && m.h) || 844;
+  const px = (p) => [p.left * w / 100, p.top * h / 100];
+  const usedPx = used.map(px);
+  const scored = candidates.map((c, i) => {
+    const [cx, cy] = px(c);
+    const d = Math.min(...usedPx.map(([ux, uy]) => Math.hypot(cx - ux, cy - uy)));
+    return { c, i, d };
+  });
+  scored.sort((a, b) => b.d - a.d || a.i - b.i);
+  return scored.slice(0, PORTRAIT_RING.length - n).map((x) => x.c);
+}
 const isPortraitTable = (w, h) => w < 900 && h >= w;
 
 /* 牌桌几何:牌面尺寸随 CSS 断点变化,这里实测一次并按舞台尺寸缓存。
@@ -140,7 +174,7 @@ let slotCache = { key: "", value: null };
 export function seatSlots() {
   const m = tableMetrics();
   if (isDesktopTable(m.w, m.h)) return DESKTOP_SEAT_SLOTS;
-  if (isPortraitTable(m.w, m.h)) return PORTRAIT_SEAT_SLOTS;
+  if (isPortraitTable(m.w, m.h)) return PORTRAIT_RING;
   const key = m.w + "x" + m.h;
   if (slotCache.key === key) return slotCache.value;
 
@@ -176,12 +210,24 @@ export function seatSlots() {
 }
 
 export function seatPositionsFor(ordered) {
-  const slots = seatSlots();
+  const list = (ordered || []).slice(0, SEAT_SLOT_COUNT);
+  const m = tableMetrics();
   const map = new Map();
-  (ordered || []).slice(0, SEAT_SLOT_COUNT).forEach((s, i) => {
-    map.set(s.seat, slots[i]);
-  });
+  if (isPortraitTable(m.w, m.h)) {
+    const slots = portraitSlotsFor(list.length);
+    list.forEach((s, i) => map.set(s.seat, slots[i] || PORTRAIT_RING[0]));
+    return map;
+  }
+  const slots = seatSlots();
+  list.forEach((s, i) => map.set(s.seat, slots[i]));
   return map;
+}
+
+/* 空座占位槽位(竖屏按人数避开已占座位;其他布局沿用固定槽位)。 */
+export function emptySeatSlots(n) {
+  const m = tableMetrics();
+  if (isPortraitTable(m.w, m.h)) return portraitEmptySlots(n, m);
+  return seatSlots().slice(n);
 }
 
 /* 下注筹码:每个槽位固定在铭牌靠内一侧(方向写死),

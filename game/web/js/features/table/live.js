@@ -4,6 +4,7 @@
 import { parseCard } from "../../core/cards.js";
 import { bestEv, bestScore, cmpEv, catLabel } from "../../core/evaluator.js";
 import { boardReveal, boardsRevealing } from "./board.js";
+import { tsec } from "../../core/timing.js";
 
 const FULL_DECK = [];
 for (let v = 2; v <= 14; v++) {
@@ -93,12 +94,16 @@ function clearBadges() {
 
 /* 胜率数字滚动:从当前显示值缓动到新值,翻牌时百分比平滑变化 */
 function rollBadge(b, next) {
-  if (b._shown === next) return;
+  if (b._shown === next) {
+    const want = next + "%";
+    if (b.textContent !== want) b.textContent = want;
+    return;
+  }
   if (b._raf) cancelAnimationFrame(b._raf);
   const from = b._shown == null ? next : b._shown;
   b._shown = from;
   const start = performance.now();
-  const dur = 380;
+  const dur = tsec("feedback", "equity_roll_ms", 380);
   const step = (now) => {
     const t = Math.min(1, (now - start) / dur);
     const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
@@ -130,6 +135,7 @@ function paintBadges(players, shares) {
       b = document.createElement("span");
       b.className = "eq-badge";
       b._shown = 0;   // 首次出现从 0 滚到当前胜率
+      b.textContent = "0%";
       // 挂在座位节点上,位于铭牌右上角(z-index 高于手牌/铭牌)
       seatEl.appendChild(b);
     }
@@ -233,7 +239,7 @@ function paintOwnType(st) {
     span.textContent = text;
     span.style.opacity = "1";
     span.style.transform = "translateY(0)";
-  }, 140);
+  }, tsec("feedback", "own_type_fade_ms", 140));
 }
 
 export function renderLive(st) {
@@ -246,10 +252,13 @@ export function renderLive(st) {
   }
   const reveal = boardsRevealing(st);
   if (!reveal) clearLiveTypes();
+  // 普通摊牌结果是确定的,不显示胜率;只有跑马(含只发一次)才实时计算胜率
+  const isRunout = !!(st.runout || (st.board2 && st.board2.length));
+  if (!isRunout) { clearBadges(); }
   const players = participantsOf(st);
   if (players.length < 2) { clearBadges(); return; }
   const rv = revealState(st);
-  if (rv.cards.length >= 3) {
+  if (isRunout && rv.cards.length >= 3) {
     paintBadges(players, sharesFor(st, players, rv.cards));
   }
   if (!reveal) return;

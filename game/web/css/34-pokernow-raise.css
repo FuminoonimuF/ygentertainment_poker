@@ -2,24 +2,21 @@
 .raise-hint { display: none !important; }
 #raiseWrap[hidden] { display: none !important; }
 
-#tableView.raising .pn-log-preview,
-#tableView.raising #historyBtn,
-#tableView.raising #ledgerBtn,
-#tableView.raising #chipBtn {
-  opacity: 0; visibility: hidden; pointer-events: none;
-}
 #tableView .actionbar.raising .wait { display: none; }
 
 /* ---------- 桌面横屏 ---------- */
 @media (min-width: 900px) and (orientation: landscape) {
   #tableView .actionbar.raising {
-    width: clamp(820px, 64vw, 1280px);
+    left: calc(var(--pn-edge) + max(min(35vw, 660px), 476px) + 14px);
+    right: var(--pn-edge);
+    width: auto;
+    max-width: 1280px;
     gap: 0;
   }
   #tableView .actionbar .raise-wrap {
     display: grid;
-    grid-template-columns: minmax(170px, 280px) minmax(320px, 1fr) auto;
-    gap: clamp(6px, .5vw, 10px);
+    grid-template-columns: minmax(120px, 240px) minmax(200px, 1fr) auto;
+    gap: clamp(4px, .4vw, 8px);
     align-items: stretch;
     width: 100%; height: clamp(120px, 15.6vh, 150px);
     padding: 0; background: transparent; border: 0; box-shadow: none;
@@ -27,7 +24,7 @@
   #tableView .actionbar .raise-bet-box {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 8px; padding: 10px 14px;
-    background: rgba(0,0,0,.20);
+    background: var(--ui-surface, #2b2d31);
     border: 1px solid var(--ui-border-strong); border-radius: 6px;
   }
   #tableView .raise-bet-label {
@@ -58,7 +55,7 @@
   #tableView .actionbar .raise-controls {
     display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
     padding: 10px;
-    background: rgba(0,0,0,.20);
+    background: var(--ui-surface, #2b2d31);
     border: 1px solid var(--ui-border-strong); border-radius: 6px;
   }
   #tableView .actionbar .raise-presets {
@@ -103,7 +100,7 @@
   #tableView .actionbar .raise-back,
   #tableView .actionbar .raise-confirm {
     position: relative;
-    width: clamp(96px, 7.8vw, 148px);
+    width: clamp(64px, 7.2vw, 148px);
     height: calc(100% - 18px); min-height: 0; padding: 0;
     display: flex; align-items: center; justify-content: center;
     border-radius: 6px; border: 1px solid transparent;
@@ -131,7 +128,10 @@
 /* ---------- 移动端竖屏 ---------- */
 @media (max-width: 899px) and (orientation: portrait) {
   #tableView .actionbar.raising {
-    left: 8px; right: 8px; bottom: 6px; width: auto;
+    left: 8px; right: 8px;
+    /* 抬到自己的手牌上方:不遮挡自己的底牌、铭牌筹码与左下角按钮 */
+    bottom: calc(14vh + 87px);
+    width: auto;
   }
   #tableView .actionbar .raise-wrap {
     display: grid;
@@ -146,7 +146,7 @@
     grid-area: bet;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 3px; padding: 4px 8px; height: clamp(52px, 7.2vh, 66px);
-    background: rgba(0,0,0,.20);
+    background: var(--ui-surface, #17212b);
     border: 1px solid var(--ui-border-strong); border-radius: 6px;
   }
   #tableView .raise-bet-label {

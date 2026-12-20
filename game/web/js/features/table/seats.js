@@ -6,9 +6,9 @@ import {
 import { escapeHtml, fmtChips } from "../../core/format.js";
 import { absFlask } from "../../core/env.js";
 import { tt } from "../../core/i18n.js";
-import { seatSlots, seatPositionsFor, viewerOrder } from "../../core/geometry.js";
+import { emptySeatSlots, seatPositionsFor, viewerOrder } from "../../core/geometry.js";
 import { rt } from "../../state/rt.js";
-import { boardsRevealing } from "./board.js";
+import { boardsRevealing, showHoldActive } from "./board.js";
 
 export const seatEls = new Map();
 let emptyEls = [];
@@ -59,6 +59,7 @@ function renderSeats(st) {
     el.style.top = pos.top + "%";
     el.classList.remove("empty");
     el.classList.toggle("upper", pos.top < 50);
+    el.classList.toggle("topmost", pos.top < 12);
     el.classList.toggle("actor", st.actor === s.pid);
     el.classList.toggle("folded", !!s.folded);
     el.classList.toggle("allin", !!s.all_in);
@@ -68,6 +69,8 @@ function renderSeats(st) {
       !!s.in_hand || !!(s.hole && s.hole.length));
     el.classList.toggle("winner", winPids.has(s.pid));
     el.classList.toggle("away", !!s.away);
+    // 手牌已翻开(明牌/Show/跑马摊牌)时用 faces-up 类,移动端把牌从铭牌后提起来
+    el.classList.toggle("faces-up", !!(s.hole && s.hole.length));
     el.classList.toggle("offline", !s.online);
     el.classList.toggle("has-pending", !!(pend && (pend.buyin || pend.buyout)));
     el.title = s.online ? "" : "离线";
@@ -78,8 +81,11 @@ function renderSeats(st) {
     const av = s.avatar ? `<img src="${absFlask(s.avatar)}">` :
       escapeHtml((s.name || "?").slice(0, 1).toUpperCase());
     // 弃牌后不清空底牌:自己仍看到自己的牌,其他人保留牌背,统一置灰
+    // 普通摊牌的 river_to_show 停留期间:对手底牌先用牌背,停留结束后再翻开
     const hole = s.hole && s.hole.length
-      ? `<div class="hole">${sortHole(s.hole).map((c) => cardHtml(c, true, false)).join("")}</div>`
+      ? (showHoldActive() && !s.is_me
+        ? `<div class="hole">${backCards(2, true)}</div>`
+        : `<div class="hole">${sortHole(s.hole).map((c) => cardHtml(c, true, false)).join("")}</div>`)
       : (s.in_hand ? `<div class="hole">${backCards(2, true)}</div>` : "");
     const types = typesMap.get(s.pid) || [];
     const multiRun = types.some((h) => h.run === 2);
@@ -145,9 +151,10 @@ function renderSeats(st) {
     if (!seen.has(seat)) { el.remove(); seatEls.delete(seat); }
   });
 
-  // 固定 10 槽:未坐人的槽位保留一个浅色「空座」占位
-  const slots = seatSlots();
-  for (let i = list.length; i < slots.length; i++) {
+  // 未坐人的槽位保留一个浅色「空座」占位(竖屏由几何模块按已占座位避让)
+  const emptySlots = emptySeatSlots(list.length);
+  for (let j = 0; j < emptySlots.length; j++) {
+    const i = list.length + j;
     let ph = emptyEls[i];
     if (!ph) {
       ph = document.createElement("div");
@@ -156,11 +163,15 @@ function renderSeats(st) {
       wrap.appendChild(ph);
       emptyEls[i] = ph;
     }
-    ph.style.left = slots[i].left + "%";
-    ph.style.top = slots[i].top + "%";
-    ph.classList.toggle("upper", slots[i].top < 50);
+    ph.style.left = emptySlots[j].left + "%";
+    ph.style.top = emptySlots[j].top + "%";
+    ph.classList.toggle("upper", emptySlots[j].top < 50);
   }
   for (let i = 0; i < Math.min(list.length, emptyEls.length); i++) {
+    const ph = emptyEls[i];
+    if (ph) { ph.remove(); emptyEls[i] = null; }
+  }
+  for (let i = list.length + emptySlots.length; i < emptyEls.length; i++) {
     const ph = emptyEls[i];
     if (ph) { ph.remove(); emptyEls[i] = null; }
   }
@@ -182,7 +193,7 @@ function renderShowGroup(st) {
   const remain = (st.show_remaining || 0) > 0 && showClock.until
     ? Math.max(0, (showClock.until - Date.now()) / 1000) : 0;
   const can = !!me && !me.away && st.hand_state === "idle" &&
-    remain > 0 &&
+    remain > 0 && !boardsRevealing(st) && !showHoldActive() &&
     (st.show_choices || []).length > 0 &&
     (me.hole || []).length > 0;
   showChoices = can ? (st.show_choices || []).slice() : [];

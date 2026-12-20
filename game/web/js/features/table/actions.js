@@ -5,6 +5,7 @@ import { fmtChips } from "../../core/format.js";
 import { rt } from "../../state/rt.js";
 import { send } from "../../net/ws.js";
 import { boardDealing } from "./board.js";
+import { tsec } from "../../core/timing.js";
 import { renderShowGroup } from "./seats.js";
 
 let raiseLimits = null;
@@ -53,11 +54,11 @@ function performAction(action, amount) {
   if (amount !== undefined) msg.amount = amount;
   if (!send(msg)) return false;
   // 防止移动端连点在状态回包前重复发送行动
-  actionLockUntil = Date.now() + 650;
+  actionLockUntil = Date.now() + tsec("feedback", "action_lock_ms", 650);
   const lock = actionLockUntil;
   setTimeout(() => {
     if (actionLockUntil === lock && rt.STATE) renderActions(rt.STATE);
-  }, 680);
+  }, tsec("feedback", "action_lock_refresh_ms", 680));
   return true;
 }
 
@@ -332,7 +333,16 @@ export function sendRaiseInput() {
     toast(`已按最大加注 ${fmtChips(n)}(全下)`);
   }
   setRaiseValue(n);
-  if (!performAction("raise_to", n)) return;
+  // 通过加注面板直接确认全下上限时不再弹二次确认框
+  const toAllIn = n >= raiseLimits.max;
+  if (toAllIn) allInBypass = true;
+  let ok = false;
+  try {
+    ok = performAction("raise_to", n);
+  } finally {
+    if (toAllIn) allInBypass = false;
+  }
+  if (!ok) return;
   closeRaisePanel();
 }
 export function cancelAllIn() {

@@ -4,6 +4,7 @@ import { tt } from "../../core/i18n.js";
 import { fmtChips } from "../../core/format.js";
 import { seatEls } from "./seats.js";
 import { boardsRevealing } from "./board.js";
+import { tsec } from "../../core/timing.js";
 
 let initTable = null;      // 首次进入牌桌只记录,不重放历史气泡
 let bubbleKey = "";
@@ -71,8 +72,9 @@ function renderBubble(st) {
   bubbleEl = el;
   bubbleTimer = setTimeout(() => {
     el.classList.add("out");
-    bubbleTimer = setTimeout(() => el.remove(), 200);
-  }, 950);
+    bubbleTimer = setTimeout(() => el.remove(),
+      tsec("feedback", "action_bubble_fade_ms", 200));
+  }, tsec("feedback", "action_bubble_ms", 950));
 }
 
 function winningsByPid(res) {

@@ -12,6 +12,7 @@ import { send } from "../../net/ws.js";
 import { seatEls } from "./seats.js";
 /* 资源前缀:经 Flask 访问时页面在 /game/,素材也要挂在 /game/ 下 */
 import { BASE_PATH } from "../../core/env.js";
+import { tsec } from "../../core/timing.js";
 const A = (rel) => BASE_PATH + rel;
 
 /* 与服务端 interactions.THROW_ITEMS 对应;真实列表以 state.throw_items 为准 */
@@ -24,7 +25,7 @@ const ITEMS = [
   { id: "cappuccino", icon: A("throw/cappuccino.svg"), name: "卡布奇诺" },
 ];
 const FALLBACK_ITEMS = ITEMS.map((i) => i.id);
-const COOLDOWN_MS = 1500;
+const cooldownMs = () => tsec("interaction", "throw_cooldown_seconds", 1.5) * 1000;
 
 let active = false;              // 选择栏是否展开
 let item = "tomato";             // 当前选中的道具
@@ -109,7 +110,7 @@ function renderBar(st) {
 }
 
 function syncCooldown() {
-  const left = Math.max(0, COOLDOWN_MS - (Date.now() - lastSentAt));
+  const left = Math.max(0, cooldownMs() - (Date.now() - lastSentAt));
   const btn = $("#throwBtn");
   document.querySelectorAll(".throw-item").forEach((b) => {
     b.classList.toggle("cooling", left > 0);
@@ -147,7 +148,7 @@ export function openThrow(opts) {
   $("#tableStage").classList.add("picking");
   renderBar(rt.STATE);
   loc($("#throwWrap"));
-  setTimeout(syncCooldown, COOLDOWN_MS + 30);
+  setTimeout(syncCooldown, cooldownMs() + tsec("interaction", "throw_cooldown_extra_ms", 30));
 }
 
 export function closeThrow() {
@@ -189,7 +190,7 @@ function throwTo(pid) {
   renderBadge(st);
   closeThrow();
   renderBadge(rt.STATE);
-  setTimeout(syncCooldown, COOLDOWN_MS + 30);
+  setTimeout(syncCooldown, cooldownMs() + tsec("interaction", "throw_cooldown_extra_ms", 30));
   return true;
 }
 
@@ -248,7 +249,9 @@ function playFlight(ev) {
   fly.style.setProperty("--dy", `${start.y - target.y}px`);
   fly.innerHTML = `<img src="${iconOf(ev.item)}" alt="" draggable="false">`;
   layer.appendChild(fly);
-  const dur = reduceMotion() ? 120 : 460;
+  const dur = reduceMotion()
+    ? tsec("interaction", "throw_flight_reduced_ms", 120)
+    : tsec("interaction", "throw_flight_ms", 460);
   setTimeout(() => {
     fly.remove();
     hit(ev, target);
@@ -267,7 +270,7 @@ function hit(ev, pos) {
     spl.style.top = pos.y + "px";
     spl.innerHTML = `<img src="${A("throw/splash-" + ev.item + ".svg")}" alt="" draggable="false">`;
     layer.appendChild(spl);
-    setTimeout(() => spl.remove(), 900);
+    setTimeout(() => spl.remove(), tsec("interaction", "throw_splash_remove_ms", 900));
   }
   const s = ((rt.STATE && rt.STATE.seats) || []).find((x) => x.pid === ev.to);
   const el = s && seatEls.get(s.seat);
@@ -275,7 +278,7 @@ function hit(ev, pos) {
     el.classList.remove("thrown");
     void el.offsetWidth;
     el.classList.add("thrown");
-    setTimeout(() => el.classList.remove("thrown"), 700);
+    setTimeout(() => el.classList.remove("thrown"), tsec("interaction", "throw_shake_ms", 700));
   }
 }
 
@@ -316,7 +319,7 @@ export function initThrow() {
     boxSelect(item);
     // 已锁定目标:点道具直接投出,不用再点一次玩家
     if (targetPid) { throwTo(targetPid); return; }
-    setTimeout(syncCooldown, COOLDOWN_MS + 30);
+    setTimeout(syncCooldown, cooldownMs() + tsec("interaction", "throw_cooldown_extra_ms", 30));
   });
   // 点舞台空白处收起(选择栏本身与座位不算空白)
   $("#tableStage").addEventListener("click", (e) => {

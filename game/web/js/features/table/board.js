@@ -3,19 +3,55 @@ import { $ } from "../../core/dom.js";
 import { cardHtml } from "../../core/cards.js";
 import { playSfx, isSfxReady } from "../../core/sfx.js";
 import { rt } from "../../state/rt.js";
+import { timing } from "../../core/timing.js";
 
 let ritCommonLen = 0;
 const boardView = { hand: "", shown: 0, board2Shown: 0, timer: null,
+  liveShown: 0, liveShown2: 0, finalizing: false, liveTimers: [],
   back1: -1, back2: -1, animIdx: -1, animIdx2: -1, ready: false };
 
-/* 跑马揭晓节奏(毫秒):翻转动画 0.4s 与 CSS .card.flip 保持一致 */
-const FLIP_MS = 400;
-const START_WAIT = 2000;      // 商量好发几次后先等 2s 再开始发牌
-const FLOP_STAGGER = 300;     // 三张 flop 在 1s 内发完(0/0.3/0.6s,末张 1.0s 翻完)
-const FLOP_WINDOW = FLIP_MS + 2 * FLOP_STAGGER; // 1s:末张 0.6s 开始翻转,0.4s 翻完
-const WAIT_BEFORE_BACK = 3000; // 翻牌后等待 3s 再显示下一街牌背
-const BACK_HOLD = 1000;        // 牌背显示 1s 后翻转
-const RUN_GAP = 3000;          // 发两次时两轮之间间隔 3s
+function clearLiveTimers() {
+  (boardView.liveTimers || []).forEach((id) => clearTimeout(id));
+  boardView.liveTimers = [];
+}
+
+/* 普通(非跑马)河牌摊牌:先隐藏结果/对手底牌 river_to_show_ms 再亮牌 */
+let showHold = { key: "", until: 0, timer: null };
+
+export function showHoldActive() {
+  return showHold.until > performance.now();
+}
+
+function maybeStartShowHold(st) {
+  if (!st || st.hand_state !== "idle" || !st.result) return;
+  const res = st.result;
+  const isNormalShowdown = !!res.showdown && !st.runout && !st.two_runs &&
+    !(st.board2 && st.board2.length);
+  if (!isNormalShowdown) return;
+  const ms = Number((timing().show || {}).river_to_show_ms) || 0;
+  if (ms <= 0) return;
+  const key = res.hand_id || st.hand_id || "";
+  if (showHold.key === key) return;
+  showHold.key = key;
+  showHold.until = performance.now() + ms;
+  if (showHold.timer) clearTimeout(showHold.timer);
+  const handKey = boardView.hand;
+  showHold.timer = setTimeout(() => {
+    showHold.timer = null;
+    showHold.until = 0;
+    if (rt.STATE && (rt.STATE.hand_id || "") === handKey) onUpdate();
+  }, ms);
+}
+
+/* 发牌/跑马时长全部来自 core/timing.js(即 game/web/timing.json) */
+function normalDealDelay(shown, target) {
+  const d = timing().deal || {};
+  if (shown === 0 && target >= 3) return Number(d.flop_first_delay_ms) || 1000;
+  if (shown > 0 && shown < 3 && target >= 3) return Number(d.flop_card_interval_ms) || 300;
+  if (shown === 3 && target >= 4) return Number(d.turn_reveal_delay_ms) || 1000;
+  if (shown === 4 && target >= 5) return Number(d.river_reveal_delay_ms) || 1000;
+  return Number(d.street_wait_ms) || 1000;
+}
 let onUpdate = () => {};
 let onReveal = () => {};
 
@@ -25,10 +61,13 @@ export function initBoard(fn, revealFn) {
 }
 
 export function boardReveal() {
-  return { shown: boardView.shown, board2Shown: boardView.board2Shown };
+  // 牌型/胜率只按“翻转动画已经完成”的牌计算,不提前使用刚开始翻转的牌
+  return { shown: boardView.liveShown, board2Shown: boardView.liveShown2 };
 }
 
 function boardsRevealing(st) {
+  if (showHoldActive()) return true;
+  if (boardView.finalizing) return true;
   if (boardView.back1 >= 0 || boardView.back2 >= 0) return true;
   if (boardView.shown < (st.board || []).length) return true;
   if (!(st.board2 && st.board2.length)) return false;
@@ -36,6 +75,7 @@ function boardsRevealing(st) {
 }
 
 function renderBoard(st) {
+  maybeStartShowHold(st);
   const handKey = st.hand_id || "";
   const target = (st.board || []).length;
   const target2 = (st.board2 || []).length;
@@ -47,11 +87,18 @@ function renderBoard(st) {
     boardView.hand = handKey;
     boardView.shown = target;
     boardView.board2Shown = target2;
+    boardView.liveShown = target;
+    boardView.liveShown2 = target2;
+    boardView.finalizing = false;
   } else if (handKey !== boardView.hand) {
     if (boardView.timer) { clearTimeout(boardView.timer); boardView.timer = null; }
+    clearLiveTimers();
+    boardView.finalizing = false;
     boardView.hand = handKey;
     boardView.shown = 0;
     boardView.board2Shown = 0;
+    boardView.liveShown = 0;
+    boardView.liveShown2 = 0;
     boardView.back1 = -1;
     boardView.back2 = -1;
     boardView.animIdx = -1;
@@ -63,9 +110,14 @@ function renderBoard(st) {
   }
   if (target < boardView.shown) boardView.shown = target;
   if (target2 < boardView.board2Shown) boardView.board2Shown = target2;
+  if (target < boardView.liveShown) boardView.liveShown = target;
+  if (target2 < boardView.liveShown2) boardView.liveShown2 = target2;
   // 第二轮公共牌在开跑时静态显示,只让新增牌逐张出现
   if (target2 && boardView.board2Shown < common) {
     boardView.board2Shown = common;
+  }
+  if (target2 && boardView.liveShown2 < common) {
+    boardView.liveShown2 = common;
   }
   // 跑马确认阶段:上一街(如刚发的 flop)若还在逐张翻牌动画中,立即补齐显示并
   // 取消剩余的普通发牌定时器,避免确认条出现后仍有牌在“继续发”的观感
@@ -75,6 +127,8 @@ function renderBoard(st) {
       boardView.timer = null;
     }
     boardView.shown = target;
+    boardView.liveShown = target;
+    boardView.liveShown2 = boardView.board2Shown;
     boardView.animIdx = -1;
   }
   // 跑马/全下发完剩余公共牌:发一次与发两次都走同一套揭晓节奏
@@ -96,7 +150,8 @@ function renderBoard(st) {
         playSfx("deal", 0, 0.5);
         try { drawBoard(cur); } finally {
           if (boardView.shown < t) {
-            boardView.timer = setTimeout(step, 300);
+            boardView.timer = setTimeout(step,
+              normalDealDelay(boardView.shown, t));
           } else {
             // 发完最后一张重绘一次,否则操作条始终停留在「发牌中…」的禁用态
             onUpdate();
@@ -104,8 +159,8 @@ function renderBoard(st) {
         }
       }
     };
-    // 一条街下注筹码达成一致后先停 1s 再开始发下一街
-    boardView.timer = setTimeout(step, 1000);
+    // 一条街下注筹码达成一致后先按配置等待,再开始发下一街
+    boardView.timer = setTimeout(step, normalDealDelay(boardView.shown, target));
   }
   drawBoard(st);
   $("#boardNote").textContent = "";
@@ -122,6 +177,17 @@ function scheduleRunout() {
   if (boardView.timer) return;
   const st = rt.STATE;
   if (!st) return;
+  boardView.finalizing = true;
+  const dCfg = timing().deal || {};
+  const rCfg = timing().rit || {};
+  const FLIP_MS = Number(dCfg.flip_duration_ms) || 400;
+  const START_WAIT = Number(rCfg.start_wait_ms) || 2000;
+  const FLOP_STAGGER = Number(rCfg.flop_stagger_ms) || 300;
+  const FLOP_WINDOW = FLIP_MS + 2 * FLOP_STAGGER;
+  const WAIT_BEFORE_BACK = Number(rCfg.back_wait_ms) || 3000;
+  const BACK_HOLD = Number(rCfg.back_hold_ms) || 1000;
+  const RUN_GAP = Number(rCfg.run_gap_ms) || 3000;
+  const RIVER_TO_SHOW_MS = Number(rCfg.river_to_show_ms) || FLIP_MS;
   const target1 = (st.board || []).length;
   const target2 = (st.board2 || []).length;
   const common = target2
@@ -201,6 +267,21 @@ function scheduleRunout() {
         boardView.animIdx2 = ev.idx;
       }
       playSfx("deal", 0, 0.52);
+      // 等这张牌翻转动画完成后再更新实时胜率与牌型
+      const flipMs = Number((timing().deal || {}).flip_duration_ms) || 400;
+      const handKey = boardView.hand;
+      const liveId = setTimeout(() => {
+        boardView.liveTimers = boardView.liveTimers.filter((id) => id !== liveId);
+        const now = rt.STATE;
+        if (!now || (now.hand_id || "") !== handKey) return;
+        if (ev.which === 1) {
+          boardView.liveShown = Math.max(boardView.liveShown, ev.idx + 1);
+        } else {
+          boardView.liveShown2 = Math.max(boardView.liveShown2, ev.idx + 1);
+        }
+        onReveal();
+      }, flipMs);
+      boardView.liveTimers.push(liveId);
     }
     drawBoard(cur);
   };
@@ -217,8 +298,8 @@ function scheduleRunout() {
     if (idx < events.length) {
       boardView.timer = setTimeout(step, Math.max(0, events[idx].at - ev.at));
     } else {
-      // 最后一张翻转动画播完(0.4s)再重绘结算态,避免翻牌动画被立即打断
-      boardView.timer = setTimeout(finishRunout, FLIP_MS);
+      // 河牌翻完后等待配置的 river_to_show_ms 再重绘结算态
+      boardView.timer = setTimeout(finishRunout, RIVER_TO_SHOW_MS);
     }
   };
   boardView.timer = setTimeout(step, events[0].at);
@@ -227,10 +308,14 @@ function scheduleRunout() {
 /* 揭晓结束:补齐显示张数并恢复操作条/结算展示 */
 function finishRunout() {
   if (boardView.timer) { clearTimeout(boardView.timer); boardView.timer = null; }
+  clearLiveTimers();
   const cur = rt.STATE;
   if (!cur || (cur.hand_id || "") !== boardView.hand) return;
+  boardView.finalizing = false;
   boardView.shown = (cur.board || []).length;
   boardView.board2Shown = (cur.board2 || []).length;
+  boardView.liveShown = boardView.shown;
+  boardView.liveShown2 = boardView.board2Shown;
   boardView.back1 = -1;
   boardView.back2 = -1;
   boardView.animIdx = -1;

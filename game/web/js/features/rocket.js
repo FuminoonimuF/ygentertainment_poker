@@ -6,13 +6,14 @@ import { $ } from "../core/dom.js";
 import { tt, loc } from "../core/i18n.js";
 import { playSfx } from "../core/sfx.js";
 import { BASE_PATH } from "../core/env.js";
+import { tsec } from "../core/timing.js";
 /* 资源前缀:经 Flask 访问时挂在 /game/ 下 */
 const A = (rel) => BASE_PATH + rel;
 
 let played = new Set();      // 已放过的 hand_id,避免刷新/重连重复放
 let lastShow = 0;
-const MIN_GAP_MS = 5000;     // 同一客户端连续两发之间至少 5 秒
-const SHOW_MS = 5200;        // 特效总时长:升空 4.4s + 收尾
+const minGapMs = () => tsec("interaction", "rocket_min_gap_ms", 5000);
+const showMs = () => tsec("interaction", "rocket_show_ms", 5200);
 
 function reduceMotion() {
   return !!(window.matchMedia &&
@@ -45,7 +46,7 @@ export function playRocket(ev) {
   if (!ev) return;
   const key = String(ev.hand_id || ev.ts || "");
   if (key && played.has(key)) return;
-  if (Date.now() - lastShow < MIN_GAP_MS) return;
+  if (Date.now() - lastShow < minGapMs()) return;
   played.add(key);
   if (played.size > 100) played = new Set(Array.from(played).slice(-50));
   lastShow = Date.now();
@@ -83,7 +84,7 @@ export function playRocket(ev) {
     void stage.offsetWidth;
     stage.classList.add("rocket-shake");
   }
-  const life = slow ? 2200 : SHOW_MS;
+  const life = slow ? tsec("interaction", "rocket_show_reduced_ms", 2200) : showMs();
   clearTimeout(layer._t);
   layer._t = setTimeout(() => {
     layer.classList.add("out");
@@ -93,7 +94,7 @@ export function playRocket(ev) {
       layer.hidden = true;
       layer.innerHTML = "";
       if (stage) stage.classList.remove("rocket-shake");
-    }, 420);
+    }, tsec("interaction", "rocket_fade_ms", 420));
   }, life);
 }
 

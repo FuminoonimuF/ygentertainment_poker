@@ -1,5 +1,6 @@
 /* DOM 小工具:查询、toast、复制。 */
 import { tt } from "./i18n.js";
+import { tsec } from "./timing.js";
 
 export const $ = (s) => document.querySelector(s);
 
@@ -8,7 +9,7 @@ export function toast(msg, ms) {
   t.textContent = tt(msg);
   t.hidden = false;
   clearTimeout(t._h);
-  t._h = setTimeout(() => (t.hidden = true), ms || 2400);
+  t._h = setTimeout(() => (t.hidden = true), ms || tsec("feedback", "toast_default_ms", 2400));
 }
 
 export async function copyText(text, message) {

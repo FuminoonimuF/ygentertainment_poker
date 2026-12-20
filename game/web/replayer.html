@@ -34,16 +34,31 @@ try{var t=localStorage.getItem("ygepn_ui_theme");if(t==="kanban")t="kanban-light
   </div>
 
   <div class="rp-pane" id="replayPane">
-  <div class="table-stage rp-stage" id="tableStage">
-    <div class="felt">
-      <div class="felt-cloth" id="feltCloth"></div>
-      <div class="pot" id="rpPot"></div>
-      <div class="board" id="rpBoard"></div>
-      <div class="board-note" id="rpNote"></div>
-      <div class="result" id="rpResult" hidden></div>
+  <div class="rp-tablewrap">
+  <div class="rp-tableview" id="tableView">
+    <div class="table-controls">
+      <div class="table-meta">
+        <span class="pn-owner" id="tableOwner"></span>
+        <span class="pn-blinds" id="tableBlinds"></span>
+      </div>
     </div>
-    <div class="bets" id="rpBets"></div>
-    <div class="seats" id="rpSeats"></div>
+    <div class="table-stage" id="tableStage">
+      <div class="felt">
+        <div class="felt-cloth" id="feltCloth"></div>
+        <div class="felt-inner">
+          <div class="pot-wrap" id="potWrap" hidden>
+            <div class="pot" id="potLabel"></div>
+            <span class="pot-total" id="potTotal" hidden></span>
+          </div>
+          <div class="board" id="board"></div>
+          <div class="board-note" id="boardNote"></div>
+          <div class="result" id="rpResult" hidden></div>
+        </div>
+      </div>
+      <div class="bets" id="bets"></div>
+      <div class="seats" id="seats"></div>
+    </div>
+  </div>
   </div>
 
   <div class="rp-log" id="rpLog"></div>
