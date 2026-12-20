@@ -1,0 +1,47 @@
+/* 回放牌桌:容器内嵌实时牌桌 #tableView 样式;按回放可用舞台高度缩放桌布。 */
+.rp-tableview#tableView {
+  position: relative; width: 100%; height: 100%; min-height: 0;
+  overflow: hidden;
+}
+#tableView.rp-tableview .table-stage { overflow: hidden; }
+
+@media (min-width: 900px) and (orientation: landscape) {
+  #tableView.rp-tableview .felt {
+    width: 76%; height: 82%; max-width: none; max-height: none;
+  }
+}
+@media (max-width: 899px) and (orientation: portrait) {
+  #tableView.rp-tableview .felt {
+    width: 86%; height: 84%; max-width: none; max-height: none; top: 46.5%;
+  }
+}
+#tableView.rp-tableview .result {
+  position: absolute; left: 50%; top: 64%; transform: translateX(-50%);
+  z-index: 6; margin: 0; max-width: 88%; white-space: normal;
+}
+@media (max-width: 899px) and (orientation: portrait) {
+  #tableView.rp-tableview .result { top: 66%; font-size: 10.5px; padding: 2px 9px; }
+}
+
+/* 手机横屏(高度很矮):压缩回放控制条,把高度让给牌桌,避免座位重叠 */
+@media (orientation: landscape) and (max-height: 520px) {
+  .rp-app { position: relative; }
+  .rp-top { height: 34px; min-height: 34px; padding: 0 8px; }
+  .rp-tabs {
+    position: absolute; left: 50%; top: 2px; transform: translateX(-50%);
+    z-index: 40; background: transparent; border: 0; padding: 0;
+  }
+  .rp-tab { font-size: 10.5px; padding: 4px 10px; }
+  .rp-log { min-height: 20px; padding: 1px 10px; font-size: 10px; }
+  .rp-controls {
+    flex-direction: row; align-items: center; gap: 8px;
+    padding: 4px 8px calc(5px + env(safe-area-inset-bottom));
+  }
+  .rp-progress { flex: 1 1 auto; min-width: 120px; gap: 6px; }
+  .rp-progress input[type=range] { height: 14px; }
+  #rpStep { font-size: 9px; min-width: 38px; }
+  .rp-buttons { flex: 0 0 auto; gap: 4px; }
+  .rp-buttons .btn { min-height: 28px; padding: 4px 8px; font-size: 10.5px; flex: 0 0 auto; }
+  .rp-speed select { width: 44px; height: 28px; font-size: 10px; }
+  #tableView.rp-tableview .felt { width: 94%; height: 84%; border-radius: 24px; }
+}

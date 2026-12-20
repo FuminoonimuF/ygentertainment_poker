@@ -1,18 +1,19 @@
-/* 底池火箭庆祝:底池严格大于 10000 时,服务端每手广播一次 {t:"rocket"}。
-   火箭从画面左下升到右上,带烟雾与「底池突破 10,000!」提示;
+/* 底池火箭庆祝:底池严格大于 20000 时,服务端每手广播一次 {t:"rocket"}。
+   火箭从画面左下升到右上,带烟雾与「底池突破 20,000!」提示;
    特效层 pointer-events: none,不挡点击;支持 prefers-reduced-motion。
 */
 import { $ } from "../core/dom.js";
 import { tt, loc } from "../core/i18n.js";
 import { playSfx } from "../core/sfx.js";
 import { BASE_PATH } from "../core/env.js";
+import { tsec } from "../core/timing.js";
 /* 资源前缀:经 Flask 访问时挂在 /game/ 下 */
 const A = (rel) => BASE_PATH + rel;
 
 let played = new Set();      // 已放过的 hand_id,避免刷新/重连重复放
 let lastShow = 0;
-const MIN_GAP_MS = 5000;     // 同一客户端连续两发之间至少 5 秒
-const SHOW_MS = 5200;        // 特效总时长:升空 4.4s + 收尾
+const minGapMs = () => tsec("interaction", "rocket_min_gap_ms", 5000);
+const showMs = () => tsec("interaction", "rocket_show_ms", 5200);
 
 function reduceMotion() {
   return !!(window.matchMedia &&
@@ -24,7 +25,7 @@ function fmtPot(pot) {
 }
 
 function caption(ev) {
-  // 文案按规则阈值展示(规则为「底池突破 10,000!」);实际底池放在 data-pot 上备查
+  // 文案按规则阈值展示(交接要求「底池突破 20,000!」);实际底池放在 data-pot 上备查
   const limit = Number(ev.threshold || 10000);
   return tt(`底池突破 ${fmtPot(limit)}!`);
 }
@@ -45,7 +46,7 @@ export function playRocket(ev) {
   if (!ev) return;
   const key = String(ev.hand_id || ev.ts || "");
   if (key && played.has(key)) return;
-  if (Date.now() - lastShow < MIN_GAP_MS) return;
+  if (Date.now() - lastShow < minGapMs()) return;
   played.add(key);
   if (played.size > 100) played = new Set(Array.from(played).slice(-50));
   lastShow = Date.now();
@@ -68,7 +69,7 @@ export function playRocket(ev) {
   layer.appendChild(rocket);
   smoke(layer, slow ? 5 : 22);
 
-  // 飞行距离按牌桌实际尺寸算:竖屏时 vh 远大于牌桌高度,用固定 vh 会飞出画面
+  // 飞行距离按牌桌实际尺寸计算:竖屏用 vh 会飞出画面
   const stageEl = $("#tableStage");
   if (stageEl) {
     const sr = stageEl.getBoundingClientRect();
@@ -91,7 +92,7 @@ export function playRocket(ev) {
     void stage.offsetWidth;
     stage.classList.add("rocket-shake");
   }
-  const life = slow ? 2200 : SHOW_MS;
+  const life = slow ? tsec("interaction", "rocket_show_reduced_ms", 2200) : showMs();
   clearTimeout(layer._t);
   layer._t = setTimeout(() => {
     layer.classList.add("out");
@@ -101,7 +102,7 @@ export function playRocket(ev) {
       layer.hidden = true;
       layer.innerHTML = "";
       if (stage) stage.classList.remove("rocket-shake");
-    }, 420);
+    }, tsec("interaction", "rocket_fade_ms", 420));
   }, life);
 }
 

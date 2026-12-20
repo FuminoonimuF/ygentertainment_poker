@@ -5,6 +5,7 @@ import { fmtChips } from "../../core/format.js";
 import { rt } from "../../state/rt.js";
 import { send } from "../../net/ws.js";
 import { boardDealing } from "./board.js";
+import { tsec } from "../../core/timing.js";
 import { renderShowGroup } from "./seats.js";
 
 let raiseLimits = null;
@@ -53,11 +54,11 @@ function performAction(action, amount) {
   if (amount !== undefined) msg.amount = amount;
   if (!send(msg)) return false;
   // 防止移动端连点在状态回包前重复发送行动
-  actionLockUntil = Date.now() + 650;
+  actionLockUntil = Date.now() + tsec("feedback", "action_lock_ms", 650);
   const lock = actionLockUntil;
   setTimeout(() => {
     if (actionLockUntil === lock && rt.STATE) renderActions(rt.STATE);
-  }, 680);
+  }, tsec("feedback", "action_lock_refresh_ms", 680));
   return true;
 }
 
@@ -74,15 +75,27 @@ function controlIcon(kind) {
   return svg('<path d="M7 5l12 7-12 7z"/>');
 }
 
+function streetHasBet(st) {
+  return !!(st && (st.seats || []).some((s) => Number(s.bet) > 0));
+}
+
+function betRaiseLabel(st) {
+  return tt(streetHasBet(st) ? "加注" : "下注");
+}
+
 function setRaiseValue(value) {
   if (!raiseLimits) return;
   const n = Math.max(raiseLimits.min, Math.min(raiseLimits.max,
     Math.round(Number(value) || raiseLimits.min)));
   $("#raiseSlider").value = n;
   $("#raiseInput").value = n;
+  const bb = Number(rt.STATE && rt.STATE.settings && rt.STATE.settings.bb) || 1;
+  const bbVal = n / bb;
+  const bbText = (Number.isInteger(bbVal) ? bbVal : Number(bbVal.toFixed(2))) + "BB";
+  const bbEl = $("#raiseBB");
+  if (bbEl) bbEl.textContent = bbText;
   $("#raiseHint").textContent =
-    `加注至 ${fmtChips(n)} · 最小 ${fmtChips(raiseLimits.min)} · ` +
-    `最大 ${fmtChips(raiseLimits.max)}(全下)`;
+    `${betRaiseLabel(rt.STATE)} ${fmtChips(n)}`;
   loc($("#raiseWrap"));
   loc($("#raiseHint"));
 }
@@ -97,6 +110,10 @@ function openRaisePanel(st) {
   $("#raiseWrap").hidden = false;
   $("#raiseHint").hidden = false;
   $("#actionBar").classList.add("raising");
+  const tv = $("#tableView");
+  if (tv) tv.classList.add("raising");
+  const confirmBtn = $("#raiseConfirm");
+  if (confirmBtn) confirmBtn.textContent = betRaiseLabel(st);
   setRaiseValue(raiseLimits.min);
 }
 
@@ -104,6 +121,8 @@ function closeRaisePanel() {
   $("#raiseWrap").hidden = true;
   $("#raiseHint").hidden = true;
   $("#actionBar").classList.remove("raising");
+  const tv = $("#tableView");
+  if (tv) tv.classList.remove("raising");
 }
 
 function potRaiseValue(fraction) {
@@ -159,6 +178,7 @@ function renderActions(st) {
   const bFold = $("#actFold"), bCheck = $("#actCheck"),
     bCall = $("#actCall"), bRaise = $("#actRaise");
   [bFold, bCheck, bCall, bRaise].forEach((b) => (b.disabled = true));
+  bRaise.textContent = betRaiseLabel(st);
   closeRaisePanel();
   $("#waitLabel").textContent = "";
   let preSent = false, preFailed = false;
@@ -183,6 +203,7 @@ function renderActions(st) {
       bCall.disabled = !legal.call;
       bCall.textContent = legal.call ? `跟注 ${fmtChips(legal.call)}` : "跟注";
       bRaise.disabled = !legal.raise;
+      bRaise.textContent = betRaiseLabel(st);
       if (legal.raise) {
         bRaise.onclick = () => openRaisePanel(st);
       }
@@ -194,6 +215,7 @@ function renderActions(st) {
     bCheck.disabled = false;
     bCall.disabled = false;
     bRaise.disabled = true;
+    bRaise.textContent = betRaiseLabel(st);
     bCheck.textContent = tt("过牌");
     bCall.textContent = tt("跟注");
   }
@@ -311,7 +333,16 @@ export function sendRaiseInput() {
     toast(`已按最大加注 ${fmtChips(n)}(全下)`);
   }
   setRaiseValue(n);
-  if (!performAction("raise_to", n)) return;
+  // 通过加注面板直接确认全下上限时不再弹二次确认框
+  const toAllIn = n >= raiseLimits.max;
+  if (toAllIn) allInBypass = true;
+  let ok = false;
+  try {
+    ok = performAction("raise_to", n);
+  } finally {
+    if (toAllIn) allInBypass = false;
+  }
+  if (!ok) return;
   closeRaisePanel();
 }
 export function cancelAllIn() {

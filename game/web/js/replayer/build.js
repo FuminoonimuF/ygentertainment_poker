@@ -2,9 +2,20 @@
 import { $ } from "../core/dom.js";
 import { cardText, fmt, parseCards } from "../common/cards.js";
 import { tt } from "../common/i18n.js";
+import { timing } from "../core/timing.js";
 import { render } from "./render.js";
 import { applyTab, renderTextLog } from "./textlog.js";
 import { rp } from "./state.js";
+
+/* 与实时牌桌 board.js 完全一致的普通发牌节奏(读取 timing.json) */
+function normalDealDelay(shown, target) {
+  const d = timing().deal || {};
+  if (shown === 0 && target >= 3) return Number(d.flop_first_delay_ms) || 1000;
+  if (shown > 0 && shown < 3 && target >= 3) return Number(d.flop_card_interval_ms) || 300;
+  if (shown === 3 && target >= 4) return Number(d.turn_reveal_delay_ms) || 1000;
+  if (shown === 4 && target >= 5) return Number(d.river_reveal_delay_ms) || 1000;
+  return Number(d.street_wait_ms) || 1000;
+}
 
 export function build(record) {
   rp.REC = record;
@@ -58,6 +69,9 @@ export function build(record) {
       winners: (opts.winners || []).slice(),
       resultText: opts.resultText || "",
       sound: opts.sound || null,
+      delay: opts.delay,
+      flip: opts.flip !== undefined ? opts.flip : -1,
+      flip2: opts.flip2 !== undefined ? opts.flip2 : -1,
       players: players.map((p) => Object.assign({}, p, { hole: p.hole.slice() })),
     });
   }
@@ -98,8 +112,10 @@ export function build(record) {
       street = a.street || street;
       /* 一张一张翻开,每张一个落牌音效 */
       for (let i = prevLen; i < board.length; i++) {
+        const cardStreet = i < 3 ? "flop" : (i === 3 ? "turn" : "river");
         snapshot(cardText(board[i]), {
           sound: "deal", board: board.slice(0, i + 1),
+          delay: normalDealDelay(i, board.length), flip: i, street: cardStreet,
         });
       }
       continue;
@@ -109,7 +125,7 @@ export function build(record) {
       board2 = parseCards(a.board2);
       for (let i = prev2; i < board2.length; i++) {
         snapshot(`跑马第二轮 ${cardText(board2[i])}`, {
-          sound: "deal", board2: board2.slice(0, i + 1),
+          sound: "deal", board2: board2.slice(0, i + 1), flip2: i,
         });
       }
       continue;

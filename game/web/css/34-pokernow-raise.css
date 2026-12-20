@@ -1,0 +1,222 @@
+/* PokerNow 风格下注/加注面板 — 参考 game/pokernow_ui/raise.png 与 mobile_bet_or_raise.png */
+.raise-hint { display: none !important; }
+#raiseWrap[hidden] { display: none !important; }
+
+#tableView .actionbar.raising .wait { display: none; }
+
+/* ---------- 桌面横屏 ---------- */
+@media (min-width: 900px) and (orientation: landscape) {
+  #tableView .actionbar.raising {
+    left: calc(var(--pn-edge) + max(min(35vw, 660px), 476px) + 14px);
+    right: var(--pn-edge);
+    width: auto;
+    max-width: 1280px;
+    gap: 0;
+  }
+  #tableView .actionbar .raise-wrap {
+    display: grid;
+    grid-template-columns: minmax(120px, 240px) minmax(200px, 1fr) auto;
+    gap: clamp(4px, .4vw, 8px);
+    align-items: stretch;
+    width: 100%; height: clamp(120px, 15.6vh, 150px);
+    padding: 0; background: transparent; border: 0; box-shadow: none;
+  }
+  #tableView .actionbar .raise-bet-box {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 8px; padding: 10px 14px;
+    background: var(--ui-surface, #2b2d31);
+    border: 1px solid var(--ui-border-strong); border-radius: 6px;
+  }
+  #tableView .raise-bet-label {
+    color: var(--ui-muted); font-size: clamp(13px, 1vw, 17px); font-weight: 500;
+    line-height: 1.2;
+  }
+  #tableView .actionbar .raise-bet-field {
+    position: relative; width: 100%; flex: 1; display: flex; align-items: stretch;
+  }
+  #tableView .actionbar .raise-input {
+    width: 100%; height: 100%; min-height: 56px; padding: 4px 30px 4px 8px;
+    background: var(--ui-good); border: 1px solid var(--ui-good);
+    border-radius: 4px; color: #fff;
+    font-size: clamp(28px, 2.4vw, 40px); font-weight: 800; line-height: 1;
+    text-align: center; outline: none;
+    -moz-appearance: textfield; appearance: textfield;
+  }
+  #tableView .actionbar .raise-input:focus {
+    border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.35);
+  }
+  #tableView .actionbar .raise-input::-webkit-outer-spin-button,
+  #tableView .actionbar .raise-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  #tableView .raise-bb {
+    position: absolute; right: 6px; top: 5px;
+    color: #e9f5c8; font-size: 11px; font-weight: 700; line-height: 1.2;
+    pointer-events: none;
+  }
+  #tableView .actionbar .raise-controls {
+    display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+    padding: 10px;
+    background: var(--ui-surface, #2b2d31);
+    border: 1px solid var(--ui-border-strong); border-radius: 6px;
+  }
+  #tableView .actionbar .raise-presets {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px;
+  }
+  #tableView .actionbar .raise-preset,
+  #tableView .actionbar .raise-allin {
+    min-height: clamp(38px, 5.2vh, 48px); padding: 4px 6px;
+    border-radius: 4px;
+    background: rgba(0,0,0,.28);
+    border: 1px solid var(--ui-border-strong);
+    color: var(--ui-text);
+    font-size: clamp(11px, .82vw, 14px); font-weight: 700;
+    text-transform: uppercase; white-space: nowrap; box-shadow: none;
+  }
+  #tableView .actionbar .raise-preset:hover,
+  #tableView .actionbar .raise-allin:hover {
+    background: var(--ui-ghost-hover); border-color: var(--ui-border-strong);
+  }
+  #tableView .actionbar .raise-allin { color: var(--ui-text); background: rgba(0,0,0,.28); }
+  #tableView .actionbar .raise-slider-row {
+    display: flex; align-items: center; gap: 8px; flex-wrap: nowrap;
+    height: clamp(38px, 5.2vh, 48px); padding: 4px 6px;
+    background: rgba(255,255,255,.04);
+    border: 1px solid rgba(255,255,255,.10); border-radius: 4px;
+  }
+  #tableView .actionbar .raise-step {
+    flex: 0 0 auto; width: clamp(26px, 2.2vw, 34px); height: 100%;
+    background: transparent; border: 0; padding: 0;
+    color: #fff; font-size: clamp(20px, 1.7vw, 26px); font-weight: 700;
+    line-height: 1; cursor: pointer; border-radius: 4px;
+  }
+  #tableView .actionbar .raise-step:hover { background: var(--ui-ghost-hover); }
+  #tableView .actionbar .raise-slider-row input[type=range] {
+    flex: 1 1 auto; min-width: 60px; margin: 0;
+    accent-color: var(--ui-warn);
+    height: 4px;
+  }
+  #tableView .actionbar .raise-actions {
+    display: flex; align-items: flex-end; gap: 6px;
+  }
+  #tableView .actionbar .raise-back,
+  #tableView .actionbar .raise-confirm {
+    position: relative;
+    width: clamp(64px, 7.2vw, 148px);
+    height: calc(100% - 18px); min-height: 0; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 6px; border: 1px solid transparent;
+    font-size: clamp(15px, 1.1vw, 20px); font-weight: 700; letter-spacing: .01em;
+    box-shadow: none;
+  }
+  #tableView .actionbar .raise-back {
+    background: var(--ui-secondary-bg); color: var(--ui-secondary-ink);
+    border-color: var(--ui-border-strong);
+  }
+  #tableView .actionbar .raise-back:hover { background: var(--ui-secondary-hover); }
+  #tableView .actionbar .raise-confirm {
+    background: var(--ui-good); border-color: var(--ui-good); color: #fff;
+  }
+  #tableView .actionbar .raise-confirm:hover { background: var(--ui-good-hover); border-color: var(--ui-good-hover); }
+  #tableView .actionbar .raise-back kbd {
+    position: absolute; top: -5px; left: 50%; transform: translateX(-50%);
+    padding: 1px 5px; border-radius: 3px;
+    background: #111214; border: 1px solid #3a3a3f;
+    color: #fff; font-size: 9px; font-weight: 700; line-height: 1.3;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+}
+
+/* ---------- 移动端竖屏 ---------- */
+@media (max-width: 899px) and (orientation: portrait) {
+  #tableView .actionbar.raising {
+    left: 8px; right: 8px;
+    /* 抬到自己的手牌上方:不遮挡自己的底牌、铭牌筹码与左下角按钮 */
+    bottom: calc(14vh + 87px);
+    width: auto;
+  }
+  #tableView .actionbar .raise-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(58px, 14vw, 68px) clamp(56px, 13.5vw, 66px);
+    grid-template-areas:
+      "bet actions actions"
+      "controls actions actions";
+    gap: 5px;
+    width: 100%; padding: 0; background: transparent; border: 0; box-shadow: none;
+  }
+  #tableView .actionbar .raise-bet-box {
+    grid-area: bet;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 3px; padding: 4px 8px; height: clamp(52px, 7.2vh, 66px);
+    background: var(--ui-surface, #17212b);
+    border: 1px solid var(--ui-border-strong); border-radius: 6px;
+  }
+  #tableView .raise-bet-label {
+    color: var(--ui-muted); font-size: 10px; font-weight: 500; line-height: 1.1;
+  }
+  #tableView .actionbar .raise-bet-field {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    width: 100%; height: 100%;
+  }
+  #tableView .actionbar .raise-input {
+    width: clamp(58px, 18vw, 74px); height: clamp(28px, 4.2vh, 38px);
+    padding: 2px 4px; margin: 0 auto;
+    background: var(--ui-good); border: 1px solid var(--ui-good); border-radius: 3px;
+    color: #fff; font-size: clamp(18px, 5.4vw, 24px); font-weight: 800; line-height: 1;
+    text-align: center; outline: none;
+    -moz-appearance: textfield; appearance: textfield;
+  }
+  #tableView .actionbar .raise-input::-webkit-outer-spin-button,
+  #tableView .actionbar .raise-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  #tableView .raise-bb {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    color: #e9f5c8; font-size: 9px; font-weight: 700; pointer-events: none;
+  }
+  #tableView .actionbar .raise-controls {
+    grid-area: controls;
+    display: flex; flex-direction: column; gap: 4px;
+    padding: 0; background: transparent; border: 0; box-shadow: none;
+  }
+  #tableView .actionbar .raise-presets {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px;
+  }
+  #tableView .actionbar .raise-preset,
+  #tableView .actionbar .raise-allin {
+    min-height: 26px; padding: 1px; border-radius: 3px;
+    background: rgba(0,0,0,.28); border: 1px solid var(--ui-border-strong);
+    color: var(--ui-text); font-size: clamp(7px, 2.1vw, 9px); font-weight: 700;
+    text-transform: uppercase; white-space: nowrap; overflow: hidden; box-shadow: none;
+  }
+  #tableView .actionbar .raise-slider-row {
+    display: flex; align-items: center; gap: 4px; flex-wrap: nowrap;
+    height: 27px; padding: 0 4px;
+    background: rgba(0,0,0,.20);
+    border: 1px solid var(--ui-border-strong); border-radius: 3px;
+  }
+  #tableView .actionbar .raise-step {
+    flex: 0 0 auto; width: 20px; height: 100%; padding: 0;
+    background: transparent; border: 0; color: #fff;
+    font-size: 16px; font-weight: 700; line-height: 1; cursor: pointer;
+  }
+  #tableView .actionbar .raise-slider-row input[type=range] {
+    flex: 1 1 auto; min-width: 30px; margin: 0; height: 3px; accent-color: var(--ui-warn);
+  }
+  #tableView .actionbar .raise-actions {
+    grid-area: actions;
+    display: flex; align-items: flex-end; gap: 4px;
+    height: clamp(50px, 6.8vh, 58px);
+  }
+  #tableView .actionbar .raise-back,
+  #tableView .actionbar .raise-confirm {
+    flex: 1 1 0; min-width: 0; height: 100%; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 6px; border: 1px solid transparent;
+    font-size: clamp(11px, 3.2vw, 14px); font-weight: 700; box-shadow: none;
+  }
+  #tableView .actionbar .raise-back {
+    background: var(--ui-secondary-bg); color: var(--ui-secondary-ink);
+    border-color: var(--ui-border-strong);
+  }
+  #tableView .actionbar .raise-confirm {
+    background: var(--ui-good); border-color: var(--ui-good); color: #fff;
+  }
+  #tableView .actionbar .raise-back kbd { display: none; }
+}

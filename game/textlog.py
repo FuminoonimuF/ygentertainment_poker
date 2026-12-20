@@ -120,8 +120,10 @@ def build_text_log(hand: dict, names: dict | None = None,
             elif action == "raise_to":
                 pay = max(0, min(delta, stacks.get(pid, 0)))
                 stacks[pid] = stacks.get(pid, 0) - pay
+                open_bet = not any(v > 0 for v in bets.values())
                 bets[pid] = to
-                text = f"加注 +{pay}(本街至 {to})"
+                verb = "下注" if open_bet else "加注"
+                text = f"{verb} +{pay}(本街至 {to})"
             else:
                 text = str(action)
             if a.get("all_in"):

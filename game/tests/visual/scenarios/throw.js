@@ -16,6 +16,20 @@ async function sentThrows(page) {
   return page.evaluate(() => (window.__mock.sent || []).filter((m) => m && m.t === "throw"));
 }
 
+async function openBar(page, seatPoint) {
+  // 竖屏(<=899)上游隐藏了顶栏互动按钮,改从玩家资料卡进入,再清掉目标
+  if (await page.locator("#throwBtn").isVisible()) {
+    await page.click("#throwBtn");
+  } else {
+    const pt = await seatPoint(page, 12);
+    await page.mouse.click(pt.x, pt.y);
+    await page.waitForSelector("#playerMask:not([hidden])");
+    await page.click("#playerThrow");
+  }
+  await page.waitForSelector("#throwWrap:not([hidden])");
+  if (await page.locator("#throwTarget").isVisible()) await page.click("#throwTarget");
+}
+
 export default {
   name: "throw",
   title: "道具互动:6 种道具 / 锁定目标直投 / 额度",
@@ -25,8 +39,7 @@ export default {
     step("badge shows credits", (await page.locator("#throwBtn .throw-badge").textContent()).trim() === "3");
 
     const boardBox = await page.locator("#board").boundingBox();
-    await page.click("#throwBtn");
-    await page.waitForSelector("#throwWrap:not([hidden])");
+    await openBar(page, seatPoint);
     await page.waitForTimeout(250);
 
     const items = await page.locator("#throwItems .throw-item").evaluateAll((els) =>
@@ -114,8 +127,7 @@ export default {
     await page.keyboard.press("Escape");
     await page.waitForTimeout(150);
     step("Esc closes bar", await page.locator("#throwWrap").isHidden());
-    await page.click("#throwBtn");
-    await page.waitForSelector("#throwWrap:not([hidden])");
+    await openBar(page, seatPoint);
     await page.click("#throwWrap .throw-cancel");
     await page.waitForTimeout(120);
     step("x closes bar", await page.locator("#throwWrap").isHidden());
@@ -124,7 +136,7 @@ export default {
     await page.evaluate(() => window.__mockEmit({ ...window.__mock.lastState, throw_credits: 0 }));
     await page.waitForTimeout(150);
     step("badge zero", (await page.locator("#throwBtn .throw-badge").textContent()).trim() === "0");
-    await page.click("#throwBtn");
+    await openBar(page, seatPoint);
     await page.waitForTimeout(150);
     const hint = await page.locator("#throwHint").textContent();
     step("no-credit hint", /没有道具/.test(hint || ""), { hint });

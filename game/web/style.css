@@ -31,7 +31,16 @@
 @import url("css/28-themes.css");
 @import url("css/29-pause-allin.css");
 @import url("css/30-fx.css");
+
 @import url("css/31-ui-polish.css");
-/* 道具互动与底池火箭排在 UI polish 之后,保持其覆盖关系 */
-@import url("css/32-throw-rocket.css");
-@import url("css/33-entertainment.css");
+@import url("css/32-pokernow-layout.css");
+@import url("css/33-pokernow-mobile.css");
+@import url("css/34-pokernow-raise.css");
+@import url("css/35-card-suits.css");
+@import url("css/36-chat.css");
+@import url("css/37-throw-rocket.css");
+@import url("css/38-fixes.css");
+@import url("css/39-theme-pack.css");
+@import url("css/40-raise-mobile-fix.css");
+/* 娱乐层(连胜/天塌了/战绩分享)排在上游样式之后 */
+@import url("css/41-entertainment.css");

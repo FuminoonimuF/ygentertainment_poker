@@ -16,16 +16,18 @@ from __future__ import annotations
 
 import time
 
+from game.timing_config import TIMING
+
 # 道具白名单:id 与前端 game/web/throw/<id>.svg 一一对应
 THROW_ITEMS: tuple[str, ...] = (
     "tomato", "egg", "slipper", "water", "poop", "cappuccino",
 )
 
 # 同一玩家的投掷冷却(秒)
-THROW_COOLDOWN_SECONDS = 1.5
+THROW_COOLDOWN_SECONDS = float(TIMING["interaction"]["throw_cooldown_seconds"])
 
 # 投掷事件在桌面最大驻留时间(秒),用于清理队列里过期的展示项
-THROW_TTL_SECONDS = 30.0
+THROW_TTL_SECONDS = float(TIMING["interaction"]["throw_ttl_seconds"])
 
 # 每张牌桌保留的最近投掷记录条数
 THROW_KEEP = 20

@@ -1,24 +1,35 @@
 /* 音效触发:随行动/结算状态变化播放。 */
 import { playSfx, setSfxReady, isSfxReady } from "../../core/sfx.js";
-import { boardsRevealing } from "./board.js";
+import { boardsRevealing, boardDealing } from "./board.js";
 
 let soundHand = "";
 let soundAction = "";
 let soundSettle = "";
+let soundTurn = "";
 
 function renderSounds(st) {
   const hand = st.hand_id || "";
   const settleKey = st.result ? (st.result.hand_id || "") : "";
   const actionKey = `${hand}:${st.action_count || 0}`;
+  const myTurn = st.hand_state === "betting" && st.session === "running" &&
+    st.you !== -1 && st.actor === st.you && st.legal &&
+    Object.keys(st.legal).length > 0 && !boardDealing(st);
+  const turnKey = myTurn ? `${hand}:${st.action_count || 0}:${st.actor}` : "";
 
   if (!isSfxReady()) {
     setSfxReady(true);
     soundHand = hand;
     soundAction = actionKey;
     soundSettle = settleKey;
+    soundTurn = turnKey;
     return;
   }
   soundHand = hand;
+
+  if (turnKey && turnKey !== soundTurn) {
+    playSfx("turn", 0, 0.55);
+  }
+  soundTurn = turnKey;
 
   if (actionKey !== soundAction) {
     soundAction = actionKey;

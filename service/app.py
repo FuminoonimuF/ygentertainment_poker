@@ -1822,6 +1822,15 @@ def beta_apk(name):
 GAME_WEB_DIR = os.path.join(ROOT, "game", "web")
 GAME_WS_UPSTREAM = "ws://127.0.0.1:8001/ws"
 
+@app.after_request
+def _game_assets_no_store(resp):
+    """牌桌是 WebView 壳加载的远端页面,静态资源禁止缓存,避免升级后仍用旧JS/CSS。"""
+    if request.path.startswith("/game"):
+        resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        resp.headers["Pragma"] = "no-cache"
+        resp.headers["Expires"] = "0"
+    return resp
+
 try:
     from flask_sock import Sock
     _game_sock = Sock(app)

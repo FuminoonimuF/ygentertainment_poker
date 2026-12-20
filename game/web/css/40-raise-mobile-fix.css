@@ -1,0 +1,77 @@
+/* 移动端竖屏加注/下注面板:保持底部位置,整体右移避开左下角按钮,
+   同时放在自己手牌/铭牌右侧,不遮挡筹码数量与手牌 */
+@media (max-width: 899px) and (orientation: portrait) {
+  #tableView .actionbar.raising {
+    left: calc(49.5vw + clamp(104px, 27vw, 132px) / 2 + 8px);
+    right: 8px;
+    bottom: 6px;
+    width: auto;
+    padding: 4px;
+    box-sizing: border-box;
+    background: var(--ui-surface, #2b2d31);
+    border: 1px solid var(--ui-border-strong);
+    border-radius: 8px;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, .45);
+  }
+  #tableView .actionbar .raise-wrap {
+    display: flex; flex-direction: column; gap: 4px;
+    width: 100%; min-width: 0; align-items: stretch;
+    grid-template-columns: none; grid-template-areas: none;
+  }
+  #tableView .actionbar .raise-wrap > * {
+    min-width: 0; width: 100%; max-width: 100%; box-sizing: border-box;
+  }
+  #tableView .actionbar .raise-bet-box {
+    grid-area: auto; min-width: 0; overflow: hidden;
+    background: transparent; border: 0; box-shadow: none;
+    height: clamp(42px, 6vh, 52px);
+    padding: 3px 6px; gap: 2px;
+  }
+  #tableView .actionbar .raise-bet-label { font-size: 9px; }
+  #tableView .actionbar .raise-bet-field {
+    min-width: 0; overflow: hidden;
+  }
+  #tableView .actionbar .raise-bet-field .raise-input {
+    flex: 0 0 auto;
+    width: clamp(56px, 18vw, 82px);
+    height: clamp(24px, 3.4vh, 30px);
+    font-size: clamp(16px, 4.8vw, 20px);
+    padding: 2px 4px;
+  }
+  #tableView .raise-bb {
+    right: 2px; top: 2px; transform: none;
+    font-size: 8px;
+  }
+  #tableView .actionbar .raise-controls {
+    grid-area: auto;
+    gap: 4px;
+    background: transparent; border: 0; box-shadow: none;
+  }
+  #tableView .actionbar .raise-presets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px;
+  }
+  #tableView .actionbar .raise-preset,
+  #tableView .actionbar .raise-allin {
+    min-height: 22px;
+    padding: 1px 2px;
+    font-size: clamp(8px, 2.3vw, 10px);
+  }
+  #tableView #raiseAllIn { grid-column: 1 / -1; }
+  #tableView .actionbar .raise-slider-row {
+    height: 24px; padding: 0 3px; gap: 3px; overflow: hidden;
+  }
+  #tableView .actionbar .raise-slider-row input[type=range] {
+    flex: 1 1 0; width: 0; min-width: 0;
+  }
+  #tableView .actionbar .raise-step { width: 18px; font-size: 15px; }
+  #tableView .actionbar .raise-actions {
+    grid-area: auto;
+    height: clamp(38px, 5.4vh, 46px);
+    gap: 4px;
+  }
+  #tableView .actionbar .raise-back,
+  #tableView .actionbar .raise-confirm {
+    font-size: clamp(11px, 3vw, 14px);
+  }
+}

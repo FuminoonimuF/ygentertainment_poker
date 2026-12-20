@@ -1,0 +1,141 @@
+/* 主题扩展:看板(深色);并修正看板(浅色)下原本偏暗的控件底色 */
+
+/* ---------- 看板风格:Material Design 3 深色 ---------- */
+html[data-ui-theme="kanban-dark"] {
+  color-scheme: dark;
+  --ui-font: Roboto, "Helvetica Neue", "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --ui-bg: #111318;
+  --ui-surface: #1c1e23;
+  --ui-surface-2: #262931;
+  --ui-input: #15171c;
+  --ui-topbar-bg: #1c1e23;
+  --ui-topbar-border: #2b2f38;
+  --ui-actionbar-bg: #1c1e23;
+  --ui-divider: #2b2f38;
+  --ui-stage-gradient: radial-gradient(120% 95% at 50% 32%, #232732 0%, #171a21 55%, #0e1015 100%);
+  --ui-text: #e4e6eb;
+  --ui-text-2: #b6bcc8;
+  --ui-muted: #8a91a0;
+  --ui-border: rgba(255, 255, 255, .08);
+  --ui-border-strong: #363a43;
+  --ui-ghost-bg: #262931;
+  --ui-ghost-hover: #313540;
+  --ui-ghost-active: #3b404d;
+  --ui-secondary-bg: #2a2e37;
+  --ui-secondary-hover: #363b47;
+  --ui-secondary-active: #424858;
+  --ui-secondary-ink: #e4e6eb;
+  --ui-primary: #a8c7fa;
+  --ui-primary-hover: #96b9f7;
+  --ui-primary-active: #85abec;
+  --ui-primary-ink: #0a305f;
+  --ui-primary-soft: rgba(168, 199, 250, .17);
+  --ui-primary-soft-hover: rgba(168, 199, 250, .26);
+  --ui-accent-text: #a8c7fa;
+  --ui-link: #8ab4f8;
+  --ui-good: #7fd185;
+  --ui-good-hover: #6fc376;
+  --ui-good-active: #5fb267;
+  --ui-bad: #f2847f;
+  --ui-bad-soft: rgba(242, 132, 127, .14);
+  --ui-bad-btn: #cf6679;
+  --ui-bad-btn-hover: #b55568;
+  --ui-warn: #e5b04a;
+  --ui-warn-soft: rgba(229, 176, 74, .14);
+  --ui-focus: #a8c7fa;
+  --ui-btn-radius: 999px;
+  --ui-field-radius: 10px;
+  --ui-card-radius: 16px;
+  --ui-dlg-radius: 28px;
+  --ui-seat-radius: 12px;
+  --ui-shadow-card: 0 1px 2px rgba(0, 0, 0, .45), 0 1px 3px rgba(0, 0, 0, .30);
+  --ui-shadow-card-hover: 0 8px 20px rgba(0, 0, 0, .50);
+  --ui-shadow-dialog: 0 16px 40px rgba(0, 0, 0, .65);
+  --ui-shadow-seat: 0 1px 2px rgba(0, 0, 0, .45), 0 2px 6px rgba(0, 0, 0, .30);
+  --ui-mask-bg: rgba(0, 0, 0, .62);
+  --ui-seat-ink: #e4e6eb;
+  --ui-seat-border: #363a43;
+  --ui-avatar-1: #8ab4f8;
+  --ui-avatar-2: #5c8de0;
+  --ui-toast-bg: #262931;
+  --ui-toast-ink: #e4e6eb;
+  --ui-result-bg: rgba(12, 14, 18, .86);
+  --ui-result-ink: #e4e6eb;
+  --ui-felt-1: #2e9a67;
+  --ui-felt-2: #1f7a51;
+  --ui-felt-3: #12563a;
+  --ui-felt-rim: #0e1015;
+  --ui-felt-stitch: rgba(255, 255, 255, .10);
+  --ui-noise: none;
+  --bg: var(--ui-bg); --surface: var(--ui-surface); --surface2: var(--ui-surface-2);
+  --ink: var(--ui-text); --ink2: var(--ui-text-2); --line: var(--ui-border-strong);
+  --primary: var(--ui-primary); --primary-b: var(--ui-accent-text);
+  --good: var(--ui-good); --bad: var(--ui-bad); --gold: var(--ui-warn);
+}
+html[data-ui-theme="kanban-dark"] .dlg { background: #1c1e23; border-color: #2f343e; }
+html[data-ui-theme="kanban-dark"] .beta-tag {
+  border-radius: 999px; padding: 1px 7px; letter-spacing: .04em;
+}
+html[data-ui-theme="kanban-dark"] .style-sw { border-radius: 12px; }
+html[data-ui-theme="kanban-dark"] .pill { border-radius: 999px; }
+html[data-ui-theme="kanban-dark"] .topbar { box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
+html[data-ui-theme="kanban-dark"] .table-controls { background: #1c1e23; border-bottom-color: #2b2f38; }
+html[data-ui-theme="kanban-dark"] .pill { background: #262931; color: #b6bcc8; }
+html[data-ui-theme="kanban-dark"] .pill.s-running { color: #7fd185; background: rgba(127, 209, 133, .14); }
+html[data-ui-theme="kanban-dark"] .pill.s-waiting { color: #e5b04a; background: rgba(229, 176, 74, .14); }
+html[data-ui-theme="kanban-dark"] .pill.s-paused { color: #f2847f; background: rgba(242, 132, 127, .14); }
+html[data-ui-theme="kanban-dark"] .cloth-sw.active { border-color: #a8c7fa; box-shadow: 0 0 0 2px #111318, 0 0 0 4px #a8c7fa; }
+
+/* ---------- 看板(浅色)下,原本偏暗的浮层控件改为浅色卡片 ---------- */
+html[data-ui-theme="kanban-light"] #tableView .topbar .brand {
+  background: rgba(255, 255, 255, .88); color: #1c1b1f;
+  border-color: #dfe4ec;
+}
+html[data-ui-theme="kanban-light"] #tableView #adminBtn,
+html[data-ui-theme="kanban-light"] #tableView .table-controls .tc-left .tbtn,
+html[data-ui-theme="kanban-light"] #tableView #historyBtn,
+html[data-ui-theme="kanban-light"] #tableView #ledgerBtn,
+html[data-ui-theme="kanban-light"] #tableView #chipBtn,
+html[data-ui-theme="kanban-light"] #tableView #throwBtn,
+html[data-ui-theme="kanban-light"] #tableView .tc-right .tbtn,
+html[data-ui-theme="kanban-light"] #tableView #chatToggleBtn {
+  background: rgba(255, 255, 255, .86);
+  border-color: #dfe4ec;
+  color: #1c1b1f;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .08);
+}
+html[data-ui-theme="kanban-light"] #tableView #adminBtn:hover,
+html[data-ui-theme="kanban-light"] #tableView #leaveGameBtn:hover,
+html[data-ui-theme="kanban-light"] #tableView #awayBtn:hover,
+html[data-ui-theme="kanban-light"] #tableView #historyBtn:hover,
+html[data-ui-theme="kanban-light"] #tableView #ledgerBtn:hover,
+html[data-ui-theme="kanban-light"] #tableView #chipBtn:hover,
+html[data-ui-theme="kanban-light"] #tableView #throwBtn:hover,
+html[data-ui-theme="kanban-light"] #tableView .tc-right .tbtn:hover,
+html[data-ui-theme="kanban-light"] #tableView #chatToggleBtn:hover {
+  background: #ffffff; color: #1c1b1f;
+}
+html[data-ui-theme="kanban-light"] #tableView .tc-right .tbtn.danger-line { color: #d32f2f; }
+/* 聊天窗与互动栏在浅色主题下同步变浅 */
+html[data-ui-theme="kanban-light"] #tableView .pn-log-preview.pn-chat {
+  background: rgba(255, 255, 255, .86);
+  border-color: #dfe4ec;
+}
+html[data-ui-theme="kanban-light"] .pn-chat-form { background: rgba(237, 241, 247, .7); }
+html[data-ui-theme="kanban-light"] .pn-chat-text { color: #1c1b1f; }
+html[data-ui-theme="kanban-light"] .pn-chat-name { color: #1565c0; }
+html[data-ui-theme="kanban-light"] .throw-bar {
+  background: rgba(255, 255, 255, .92);
+  border-color: #dfe4ec;
+}
+html[data-ui-theme="kanban-light"] .throw-title,
+html[data-ui-theme="kanban-light"] .throw-hint { color: #5b6470; }
+html[data-ui-theme="kanban-light"] .throw-item {
+  background: #edf1f7;
+  border-color: #dfe4ec;
+}
+html[data-ui-theme="kanban-light"] .throw-cancel {
+  border-color: #dfe4ec; color: #5b6470;
+}
+html[data-ui-theme="kanban-light"] .throw-credits.zero { color: #7a8494; }
+html[data-ui-theme="kanban-light"] .throw-badge.zero { background: #dfe4ec; color: #5b6470; }

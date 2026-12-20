@@ -8,8 +8,10 @@ import {
 import { render } from "./replayer/render.js";
 import { rp } from "./replayer/state.js";
 import { applyTab } from "./replayer/textlog.js";
+import { loadTiming } from "./core/timing.js";
 
 async function boot() {
+  await loadTiming();
   const record = await loadRecord();
   if (!record) return;
   build(record);

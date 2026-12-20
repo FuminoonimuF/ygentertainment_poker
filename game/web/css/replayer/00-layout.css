@@ -1,5 +1,4 @@
-/* 回放整体布局 — 自 replayer.css 第 1-72 行拆出,保持原有级联顺序 */
-/* YGEPN 手牌回放:沿用牌桌样式,回放专用布局 */
+/* 回放整体布局:牌桌区域复用实时牌桌样式,顶部/底部为回放控制条。 */
 .rp-app {
   height: 100%; display: flex; flex-direction: column;
   background: var(--bg); overflow: hidden;
@@ -17,24 +16,9 @@
   font-size: 10px; color: var(--ink2);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.rp-stage { flex: 1 1 0; min-height: 0; }
-.rp-stage .seat { width: 68px; }
-.rp-stage .seat .av { width: 40px; height: 40px; font-size: 15px; }
-.rp-stage .seat .plate { padding: 1px 4px 2px; }
-.rp-stage .seat .st { font-size: 12px; }
-.rp-stage .seat .hole { height: 41px; }
-.rp-stage .seat.winner .plate {
-  border-color: var(--gold); box-shadow: 0 0 16px rgba(240,194,78,.75);
+.rp-tablewrap {
+  flex: 1 1 0; min-height: 0; position: relative; overflow: hidden;
 }
-.rp-stage .seat.winner .av {
-  box-shadow: 0 0 0 2px #2b2412, 0 0 0 4px var(--gold);
-}
-.rp-stage .seat.mucked { opacity: .4; }
-.rp-stage .seat.mucked .hole { display: none; }
-.rp-stage .pot { font-size: 14px; }
-.rp-stage .board { max-width: 94%; }
-.rp-stage .board-sep { color: rgba(255,255,255,.7); }
-.rp-stage .result { max-width: 94%; }
 
 .rp-log {
   flex: 0 0 auto; min-height: 30px; display: flex; align-items: center;
@@ -61,10 +45,6 @@
 }
 .rp-buttons .btn.primary { font-weight: 700; }
 .rp-buttons .btn:disabled { opacity: .35; }
-
-/* 回放里底牌扇开一点,桌面上更接近 PokerNow */
-.rp-stage .seat .hole .card:nth-child(1) { transform: rotate(-8deg) translateX(4px); }
-.rp-stage .seat .hole .card:nth-child(2) { transform: rotate(8deg) translateX(-4px); }
 
 @media (max-width: 420px) {
   .rp-title { max-width: 120px; }

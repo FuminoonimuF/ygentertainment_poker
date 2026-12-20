@@ -3,6 +3,7 @@ import { $, toast } from "../core/dom.js";
 import { tt } from "../core/i18n.js";
 import { IN_GAME_PATH, BASE_PATH } from "../core/env.js";
 import { rt } from "../state/rt.js";
+import { setTiming, tsec } from "../core/timing.js";
 
 let reconnectTried = 0;
 const hooks = {
@@ -33,6 +34,7 @@ export function connect(name) {
       rt.LOBBY = d;
       if (!rt.inTable) hooks.onLobby();
     } else if (d.t === "state") {
+      if (d.timing) setTiming(d.timing);
       rt.STATE = d;
       rt.inTable = true;
       rt.pendingTable = null;
@@ -40,17 +42,15 @@ export function connect(name) {
       setTableUrl(d.table);
       hooks.onState();
     } else if (d.t === "throw") {
-      // 道具互动:纯动画事件,不改变牌局状态
+      // 表情/道具互动:纯动画事件,不改变牌局状态
       hooks.onThrow(d);
+    } else if (d.t === "streak") {
+      hooks.onStreak(d);
+    } else if (d.t === "badbeat") {
+      hooks.onBadBeat(d);
     } else if (d.t === "rocket") {
       // 底池火箭:全桌庆祝,不阻塞牌局
       hooks.onRocket(d);
-    } else if (d.t === "streak") {
-      // 连胜「火热手感」
-      hooks.onStreak(d);
-    } else if (d.t === "badbeat") {
-      // 大底池里 turn 领先却被反超
-      hooks.onBadBeat(d);
     } else if (d.t === "table_closed") {
       rt.inTable = false;
       rt.STATE = null;
@@ -60,7 +60,7 @@ export function connect(name) {
       hooks.onNavigateLobby();
       toast("牌桌已结束,已回到主页");
     } else if (d.t === "notice") {
-      toast(tt(d.msg || ""), 2400);
+      toast(tt(d.msg || ""), tsec("feedback", "toast_default_ms", 2400));
     } else if (d.t === "error") {
       hooks.onActionError();
       toast(d.msg);
@@ -69,7 +69,7 @@ export function connect(name) {
         hooks.onSessionLost();
         return;
       }
-      // 牌桌已不存在(服务端重启/房主结束)/满员:清掉本地牌桌状态回主页,
+      // 牌桌已不存在(服务端重启/房主结束)/满员:清掉本地牌桌状态并回主页,
       // 否则会停在一张"永远不动"的旧牌桌上
       if (/牌桌不存在|已结束/.test(d.msg) ||
           (!rt.STATE && rt.pendingTable && /牌桌已满/.test(d.msg))) {
@@ -92,8 +92,8 @@ export function connect(name) {
         net.classList.remove("error");
         net.hidden = false;
       }
-      toast("连接已断开,重连中…", 1500);
-      setTimeout(() => connect(rt.NAME || ""), 1200);
+      toast("连接已断开,重连中…", tsec("feedback", "toast_short_ms", 1500));
+      setTimeout(() => connect(rt.NAME || ""), tsec("feedback", "ws_reconnect_delay_ms", 1200));
     } else {
       if (net) {
         net.textContent = tt("网络异常,点击刷新页面");

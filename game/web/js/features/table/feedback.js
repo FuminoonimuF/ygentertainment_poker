@@ -4,6 +4,7 @@ import { tt } from "../../core/i18n.js";
 import { fmtChips } from "../../core/format.js";
 import { seatEls } from "./seats.js";
 import { boardsRevealing } from "./board.js";
+import { tsec } from "../../core/timing.js";
 
 let initTable = null;      // 首次进入牌桌只记录,不重放历史气泡
 let bubbleKey = "";
@@ -31,7 +32,9 @@ function actionText(a) {
   if (a.action === "call") return tt("跟注");
   if (a.action === "fold") return tt("弃牌");
   if (a.action === "raise_to") {
-    return a.all_in ? "ALL IN" : tt("加注至") + " " + fmtChips(a.to);
+    if (a.all_in) return "ALL IN";
+    const verb = a.open_bet ? tt("下注至") : tt("加注至");
+    return verb + " " + fmtChips(a.to);
   }
   return "";
 }
@@ -69,8 +72,9 @@ function renderBubble(st) {
   bubbleEl = el;
   bubbleTimer = setTimeout(() => {
     el.classList.add("out");
-    bubbleTimer = setTimeout(() => el.remove(), 200);
-  }, 950);
+    bubbleTimer = setTimeout(() => el.remove(),
+      tsec("feedback", "action_bubble_fade_ms", 200));
+  }, tsec("feedback", "action_bubble_ms", 950));
 }
 
 function winningsByPid(res) {

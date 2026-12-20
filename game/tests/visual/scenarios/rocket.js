@@ -50,10 +50,10 @@ export default {
     step("still flying at 4s", await page.locator("#rocketLayer").isVisible());
 
     // 点击牌桌仍然可用(特效层不挡)
-    await page.click("#throwBtn");
-    await page.waitForTimeout(150);
-    step("table still interactive", await page.locator("#throwWrap").isVisible());
-    await page.keyboard.press("Escape");
+    await page.click("#chipBtn");
+    await page.waitForTimeout(200);
+    step("table still interactive", await page.locator("#chipMask").isVisible());
+    await page.click("#chipClose");
 
     // 等待特效结束
     await page.waitForTimeout(2600);

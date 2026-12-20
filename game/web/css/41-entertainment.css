@@ -146,3 +146,34 @@
   .streak-badge, .bb-card { animation-duration: .12s; }
   .table-stage.badbeat-shake, .seat.streak-hot .pbox { animation: none; }
 }
+/* ---------- 战绩按钮:桌面跟随顶栏,竖屏并入左侧按钮列 ---------- */
+@media (max-width: 899px) and (orientation: portrait) {
+  #tableView #shareBtn {
+    position: absolute; z-index: 29;
+    left: 8px; bottom: 146px; width: 58px; height: 29px;
+    margin: 0; min-height: 0; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, .22);
+    border: 1px solid var(--ui-border-strong); border-radius: 4px;
+    color: var(--ui-text-2); font-size: 10px; font-weight: 600;
+    letter-spacing: .04em; text-transform: uppercase; box-shadow: none;
+  }
+  #tableView #shareBtn.ready { color: var(--ui-accent-text); border-color: var(--ui-accent-text); }
+}
+/* 桌面/宽屏:战绩按钮排在「互动」右侧的同一条按钮带 */
+@media (min-width: 900px) {
+  #tableView #shareBtn {
+    position: absolute; z-index: 28;
+    bottom: calc(clamp(78px, 15.5vh, 155px) + 22px);
+    left: calc(var(--pn-edge) + 476px);
+    width: 90px; height: 42px; min-height: 0; padding: 0 12px; margin: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, .22);
+    border: 1px solid var(--ui-border-strong); border-radius: 6px;
+    color: var(--ui-text-2);
+    font-size: clamp(11px, .82vw, 14px); font-weight: 600; letter-spacing: .04em;
+    text-transform: uppercase; box-shadow: none; backdrop-filter: blur(2px);
+  }
+  #tableView #shareBtn:hover { background: var(--ui-ghost-hover); color: var(--ui-text); }
+  #tableView #shareBtn.ready { color: var(--ui-accent-text); border-color: var(--ui-accent-text); }
+}

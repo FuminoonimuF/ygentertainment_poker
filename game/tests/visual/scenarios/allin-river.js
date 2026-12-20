@@ -103,7 +103,7 @@ export default {
       runout: false,
       pot: 900,
     }), BOARD5);
-    await page.waitForTimeout(3200);
+    await page.waitForTimeout(5200);
     step("normal deal has no iris", await page.locator("#board .card.iris-reveal").count() === 0);
     step("normal deal showed 5 cards", await page.locator("#board .card").count() === 5);
   },

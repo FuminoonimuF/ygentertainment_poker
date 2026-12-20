@@ -2,6 +2,7 @@
 import { rt } from "../../state/rt.js";
 import { seatEls, showClockState } from "./seats.js";
 import { renderActions } from "./actions.js";
+import { tsec } from "../../core/timing.js";
 
 let turnClock = { key: "", until: 0, total: 30 };
 let timerTick = null;
@@ -10,7 +11,7 @@ let timerEl = null;
 let timerNum = null;
 
 export function startTicking() {
-  if (!timerTick) timerTick = setInterval(tickTimer, 250);
+  if (!timerTick) timerTick = setInterval(tickTimer, tsec("feedback", "timer_tick_ms", 250));
   if (!timerRaf) {
     const loop = () => {
       paintTimer();

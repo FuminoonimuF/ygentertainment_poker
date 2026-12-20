@@ -7,6 +7,7 @@ import { rt } from "../state/rt.js";
 import { connect } from "../net/ws.js";
 import { showLobby } from "./lobby.js";
 import { loadCloth, loadCardAppearance } from "./appearance.js";
+import { loadTiming } from "../core/timing.js";
 
 /* ---------------- 身份/入口 ---------------- */
 function safeNext() {
@@ -21,6 +22,7 @@ function safeNext() {
   return null;
 }
 export async function boot() {
+  await loadTiming();
   try {
     rt.ME = await (await fetch(IN_GAME_PATH ? "/api/me" : "/me")).json();
   } catch (e) { rt.ME = {}; }

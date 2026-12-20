@@ -1,6 +1,7 @@
 /* 全局事件绑定:所有 DOM 事件在此接线,业务逻辑调用各 feature 模块。 */
 import { $, toast } from "../core/dom.js";
 import { tt, loc } from "../core/i18n.js";
+import { tsec } from "../core/timing.js";
 import { fmtChips } from "../core/format.js";
 import { rt } from "../state/rt.js";
 import { send, setTableUrl } from "../net/ws.js";
@@ -15,7 +16,7 @@ import { getShowChoices, renderSeats } from "../features/table/seats.js";
 import { renderBets } from "../features/table/bets.js";
 import { renderLive } from "../features/table/live.js";
 import { openPlayer } from "../features/table/player-card.js";
-import { handleSeatPick, openThrow } from "../features/table/throw.js";
+import { handleSeatPick, openThrow, isThrowActive } from "../features/table/throw.js";
 import { openChipPanel, chipAmounts } from "../features/table/chip-panel.js";
 import { renderLedger } from "../features/table/ledger.js";
 import {
@@ -28,15 +29,18 @@ import {
 } from "../features/appearance.js";
 
 /* ---------------- 事件绑定 ---------------- */
-const UI_THEMES = ["discord", "kanban", "telegram", "x"];
+const UI_THEMES = ["discord", "kanban-light", "kanban-dark", "telegram", "x"];
+const LEGACY_THEMES = { kanban: "kanban-light" };
+function normTheme(v) {
+  const t = LEGACY_THEMES[v] || v;
+  return UI_THEMES.includes(t) ? t : "discord";
+}
 function storedUiTheme() {
-  try {
-    const t = localStorage.getItem("ygepn_ui_theme");
-    return UI_THEMES.includes(t) ? t : "discord";
-  } catch (e) { return "discord"; }
+  try { return normTheme(localStorage.getItem("ygepn_ui_theme")); }
+  catch (e) { return "discord"; }
 }
 export function applyUiTheme(value, persist = true) {
-  const theme = UI_THEMES.includes(value) ? value : "discord";
+  const theme = normTheme(value);
   document.documentElement.dataset.uiTheme = theme;
   if (persist) {
     try { localStorage.setItem("ygepn_ui_theme", theme); } catch (e) { /* ignore */ }
@@ -58,6 +62,39 @@ export function bind() {
     if (e.key === "Enter") doLogin();
   });
   $("#refreshBtn").onclick = () => send({ t: "list" });
+  const chatForm = $("#pnChatForm");
+  if (chatForm) {
+    chatForm.onsubmit = (e) => {
+      e.preventDefault();
+      const input = $("#pnChatInput");
+      const text = (input.value || "").trim();
+      if (!text) return;
+      if (send({ t: "chat", text })) input.value = "";
+    };
+  }
+  const chatPanel = $("#pnChat");
+  if (chatPanel) {
+    chatPanel.addEventListener("click", (e) => {
+      if (e.target.closest("#pnChatSend, #pnChatInput")) return;
+      const input = $("#pnChatInput");
+      if (input) input.focus();
+    });
+  }
+  const chatToggle = $("#chatToggleBtn");
+  if (chatToggle) {
+    chatToggle.onclick = () => {
+      const tv = $("#tableView");
+      if (!tv) return;
+      const open = tv.classList.toggle("chat-open");
+      chatToggle.classList.toggle("active", open);
+      if (open) {
+        const box = $("#pnChatMessages");
+        if (box) box.scrollTop = box.scrollHeight;
+        const input = $("#pnChatInput");
+        if (input) input.focus();
+      }
+    };
+  }
   $("#netBanner").onclick = () => location.reload();
   const lobbyLang = $("#lobbyLang");
   if (lobbyLang) {
@@ -77,20 +114,33 @@ export function bind() {
     if (!hit) return;
     const seat = hit.closest(".seat");
     if (!seat || seat.classList.contains("empty")) return;
-    // 互动选择栏展开时点头像 = 投掷;否则打开资料卡
-    handleSeatPick(seat, () => {
-      openPlayer(seat.dataset.identity, seat.dataset.name, seat.dataset.avatar);
-    });
+    // 表情/道具栏展开时:点任何座位即刻向该玩家投出
+    if (isThrowActive()) {
+      handleSeatPick(seat, () => {});
+      return;
+    }
+    const avHit = !!e.target.closest(".seat .av");
+    const st = rt.STATE;
+    const pid = Number(seat.dataset.pid);
+    // 点击玩家铭牌:锁定该玩家并打开表情/道具互动栏
+    if (!avHit && st && pid !== Number(st.you)) {
+      openThrow({ targetPid: pid });
+      return;
+    }
+    openPlayer(seat.dataset.identity, seat.dataset.name, seat.dataset.avatar);
   };
   // 资料卡底部「互动」:关掉资料卡,并把该玩家锁定为目标后展开道具栏
-  $("#playerThrow").onclick = () => {
-    const name = $("#playerName")?.textContent || "";
-    const seat = Array.from(document.querySelectorAll(".seat:not(.empty)"))
-      .find((el) => el.dataset.name === name);
-    const pid = seat ? Number(seat.dataset.pid) : null;
-    $("#playerMask").hidden = true;
-    openThrow(pid ? { targetPid: pid } : undefined);
-  };
+  const playerThrow = $("#playerThrow");
+  if (playerThrow) {
+    playerThrow.onclick = () => {
+      const name = $("#playerName")?.textContent || "";
+      const seat = Array.from(document.querySelectorAll(".seat:not(.empty)"))
+        .find((el) => el.dataset.name === name);
+      const pid = seat ? Number(seat.dataset.pid) : null;
+      $("#playerMask").hidden = true;
+      openThrow(pid ? { targetPid: pid } : undefined);
+    };
+  }
   $("#playerClose").onclick = () => ($("#playerMask").hidden = true);
   $("#playerMask").onclick = (e) => {
     if (e.target === e.currentTarget) $("#playerMask").hidden = true;
@@ -118,7 +168,7 @@ export function bind() {
     setTableUrl(null);
     showLobby();
     renderLobby();
-    setTimeout(() => send({ t: "list" }), 200);
+    setTimeout(() => send({ t: "list" }), tsec("feedback", "lobby_list_delay_ms", 200));
   };
   $("#actFold").onclick = () => actionClick("fold");
   $("#actCheck").onclick = () => actionClick("check");
@@ -129,16 +179,34 @@ export function bind() {
     const n = Number(e.target.value);
     if (!limits || !Number.isFinite(n)) return;
     $("#raiseSlider").value = Math.max(limits.min, Math.min(limits.max, n));
-    $("#raiseHint").textContent = `加注至 ${fmtChips(n)}`;
+    const bb = Number(rt.STATE && rt.STATE.settings && rt.STATE.settings.bb) || 1;
+    const bbVal = n / bb;
+    const bbEl = $("#raiseBB");
+    if (bbEl) bbEl.textContent = (Number.isInteger(bbVal) ? bbVal : Number(bbVal.toFixed(2))) + "BB";
+    $("#raiseHint").textContent = `${n}`;
     loc($("#raiseHint"));
   };
+  const stepRaise = (dir) => {
+    const limits = getRaiseLimits();
+    if (!limits) return;
+    const bb = Number(rt.STATE && rt.STATE.settings && rt.STATE.settings.bb) || 1;
+    const cur = Number($("#raiseInput").value) || limits.min;
+    setRaiseValue(cur + dir * bb);
+  };
+  $("#raiseMinus").onclick = () => stepRaise(-1);
+  $("#raisePlus").onclick = () => stepRaise(1);
   $("#raiseInput").onchange = (e) => setRaiseValue(e.target.value);
   $("#raisePresets").onclick = (e) => {
     const b = e.target.closest("button");
     if (b) applyRaisePreset(b.dataset.raise, b.dataset.pot);
   };
   $("#raiseCancel").onclick = closeRaisePanel;
-  $("#raiseAllIn").onclick = sendAllIn;
+  // ALL IN 预设只把滑杆/输入框拉满到筹码上限,不直接发送;再点「加注/下注」才全下
+  $("#raiseAllIn").onclick = () => {
+    const limits = getRaiseLimits();
+    if (!limits) return;
+    setRaiseValue(limits.max);
+  };
   $("#raiseConfirm").onclick = sendRaiseInput;
   $("#sessionBtn").onclick = () => {
     const s = rt.STATE && rt.STATE.session;

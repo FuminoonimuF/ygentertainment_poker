@@ -1,4 +1,4 @@
-/* 页签/文字日志/信息条 — 自 replayer.css 第 73-136 行拆出,保持原有级联顺序 */
+/* 页签/文字日志/信息条 */
 /* 回放 / 文字日志 页签 */
 .rp-pane { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
 .rp-tabs {
@@ -30,36 +30,3 @@
 }
 .rp-handnav .btn { padding: 7px 14px; font-size: 12px; }
 #rpHandPos { font-size: 11px; color: var(--ink2); }
-
-/* 回放玩家信息条与实时牌桌一致 */
-.rp-stage .seat { --av: 30px; width: 84px; }
-.rp-stage .seat .av {
-  width: var(--av); height: var(--av); font-size: 12px;
-}
-.rp-stage .seat .info {
-  width: var(--av); min-width: var(--av); max-width: var(--av);
-}
-.rp-stage .seat .nm {
-  font-size: 9px; line-height: 1.15;
-  max-width: 100%; white-space: nowrap; overflow: hidden;
-  text-overflow: ellipsis;
-}
-.rp-stage .seat .st { font-size: 10px; line-height: 1.15; }
-
-/* 回放胜者牌上浮 + 外发光 */
-.rp-stage .seat.winner .pbox {
-  border-color: var(--gold);
-  box-shadow: 0 0 17px rgba(240,194,78,.75);
-}
-.rp-stage .seat.winner .hole {
-  animation: winnerFloat 1.4s ease-in-out infinite alternate;
-}
-.rp-stage .seat.winner .hole .card {
-  border-color: var(--gold);
-  box-shadow: 0 0 16px rgba(240,194,78,.95);
-}
-@keyframes winnerFloat {
-  from { transform: translateY(0); }
-  to   { transform: translateY(-9px); }
-}
-

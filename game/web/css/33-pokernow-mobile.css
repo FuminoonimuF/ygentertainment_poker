@@ -1,0 +1,342 @@
+/* PokerNow 移动端竖屏布局 — 参考 game/pokernow_ui/mobile_*.png
+   顶部图标工具条、圆角矩形桌布、中央 watermarks、放大牌面/铭牌、底部左侧小按钮组与右下主操作按钮 */
+
+@media (max-width: 899px) and (orientation: portrait) {
+  #tableView {
+    position: relative; height: 100%; overflow: hidden;
+    --pn-m-card-w: clamp(48px, 13.4vw, 64px);
+    --pn-m-card-h: calc(var(--pn-m-card-w) * 162 / 132);
+    --pn-m-mini-w: clamp(40px, 11vw, 52px);
+    --pn-m-mini-h: calc(var(--pn-m-mini-w) * 162 / 132);
+  }
+  #tableView .topbar,
+  #tableView .table-controls,
+  #tableView .bottom-area { display: contents; }
+
+  /* ---------- 顶部工具条:左侧 设置/离开/暂离,右侧 房主控制 ---------- */
+  #tableView .topbar .brand,
+  #tableView .topbar .spacer { display: none !important; }
+  #tableView #adminBtn,
+  #tableView .table-controls .tc-left .tbtn {
+    position: absolute; top: 4px; z-index: 31;
+    width: 46px; height: 48px; min-height: 0; padding: 4px 0 3px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    background: transparent; border: 0; border-radius: 6px;
+    color: var(--ui-text); font-size: 8px; font-weight: 600;
+    letter-spacing: .01em; text-transform: uppercase; box-shadow: none;
+  }
+  #tableView #adminBtn { left: 8px; }
+  #tableView .table-controls .tc-left {
+    position: absolute; top: 4px; left: 56px; z-index: 31;
+    display: flex; flex-direction: row; gap: 2px;
+  }
+  #tableView #leaveGameBtn { order: 1; position: relative; top: auto; left: auto; }
+  #tableView #awayBtn { order: 2; position: relative; top: auto; left: auto; }
+  #tableView #adminBtn::before,
+  #tableView #leaveGameBtn::before,
+  #tableView #awayBtn::before {
+    content: ""; width: 24px; height: 24px; background: currentColor;
+    -webkit-mask: var(--pn-ico) center/contain no-repeat;
+    mask: var(--pn-ico) center/contain no-repeat;
+  }
+  #tableView #adminBtn {
+    --pn-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 6h16v2H4zM4 11h16v2H4zM4 16h16v2H4z'/%3E%3C/svg%3E");
+  }
+  #tableView #leaveGameBtn {
+    --pn-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 4H4v16h6v-2H6V6h4V4zm7.6 8 3.4 3.4-1.4 1.4-4.8-4.8 4.8-4.8L20.9 8.6 17.6 12zM10 11h8v2h-8z'/%3E%3C/svg%3E");
+  }
+  #tableView #awayBtn {
+    --pn-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3Cpath d='M5 21c0-3.9 3.1-7 7-7s7 3.1 7 7H5z'/%3E%3C/svg%3E");
+  }
+  #tableView #adminBtn:active,
+  #tableView #leaveGameBtn:active,
+  #tableView #awayBtn:active { background: var(--ui-ghost-hover); }
+  #tableView #awayBtn.active { color: var(--ui-warn); }
+  #tableView .table-controls .tc-right {
+    position: absolute; top: 6px; right: 8px; z-index: 31;
+    display: flex; flex-direction: row; gap: 4px;
+  }
+  #tableView .tc-right .tbtn {
+    width: 36px; height: 34px; padding: 0 !important; margin: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: rgba(255,255,255,.05);
+    border: 1.5px solid rgba(255,255,255,.35); border-radius: 6px;
+    color: var(--ui-text); box-shadow: none;
+  }
+  #tableView .tc-right .tbtn svg { width: 15px; height: 15px; }
+  #tableView .tc-right .tbtn.danger-line { color: var(--ui-text); border-color: rgba(255,255,255,.35); background: rgba(255,255,255,.05); }
+
+  /* ---------- 桌布中央水印:OWNER / NLH ---------- */
+  #tableView .table-controls .table-meta {
+    position: absolute; top: 53%; left: 50%; right: auto; z-index: 6;
+    transform: translate(-50%, -50%);
+    display: flex; flex-direction: column; align-items: center; gap: 0;
+    margin: 0; padding: 0; max-width: none; min-width: 0;
+    background: none; border: 0; border-radius: 0; pointer-events: none;
+    text-align: center;
+  }
+  #tableView .table-meta .pn-owner {
+    display: block; font-size: 10.5px; font-weight: 700;
+    color: rgba(255,255,255,.82); letter-spacing: .02em; line-height: 1.25;
+    text-shadow: 0 1px 2px rgba(0,0,0,.25);
+  }
+  #tableView .table-meta .pn-blinds {
+    display: block; font-size: 11.5px; font-weight: 700;
+    color: rgba(255,255,255,.82); letter-spacing: .02em; line-height: 1.25;
+    text-shadow: 0 1px 2px rgba(0,0,0,.25);
+  }
+  #tableView .table-meta .pn-submeta { display: none; }
+
+  /* ---------- 左下角小按钮组:账本(上)/ 历史(下)/ 筹码(右侧高按钮) ---------- */
+  #tableView #historyBtn,
+  #tableView #ledgerBtn,
+  #tableView #chipBtn {
+    position: absolute; z-index: 29; margin: 0; min-height: 0; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,.22);
+    border: 1px solid var(--ui-border-strong); border-radius: 4px;
+    color: var(--ui-text-2); font-size: 10px; font-weight: 600;
+    letter-spacing: .04em; text-transform: uppercase; box-shadow: none;
+  }
+  #tableView #historyBtn { left: 8px; bottom: 50px; width: 58px; height: 29px; }
+  #tableView #ledgerBtn { left: 8px; bottom: 82px; width: 58px; height: 29px; }
+  #tableView #chipBtn { left: 8px; bottom: 18px; width: 58px; height: 29px; }
+  #tableView #historyBtn:active,
+  #tableView #ledgerBtn:active,
+  #tableView #chipBtn:active { background: var(--ui-ghost-hover); }
+
+  /* ---------- 舞台与圆角矩形桌布 ---------- */
+  #tableView .table-stage { position: absolute; inset: 0; z-index: 1; }
+  #tableView .felt {
+    position: absolute; left: 50%; top: 46.7%;
+    transform: translate(-50%, -50%);
+    width: 82vw; height: 76vh; padding: 0; gap: 0; display: block;
+    border-radius: clamp(26px, 7vw, 40px);
+    border: clamp(7px, 1.8vw, 10px) solid var(--ui-felt-rim);
+    box-shadow:
+      0 0 0 4px rgba(0,0,0,.42),
+      0 12px 30px rgba(0,0,0,.55),
+      inset 0 0 0 2px rgba(255,255,255,.08),
+      inset 0 16px 36px rgba(255,255,255,.05),
+      inset 0 -24px 56px rgba(0,0,0,.30);
+  }
+  #tableView .felt::after { inset: 10px; border-radius: clamp(20px, 5.5vw, 32px); border: 1px solid var(--ui-felt-stitch); }
+  #tableView .felt.custom-cloth { border-radius: clamp(26px, 7vw, 40px); }
+  #tableView .felt-inner {
+    position: absolute; inset: 0; display: block;
+    max-width: none; transform: none; padding: 0;
+  }
+  #tableView .felt-inner .pot-wrap {
+    position: absolute; top: 34.5%; left: 0; right: 0; margin: 0 auto;
+    width: max-content; z-index: 3;
+  }
+  #tableView .felt-inner .pot {
+    position: static; min-width: clamp(86px, 22vw, 106px);
+    padding: 5px 18px; text-align: center;
+    background: rgba(0,0,0,.20); color: #fff;
+    border: 1px solid rgba(255,255,255,.07); border-radius: 999px;
+    box-shadow: none; text-shadow: none;
+    font-size: clamp(15px, 4vw, 18px); font-weight: 800; letter-spacing: .01em;
+    line-height: 1.3;
+  }
+  #tableView .felt-inner .pot-total {
+    top: -8px; right: -2px; font-size: 9px; padding: 1px 6px;
+  }
+  #tableView .felt-inner .board {
+    position: absolute; top: 46.5%; left: 50%;
+    transform: translate(-50%, -50%);
+    gap: clamp(6px, 2.2vw, 10px); flex-wrap: nowrap; max-width: none;
+  }
+  #tableView .felt-inner .board .card {
+    width: var(--pn-m-card-w); height: var(--pn-m-card-h);
+    border-radius: calc(var(--pn-m-card-h) * .075);
+    box-shadow: 0 2px 6px rgba(0,0,0,.35);
+  }
+  #tableView .board .card .cr { font-size: 48cqw; left: 16%; top: 11%; }
+  #tableView .board.two-runs,
+  #tableView .board.rit-split {
+    --bw: calc(var(--pn-m-card-h) * .62); --bh: calc(var(--pn-m-card-h) * .78);
+    --shift-y: calc(var(--bh) * .42); --shift-x: 5px; --bgap: 5px;
+  }
+  #tableView .board.two-runs .card,
+  #tableView .board.rit-split .rit-col > .card,
+  #tableView .board.two-runs .card-slot {
+    width: var(--bw); height: var(--bh);
+    border-radius: calc(var(--pn-m-card-h) * .06);
+  }
+  #tableView .board.rit-split .rit-col { width: var(--bw); height: var(--bh); }
+  #tableView .board.two-runs .card .cr,
+  #tableView .board.rit-split .rit-col > .card .cr { font-size: 48cqw; left: 16%; top: 11%; }
+  #tableView .felt-inner .rit-bar {
+    position: absolute; left: 50%; bottom: 5%; transform: translateX(-50%); z-index: 8;
+    max-width: 86%;
+  }
+  #tableView .felt-inner .pause-banner { font-size: 13px; padding: 7px 16px; }
+
+  /* ---------- 座位:加大铭牌,手牌放在铭牌上方/下方(朝桌心) ---------- */
+  #seats .seat {
+    width: clamp(104px, 27vw, 132px);
+    --av: 28px;
+    transform: translate(-50%, -50%);
+  }
+  #seats .seat .pbox {
+    width: 100%; min-height: 42px; padding: 4px 6px 4px 4px;
+    justify-content: flex-start; gap: 4px;
+    border-radius: 6px;
+    background: var(--ui-surface);
+    border: 1px solid var(--ui-seat-border);
+    box-shadow: var(--ui-shadow-seat);
+  }
+  #seats .seat .av {
+    width: var(--av); height: var(--av); flex: 0 0 auto;
+    font-size: 11px; border-width: 1.5px;
+  }
+  #seats .seat .info {
+    width: auto; min-width: 0; max-width: none; flex: 1;
+    text-align: left; overflow: hidden;
+  }
+  #seats .seat .nm { font-size: 11px; line-height: 1.2; font-weight: 700; }
+  #seats .seat .st { font-size: 11.5px; line-height: 1.2; font-weight: 800; }
+  #seats .seat .hole-wrap,
+  #seats .seat.upper .hole-wrap {
+    position: absolute; left: 50%; top: auto; bottom: 100%; right: auto;
+    margin: 0 0 calc(var(--pn-m-mini-h) * -0.5); transform: translateX(-50%);
+    z-index: 2; pointer-events: none;
+  }
+  /* 自己的底牌只压住纸边,保证点数与花色完整可读 */
+  #seats .seat.me .hole-wrap { margin-bottom: -6px; }
+  #seats .seat.me .hand-types,
+  #seats .seat.me .hand-types.own { bottom: 8px; }
+  /* 顶部居中座位:底牌放到铭牌下方,避免超出屏幕上沿 */
+  #seats .seat.topmost .hole-wrap,
+  #seats .seat.topmost.upper .hole-wrap {
+    top: 100%; bottom: auto; margin: 3px 0 0;
+    z-index: 2;
+  }
+  #seats .seat.topmost.faces-up .hole-wrap {
+    margin-top: 3px; z-index: 8;
+  }
+  #seats .seat.topmost .hand-types,
+  #seats .seat.topmost .hand-types.own {
+    top: 100%; bottom: auto; margin: 2px 0 0;
+  }
+  #seats .seat .hole {
+    height: auto; margin-top: 0; align-items: flex-end; justify-content: center;
+  }
+  #seats .seat .hole .card.mini {
+    width: var(--pn-m-mini-w); height: var(--pn-m-mini-h);
+    border-radius: calc(var(--pn-m-mini-w) * .075);
+    transform-origin: 50% 85%;
+  }
+  #seats .seat .hole .card.mini:nth-child(1) {
+    transform: rotate(-6deg) translateX(2px);
+    margin-right: calc(var(--pn-m-mini-w) * -0.20);
+  }
+  #seats .seat .hole .card.mini:nth-child(2) {
+    transform: rotate(6deg) translateX(-2px); margin-left: 0;
+  }
+  #seats .seat .hole .card.mini .cr { font-size: 48cqw; left: 16%; top: 11%; }
+  #seats .seat .hand-types,
+  #seats .seat .hand-types.own {
+    position: absolute; left: 50%; top: auto; bottom: calc(var(--pn-m-mini-h) * 0.5 + 6px);
+    transform: translateX(-50%); margin: 0; z-index: 7;
+    font-size: 10px;
+  }
+  #seats .seat .hand-types .ht { padding: 0 7px; }
+  #seats .seat .dealer {
+    width: 20px; height: 20px; font-size: 11px;
+    left: -3px; top: -9px; right: auto;
+  }
+  #seats .seat .seat-no {
+    min-width: 15px; height: 15px; line-height: 13px; font-size: 8.5px;
+    left: -5px; top: -5px;
+  }
+  #seats .seat .status-badge,
+  #seats .seat .badge,
+  #seats .seat .away-badge { top: -12px; font-size: 8.5px; padding: 1px 6px; }
+  #seats .seat .chip-pending { top: calc(100% + 3px); font-size: 8.5px; padding: 2px 6px; }
+  #seats .seat.has-pending:not(.upper) .hole-wrap { margin-top: 0; margin-bottom: 20px; }
+  #seats .seat .turn-timer span { font-size: 9px; }
+  #seats .seat.empty .pbox {
+    height: 42px; min-height: 42px; padding: 4px 6px;
+    justify-content: flex-start; align-items: flex-start;
+    background: rgba(0,0,0,.10);
+    border: 1.5px dashed rgba(255,255,255,.18);
+    border-radius: 6px; box-shadow: none;
+  }
+  #seats .seat.empty .av {
+    display: flex; width: auto; height: auto; min-width: 0;
+    background: transparent; border: 0; box-shadow: none; border-radius: 0;
+    color: rgba(255,255,255,.42);
+    font-size: 11px; letter-spacing: 0;
+    align-items: flex-start; justify-content: flex-start;
+  }
+
+  /* 下注筹码:黄色圆角筹码 */
+  #tableView .bets .bet-chip {
+    background: #f2f24a; color: #141414; border: 0; border-radius: 999px;
+    padding: 0 9px; min-width: 36px; height: 30px;
+    justify-content: center;
+    font-size: 13px; font-weight: 800;
+    box-shadow: 0 2px 6px rgba(0,0,0,.35);
+    transform: translate(-50%, -50%);
+  }
+  #tableView .bet-chip::before { display: none; }
+
+  /* ---------- 右下角主操作按钮 ---------- */
+  #tableView .actionbar {
+    position: absolute; left: 33%; right: 8px; bottom: 8px; z-index: 29;
+    width: auto; padding: 0; gap: 6px;
+    display: flex; flex-direction: column; align-items: stretch;
+    background: transparent; border: 0; box-shadow: none;
+  }
+  #tableView .actionbar.raising { left: 8%; }
+  #tableView .actionbar.your-turn { background: transparent; box-shadow: none; }
+  #tableView .actionbar .wait {
+    min-height: 0; text-align: right;
+    font-size: 11px; color: var(--ui-text-2); font-weight: 600;
+  }
+  #tableView .actionbar.your-turn .wait {
+    color: var(--ui-warn); font-weight: 800; font-size: 13px; letter-spacing: .03em;
+  }
+  #tableView .actionbar.your-turn .wait::before {
+    content: ""; display: inline-block; width: .68em; height: .68em;
+    border-radius: 50%; background: var(--ui-warn);
+    margin-right: 5px; vertical-align: .05em;
+  }
+  #tableView .act-buttons { width: 100%; gap: 6px; align-items: stretch; }
+  #tableView .act {
+    flex: 1 1 0; min-height: clamp(48px, 6.8vh, 58px); min-width: 0;
+    padding: 0 4px; border-radius: 6px; border-width: 2px; border-style: solid;
+    background: transparent; box-shadow: none;
+    font-size: clamp(13px, 3.6vw, 16px); font-weight: 700; letter-spacing: .01em;
+  }
+  #tableView #actRaise { order: 1; }
+  #tableView #actCall { order: 2; }
+  #tableView #actCheck { order: 3; }
+  #tableView #actFold { order: 4; }
+  #tableView #actRaise,
+  #tableView #actCall,
+  #tableView #actCheck { color: var(--ui-good); border-color: var(--ui-good); background: transparent; }
+  #tableView #actFold { color: var(--ui-bad); border-color: var(--ui-bad); background: transparent; }
+  #tableView #actRaise:disabled,
+  #tableView #actCall:disabled,
+  #tableView #actCheck:disabled,
+  #tableView #actFold:disabled { display: none; }
+  #tableView .act.pre { outline: 2px solid var(--ui-warn); box-shadow: 0 0 0 1px var(--ui-warn); }
+
+  #tableView .actionbar .raise-wrap {
+    width: 100%; padding: 8px;
+    background: var(--ui-surface); border: 1px solid var(--ui-border-strong);
+    border-radius: 10px; box-shadow: var(--ui-shadow-dialog);
+  }
+  #tableView .actionbar .raise-preset { min-height: 30px; font-size: 10px; border-radius: 6px; }
+  #tableView .actionbar .raise-input { font-size: 12px; padding: 5px; flex: 0 0 54px; }
+  #tableView .actionbar .raise-line .btn { font-size: 11px; padding: 6px 7px; }
+  #tableView .actionbar .raise-line input[type=range] { flex-basis: 100%; }
+  #tableView .actionbar .raise-line { flex-wrap: wrap; }
+
+  #tableView .show-group { order: 5; flex: 0 0 100%; height: 52px; grid-template-columns: 1.5fr 1fr 1fr; grid-auto-rows: 1fr; }
+  #tableView .show-two { grid-column: 1; }
+  #tableView .show-btn { background: var(--ui-good); border-color: var(--ui-good); color: #fff; border-radius: 6px; font-size: 11px; font-weight: 700; }
+}

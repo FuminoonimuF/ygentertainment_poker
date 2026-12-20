@@ -5,7 +5,7 @@ const fs = require("fs");
 const { spawn } = require("child_process");
 
 const SERVER = "http://101.34.67.45:8787";
-const HOME = "https://www.pokernow.com/start-game";
+const HOME = SERVER + "/game/";
 const SESSION_FILE = path.join(app.getPath("userData"), "session.json");
 const PC_VERSION = app.getVersion();
 
@@ -51,7 +51,7 @@ async function httpJson(url, opts = {}) {
 function createWindow() {
   win = new BrowserWindow({
     width: 1380, height: 880, minWidth: 980, minHeight: 640,
-    backgroundColor: "#17191D", title: "YGEPN",
+    backgroundColor: "#17191D", title: "YGEPN 2.0 Beta1.0",
     /* 打包后 ico 经 extraResource 落在 resources/ 根(asar 内 Windows 读不到) */
     icon: app.isPackaged
       ? path.join(process.resourcesPath, "icon.ico")
