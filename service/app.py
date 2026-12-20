@@ -63,6 +63,7 @@ from __future__ import annotations
 import argparse
 import csv
 import glob
+import gzip
 import hashlib
 import hmac
 import io
@@ -1829,6 +1830,43 @@ def _game_assets_no_store(resp):
         resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         resp.headers["Pragma"] = "no-cache"
         resp.headers["Expires"] = "0"
+    return resp
+
+
+_TEXT_TYPES = {
+    "text/html", "text/css", "text/plain", "text/javascript",
+    "application/javascript", "application/json", "application/xml",
+    "image/svg+xml",
+}
+
+
+@app.after_request
+def _gzip_text_response(resp):
+    """压缩牌桌/API 的文本响应;WS 的 permessage-deflate 由 websockets 自动协商。"""
+    if request.method == "HEAD" or resp.status_code != 200:
+        return resp
+    if resp.headers.get("Content-Encoding"):
+        return resp
+    if "gzip" not in request.headers.get("Accept-Encoding", "").lower():
+        return resp
+    ctype = (resp.content_type or "").split(";", 1)[0].strip().lower()
+    if ctype not in _TEXT_TYPES:
+        return resp
+    try:
+        if resp.direct_passthrough:
+            resp.direct_passthrough = False
+        data = resp.get_data()
+    except Exception:
+        return resp
+    if len(data) < 1024:
+        return resp
+    packed = gzip.compress(data, compresslevel=6)
+    if len(packed) >= len(data) * 0.96:
+        return resp
+    resp.set_data(packed)
+    resp.headers["Content-Encoding"] = "gzip"
+    resp.headers["Content-Length"] = str(len(packed))
+    resp.headers["Vary"] = "Accept-Encoding"
     return resp
 
 try:
