@@ -8,6 +8,7 @@
   const GAME_RE = /pokernow\.com\/games\/([A-Za-z0-9_-]+)/;
   const CLIP_RE = /https?:\/\/[^\s"'<>]*?pokernow\.com\/games\/[A-Za-z0-9_-]+/;
   const CHANGELOG = [
+    "2.0 Beta1.0:与移动端同页,直接加载 /game/,停用旧 PokerNow 工具栏",
     "v1.2.2:修复版本号显示(打包注入);更新日志随版本维护",
     "v1.2.1:修复更新完成弹窗「重启并更新」按钮不可点击",
     "v1.2.0:体积优化 107MB→75MB(裁剪语言包+tar.xz);支持外部下载源",
@@ -87,20 +88,13 @@
 
   /* ================= 会话 / 首屏 / 登录 ================= */
   async function boot() {
+    /* PC 2.0:与移动端完全同页，登录/大厅/牌桌由 /game/ 页面自身处理 */
     session = await window.YG.sessionState();
-    let target = "main";
-    if (session.logged) {
-      const r = await window.YG.checkSession();
-      if (r.valid === false) { target = "login"; session.logged = false; }
-      else if (r.username) session.username = r.username;
-    } else target = "login";
     setTimeout(() => {
       $("#splash").classList.add("done");
       setTimeout(() => $("#splash").remove(), 500);
-      if (target === "login") $("#login").classList.remove("hidden");
       ensureLoad();
-      checkClipboard();
-    }, 1300);
+    }, 900);
     refreshAccountBox();
   }
 

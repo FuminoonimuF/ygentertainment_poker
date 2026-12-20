@@ -80,7 +80,7 @@ body {
 #progress i { display: block; height: 100%; width: 30%; background: #4da3ff; animation: slide 1.1s linear infinite; }
 
 /* ---------- 网页容器 ---------- */
-#game { flex: 1 1 auto; width: 100%; background: #17191d; }
+#game { flex: 1 1 auto; width: 100%; min-height: 0; background: #17191d; }
 
 /* ---------- 抽屉 ---------- */
 .drawer {
@@ -165,3 +165,6 @@ body {
   box-shadow: 0 0 10px 4px rgba(127, 209, 133, .65),
               0 0 24px 8px rgba(127, 209, 133, .28);
 }
+
+/* PC 2.0:旧 PokerNow 工具栏/登录层停用,WebView 直接承载同一移动端页面 */
+#login { display: none !important; }

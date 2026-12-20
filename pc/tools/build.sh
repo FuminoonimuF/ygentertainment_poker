@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# YGEPN-PC 构建:esbuild 语音包 → electron-packager 交叉打 win32-x64 → zip → 发布清单
-# 发版即:./tools/build.sh(服务端 /api/pc/manifest 读磁盘,免重启)
+# YGEPN-PC 构建:esbuild 语音包 → electron-packager 交叉打 win32-x64 → tar.xz
+# LOCAL=1 只出 dist/local 测试包,不写 version.json、不自动上传
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-VER="${VER:-1.0.0}"
-CODE="${CODE:-1}"
+VER="${VER:-2.0.0-beta1.0}"       # Electron/package.json 内部 semver
+LABEL="${LABEL:-2.0_Beta1.0}"     # 对外文件名/发布标签
+CODE="${CODE:-15}"
 NOTES="${NOTES:-}"
+LOCAL="${LOCAL:-0}"
 
 echo "==> [1/4] esbuild 语音包"
 npm run --silent build:voice
@@ -31,9 +33,18 @@ PKG="dist/pkg/YGEPN-PC-win32-x64"
 # 只保留中/英/繁三套 locale(55 套共 39MB);删 Chromium 许可 HTML(9MB)
 find "$PKG/locales" -type f ! -name "zh-CN.pak" ! -name "en-US.pak" ! -name "zh-TW.pak" -delete 2>/dev/null || true
 rm -f "$PKG/LICENSES.chromium.html"
-ZIP="YGEPN-PC-win32-x64-v${VER}.tar.xz"
+ZIP="YGEPN-PC-${LABEL}-win32-x64.tar.xz"
 tar cJf "dist/$ZIP" -C dist/pkg YGEPN-PC-win32-x64
 echo "    瘦身后大小: $(du -h "dist/$ZIP" | cut -f1)"
+
+if [ "$LOCAL" = "1" ]; then
+  mkdir -p dist/local
+  cp -f "dist/$ZIP" "dist/local/$ZIP"
+  echo
+  echo "本地构建模式:dist/local/$ZIP(未写 version.json,未上传)"
+  echo "产物: dist/local/$ZIP ($(du -h "dist/local/$ZIP" | cut -f1))"
+  exit 0
+fi
 
 echo "==> [3.5/4] Gitee 下载源(可选:设 GITEE_REPO+GITEE_TOKEN 即自动建发行版并上传)"
 if [ -n "${GITEE_REPO:-}" ] && [ -n "${GITEE_TOKEN:-}" ]; then

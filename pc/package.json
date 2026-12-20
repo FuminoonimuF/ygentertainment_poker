@@ -2,7 +2,7 @@
   "name": "ygepn-pc",
   "productName": "YGEPN-PC",
   "version": "1.0.0",
-  "description": "YGEPN PC 客户端:Pokernow 对局壳 + 桌内语音 + 看板账号(Electron)",
+  "description": "YGEPN PC 2.0 Beta1.0:与移动端同页的自研德州扑克桌面壳(Electron)",
   "main": "src/main.js",
   "scripts": {
     "build:voice": "esbuild src/renderer/voice-src.js --bundle --outfile=src/renderer/voice.bundle.js --format=iife --minify",
