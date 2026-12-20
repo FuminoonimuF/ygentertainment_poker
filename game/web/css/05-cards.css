@@ -153,10 +153,11 @@
     #000 46%, rgba(0, 0, 0, .72) 68%, rgba(0, 0, 0, .18) 86%, transparent 100%);
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
-  -webkit-mask-position: 50% 50%;
-  mask-position: 50% 50%;
+  -webkit-mask-position: 100% 100%;
+  mask-position: 100% 100%;
   -webkit-mask-size: 6% 6%;
   mask-size: 6% 6%;
+  transform-origin: 100% 100%;
   animation: irisMask 1.6s cubic-bezier(.34,.06,.26,1) both,
              irisTone 1.6s cubic-bezier(.34,.06,.26,1) both;
   will-change: mask-size, transform, filter;

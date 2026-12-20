@@ -65,6 +65,10 @@ export default {
       .evaluate((el) => getComputedStyle(el).maskImage);
     step("radial mask used", /radial-gradient/.test(mask || ""),
       { mask: (mask || "").slice(0, 40) });
+    // 起点在右下角(花色),向左上(点数)扩散
+    const pos = await page.locator("#board .card").nth(4)
+      .evaluate((el) => getComputedStyle(el).maskPosition);
+    step("mask starts bottom-right", /100% 100%/.test(pos || ""), { pos });
     await shot("02-iris");
     // 扩散中段(约 0.6s)再拍一张,检查柔边与牌面显现效果
     await page.waitForTimeout(600);
