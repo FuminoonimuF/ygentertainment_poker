@@ -2,7 +2,7 @@
 """底池火箭庆祝。
 
 规则:
-- 本手底池**严格大于** ``POT_ROCKET_THRESHOLD``(默认 20000)时触发一次;
+- 本手底池**严格大于** ``POT_ROCKET_THRESHOLD``(默认 10000)时触发一次;
 - 同一手(同一 ``hand_id``)只触发一次,即便之后底池继续变大;
 - 触发判定在开局与每次行动后各做一次(见 server.py ``after_action``)。
 
@@ -14,7 +14,7 @@ from __future__ import annotations
 import time
 
 # 底池突破该值(严格大于)放火箭
-POT_ROCKET_THRESHOLD = 20000
+POT_ROCKET_THRESHOLD = 10000
 
 
 def should_fire(pot_total, threshold: int = POT_ROCKET_THRESHOLD) -> bool:
@@ -62,7 +62,7 @@ def make_rocket_event(hand_id, pot_total, threshold: int = POT_ROCKET_THRESHOLD,
 
 
 def format_pot(pot: int) -> str:
-    """底池文案:20000 -> '20,000'。"""
+    """底池文案:10000 -> '10,000'。"""
     return f"{int(pot or 0):,}"
 
 

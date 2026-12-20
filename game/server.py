@@ -313,7 +313,7 @@ class Room:
         # 连胜与结算特效事件(状态广播之后再统一发送)
         self.win_streak: dict[int, int] = {}
         self.event_queue: list[dict] = []
-        # 底池火箭:严格大于 20000 时每手最多放一次
+        # 底池火箭:严格大于 10000 时每手最多放一次
         self.rocket_gate = RocketGate(POT_ROCKET_THRESHOLD)
         self.created_at = time.time()
         # 看门狗:每 2 秒检查一次"轮到机器人但没人行动"的僵死状态
@@ -962,7 +962,7 @@ class Room:
         names = {p.pid: p.name for p in self.table.players.values()}
         for ev in entertainment.streak_events(self.win_streak, names):
             self.event_queue.append(ev)
-        # ---- Bad Beat:底池 > 20000 且 turn 领先者被反超
+        # ---- Bad Beat:底池 > 10000 且 turn 领先者被反超
         bb = entertainment.detect_bad_beat(
             hand, winner_pids, names,
             entertainment.BADBEAT_POT_THRESHOLD)

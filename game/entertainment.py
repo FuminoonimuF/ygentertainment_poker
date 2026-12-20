@@ -11,7 +11,7 @@ from game.engine.evaluator import cat_label
 # 触发「火热手感」的连胜手数(3、6、9…)
 STREAK_STEP = 3
 # Bad Beat 只在底池超过该值时判定/播放特效
-BADBEAT_POT_THRESHOLD = 20000
+BADBEAT_POT_THRESHOLD = 10000
 # 至少要有两对(turn 时的牌型)才算"领先被反超"
 BADBEAT_MIN_CAT = 2
 

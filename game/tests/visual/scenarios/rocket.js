@@ -1,27 +1,27 @@
 /* 场景:底池火箭(rocket)
-   服务端底池严格大于 20000 时广播一次 {t:"rocket"};同一 hand_id 只放一次。
-   本场景推送两次同一手事件,断言只出现一次火箭与「底池突破 20,000!」提示。
+   服务端底池严格大于 10000 时广播一次 {t:"rocket"};同一 hand_id 只放一次。
+   本场景推送两次同一手事件,断言只出现一次火箭与「底池突破 10,000!」提示。
 */
 import { makeState } from "../mock_server.js";
 
 export default {
   name: "rocket",
-  title: "底池火箭:底池突破 20,000",
+  title: "底池火箭:底池突破 10,000",
   state: () => makeState({ pot: 21500, hand_id: "mock-rocket-hand-1" }),
   async run({ page, shot, step }) {
     step("layer hidden at start", await page.locator("#rocketLayer").isHidden());
     await shot("01-before");
 
-    const ev = { t: "rocket", hand_id: "mock-rocket-hand-1", pot: 21500, threshold: 20000, ts: Date.now() / 1000 };
+    const ev = { t: "rocket", hand_id: "mock-rocket-hand-1", pot: 11500, threshold: 10000, ts: Date.now() / 1000 };
     await page.evaluate((e) => window.__mockEmit(e), ev);
     await page.waitForTimeout(120);
     step("layer shown", await page.locator("#rocketLayer").isVisible());
     step("rocket art", await page.locator("#rocketLayer .rk-rocket img.rk-body").isVisible());
     step("flame art", await page.locator("#rocketLayer .rk-flame img").isVisible());
     const caption = await page.locator("#rocketLayer .rk-caption").textContent();
-    step("caption text", /底池突破\s*20,000/.test(caption || ""), { caption });
+    step("caption text", /底池突破\s*10,000/.test(caption || ""), { caption });
     step("caption carries pot", await page.locator("#rocketLayer .rk-caption")
-      .evaluate((e) => e.dataset.pot) === "21500");
+      .evaluate((e) => e.dataset.pot) === "11500");
     step("smoke puffs", await page.locator("#rocketLayer .rk-smoke").count() >= 8);
     // 起飞瞬间 scale(.55),等放大后再量尺寸
     await page.waitForTimeout(1200);

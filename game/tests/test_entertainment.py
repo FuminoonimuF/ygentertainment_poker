@@ -92,14 +92,14 @@ class TestBadBeat(unittest.TestCase):
         self.assertEqual(bb["pid"], 1)
         self.assertEqual(bb["name"], "Alice")
         self.assertEqual(bb["lost_to"], "Bob")
-        self.assertGreaterEqual(bb["pot"], 20000)
+        self.assertGreaterEqual(bb["pot"], 10000)
         self.assertIn("两对", bb["cat_turn"])
 
     def test_02_threshold_is_strict(self):
         players = [FakePlayer(1, "As Ad"), FakePlayer(2, "Qc Jc")]
-        equal = FakeHand("Kc Kd 9d 2h Tc", players, pot=20000)
+        equal = FakeHand("Kc Kd 9d 2h Tc", players, pot=10000)
         self.assertIsNone(E.detect_bad_beat(equal, [2], {1: "A", 2: "B"}))
-        high = FakeHand("Kc Kd 9d 2h Tc", players, pot=20001)
+        high = FakeHand("Kc Kd 9d 2h Tc", players, pot=10001)
         self.assertIsNotNone(E.detect_bad_beat(high, [2], {1: "A", 2: "B"}))
 
     def test_03_no_bb_when_leader_wins(self):

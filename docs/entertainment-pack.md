@@ -8,7 +8,7 @@
   达到 3、6、9… 时生成 `streak` 事件;其他人清零。
 - `Room._finish_hand` 结算时更新,并在状态广播之后通过 `flush_events` 发全桌。
 - 前端 `features/entertainment.js#playStreak`:座位铭牌上方浮出「火热手感 ×N」徽章,
-  10 簇火焰从铭牌升起,座位铭牌金光脉冲,播放上扬三连音 `sfx/streak.wav`。
+  canvas 粒子火焰(火舌 + 火星 + 辉光)从铭牌上沿升腾,座位铭牌金光脉冲,播放上扬三连音 `sfx/streak.wav`。
 
 ## 2. 结算:底池筹码飞向赢家
 
@@ -16,9 +16,9 @@
   3–6 枚筹码(金额越大越多),从底池标签位置沿弧线飞向赢家座位,错峰 50ms 出发。
 - 纯 CSS 动画(`--dx/--dy/--d`),只改 transform/opacity;1.1s 后自动清理。
 
-## 3. Bad Beat 特效(底池 > 20000)
+## 3. Bad Beat 特效(底池 > 10000)
 
-- 服务端 `entertainment.detect_bad_beat`:摊牌且公共牌 5 张、底池 **严格大于** 20000 时,
+- 服务端 `entertainment.detect_bad_beat`:摊牌且公共牌 5 张、底池 **严格大于** 10000 时,
   用 turn 的 4 张公共牌算每人最佳牌型,若 turn 领先者最终没赢下底池,且其 turn 牌型 ≥ 两对,
   则生成 `badbeat` 事件(含领先牌型与被反超对象)。
 - 前端:全屏压暗 + 「BAD BEAT」卡片 + 牌桌轻微震动 + 下坠不和谐音 `sfx/badbeat.wav`,3.6s 后淡出。

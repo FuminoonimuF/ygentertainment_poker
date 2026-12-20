@@ -310,13 +310,13 @@ python3 tools/beta_cleanup.py --yes    # 删除 game/data/beta 与 game/data/roo
 
 ### 底池火箭
 
-- 规则:本手底池**严格大于 20000**(`game/celebrations.py:POT_ROCKET_THRESHOLD`)时,
+- 规则:本手底池**严格大于 10000**(`game/celebrations.py:POT_ROCKET_THRESHOLD`)时,
   服务端向全桌广播一次 `{"t":"rocket", hand_id, pot, threshold}`;同一 `hand_id` 只触发一次。
 - 判定时机:开局与每次行动后(`server.py:after_action` → `_check_rocket`)。
 - 表现:约 4.4 秒升空(总特效 ~5.2 秒),104px 火箭 + 64px 尾焰、22 团烟雾、
   升空闪光与牌桌轻微震屏、25px 金色提示;音效为 4.6 秒渐强式"紧张—爆发"。
 - 表现:`game/web/rocket/rocket.svg` + `flame.svg` 从画面左下升到右上,带烟雾与
-  「底池突破 20,000!」提示;音效 `sfx/rocket-launch.wav`。
+  「底池突破 10,000!」提示;音效 `sfx/rocket-launch.wav`。
   特效层 `pointer-events: none`,不挡点击;支持 `prefers-reduced-motion`。
 
 ### 测试
@@ -343,9 +343,9 @@ pnpm preview:rocket    # 只录火箭
 
 ## Beta2 娱乐层(2026-12-20)
 
-- **连胜**:连续赢下 3 手(3/6/9…)全桌播报「火热手感 ×N」,座位火焰 + 音效;分池时每个赢家都算。
+- **连胜**:连续赢下 3 手(3/6/9…)全桌播报「火热手感 ×N」,座位升腾火舌(canvas 粒子火焰)+ 音效;分池时每个赢家都算。
 - **筹码飞行**:结算时底池筹码从桌面飞向赢家座位,金额越大筹码越多。
-- **Bad Beat**:底池严格大于 20000 且 turn 领先者被反超时,全屏 BAD BEAT 特效 + 下坠音效。
+- **Bad Beat**:底池严格大于 10000 且 turn 领先者被反超时,全屏 BAD BEAT 特效 + 下坠音效。
 - **战绩分享**:顶栏「战绩」生成本地 PNG(公共牌/底池/赢家/亮出的底牌),
   手机优先调起系统分享(可发微信),否则下载或长按保存;全程不经服务器。
 - 代码:game/entertainment.py、game/web/js/features/entertainment.js、

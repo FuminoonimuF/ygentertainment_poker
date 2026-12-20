@@ -62,15 +62,7 @@ export function playStreak(ev) {
   layer.appendChild(badge);
 
   if (!reduceMotion()) {
-    for (let i = 0; i < 10; i++) {
-      const flame = document.createElement("span");
-      flame.className = "streak-flame";
-      flame.style.left = cx + "px";
-      flame.style.top = (topY + 6) + "px";
-      flame.style.setProperty("--i", String(i));
-      flame.style.setProperty("--dx", `${(Math.random() * 60 - 30).toFixed(0)}px`);
-      layer.appendChild(flame);
-    }
+    spawnFire(layer, cx, topY + 6);
     pos.el.classList.remove("streak-hot");
     void pos.el.offsetWidth;
     pos.el.classList.add("streak-hot");
@@ -79,9 +71,160 @@ export function playStreak(ev) {
   playSfx("streak", 0, 0.6);
   clearTimeout(streakTimer);
   streakTimer = setTimeout(() => {
-    layer.querySelectorAll(".streak-badge, .streak-flame")
+    layer.querySelectorAll(".streak-badge, .streak-fire")
       .forEach((el) => el.remove());
   }, 2600);
+}
+
+/* 粒子火焰:canvas 逐帧绘制,比 CSS 色块更接近真实火苗。
+   火苗由大量短命粒子组成,叠加混合(ligher)产生发光核心与橙色边缘。 */
+function spawnFire(layer, cx, baseY) {
+  const W = 180;
+  const H = 170;
+  const canvas = document.createElement("canvas");
+  canvas.className = "streak-fire";
+  canvas.width = W;
+  canvas.height = H;
+  canvas.style.left = cx - W / 2 + "px";
+  // 火苗从座位上沿向上燃烧,不遮挡名字与筹码
+  canvas.style.top = baseY - H + 6 + "px";
+  layer.appendChild(canvas);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  const parts = [];
+  const DURATION = 2600;
+  const start = performance.now();
+  let lastSpawn = 0;
+  let raf = 0;
+
+  // 火星:从火舌里窜出的小亮点,数量少、速度快
+  const spawn = (now) => {
+    const rate = 0.22;
+    const n = Math.min(3, Math.max(0, (now - lastSpawn) * rate));
+    lastSpawn = now;
+    for (let i = 0; i < n; i++) {
+      parts.push({
+        x: W / 2 + (Math.random() - 0.5) * 20,
+        y: H - 18 - Math.random() * 30,
+        vx: (Math.random() - 0.5) * 1.1,
+        vy: 1.8 + Math.random() * 1.6,
+        r: 1.2 + Math.random() * 1.4,
+        life: 0,
+        ttl: 480 + Math.random() * 420,
+        seed: Math.random() * 6.28,
+      });
+    }
+  };
+
+  // 一簇火舌:外焰(橙红) + 内焰(金黄) + 焰心(近白)
+  const tongue = (x, baseY2, h, w, sway, stops) => {
+    const topX = x + sway;
+    ctx.beginPath();
+    ctx.moveTo(x - w / 2, baseY2);
+    ctx.bezierCurveTo(x - w * 0.66, baseY2 - h * 0.34,
+      topX - w * 0.2, baseY2 - h * 0.74, topX, baseY2 - h);
+    ctx.bezierCurveTo(topX + w * 0.22, baseY2 - h * 0.7,
+      x + w * 0.66, baseY2 - h * 0.32, x + w / 2, baseY2);
+    ctx.closePath();
+    const g = ctx.createLinearGradient(x, baseY2, topX, baseY2 - h);
+    stops.forEach(([at, color]) => g.addColorStop(at, color));
+    ctx.fillStyle = g;
+    ctx.fill();
+  };
+
+  const frame = (now) => {
+    const age = now - start;
+    ctx.clearRect(0, 0, W, H);
+    if (age < DURATION - 500) spawn(now);
+    ctx.globalCompositeOperation = "lighter";
+
+    // 整体火势:先弱后旺再收,带随机抖动
+    const ramp = Math.min(1, age / 260) * Math.max(0, 1 - (age - (DURATION - 700)) / 700);
+    const flick = 1 + 0.07 * Math.sin(age * 0.021) + 0.05 * Math.sin(age * 0.047);
+    const baseY2 = H - 8;
+    const t = age / 1000;
+
+    // 火焰整体辉光:填补火舌之间的缝隙,让外轮廓更柔和
+    const halo = ctx.createRadialGradient(W / 2, baseY2 - 34, 4,
+      W / 2, baseY2 - 34, 58);
+    halo.addColorStop(0, `rgba(255,170,60,${0.22 * ramp})`);
+    halo.addColorStop(0.55, `rgba(255,110,25,${0.11 * ramp})`);
+    halo.addColorStop(1, "rgba(200,50,8,0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.ellipse(W / 2, baseY2 - 34, 50, 62, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 外焰(3 条,宽、暗)
+    for (let i = 0; i < 3; i++) {
+      const ph = i * 2.1 + 0.4;
+      const h = (86 + i * 10) * ramp * flick * (0.92 + 0.08 * Math.sin(t * 5.5 + ph));
+      const sway = Math.sin(t * 2.6 + ph) * (7 + i * 1.5);
+      tongue(W / 2 + (i - 1) * 17, baseY2, h, 30 - i * 3, sway, [
+        [0, `rgba(255,150,40,${0.5 * ramp})`],
+        [0.45, `rgba(240,90,18,${0.34 * ramp})`],
+        [1, "rgba(160,30,6,0)"],
+      ]);
+    }
+    // 内焰(2 条)
+    for (let i = 0; i < 2; i++) {
+      const ph = i * 2.7 + 1.2;
+      const h = 58 * ramp * flick * (0.9 + 0.12 * Math.sin(t * 6.6 + ph));
+      const sway = Math.sin(t * 3.1 + ph) * 5;
+      tongue(W / 2 + (i - 0.5) * 12, baseY2 - 2, h, 17, sway, [
+        [0, `rgba(255,226,150,${0.75 * ramp})`],
+        [0.5, `rgba(255,170,50,${0.5 * ramp})`],
+        [1, "rgba(220,80,10,0)"],
+      ]);
+    }
+    // 焰心
+    tongue(W / 2, baseY2 - 4, 38 * ramp * flick, 9,
+      Math.sin(t * 4.2) * 3, [
+        [0, `rgba(255,252,230,${0.9 * ramp})`],
+        [0.6, `rgba(255,220,120,${0.55 * ramp})`],
+        [1, "rgba(255,180,60,0)"],
+      ]);
+
+    // 火星
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      const dt = 16.7;
+      p.life += dt;
+      if (p.life > p.ttl) { parts.splice(i, 1); continue; }
+      const pt = p.life / p.ttl;
+      const k = dt / 16.7;
+      p.x += p.vx * k + Math.sin(p.life * 0.02 + p.seed) * 0.5;
+      p.y -= p.vy * k * (1.1 - pt * 0.4);
+      const alpha = (1 - pt) * 0.9;
+      ctx.fillStyle = pt < 0.4
+        ? `rgba(255,236,170,${alpha})`
+        : `rgba(255,140,40,${alpha})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * (1 - pt * 0.5), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // 底部持续的火心
+    const baseAlpha = Math.max(0, 1 - age / DURATION) * 0.46;
+    if (baseAlpha > 0) {
+      const glow = ctx.createRadialGradient(W / 2, H - 6, 2, W / 2, H - 6, 28);
+      glow.addColorStop(0, `rgba(255,240,190,${baseAlpha})`);
+      glow.addColorStop(0.5, `rgba(255,150,40,${baseAlpha * 0.55})`);
+      glow.addColorStop(1, "rgba(255,90,10,0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(W / 2, H - 6, 28, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = "source-over";
+    if (age < DURATION) raf = requestAnimationFrame(frame);
+  };
+  raf = requestAnimationFrame(frame);
+  // 兜底清理,避免标签页切后台时 rAF 停住留下画布
+  setTimeout(() => {
+    cancelAnimationFrame(raf);
+    canvas.remove();
+  }, DURATION + 200);
 }
 
 /* ---------------- 结算:底池筹码飞向赢家 ---------------- */

@@ -10,13 +10,13 @@ const RESULT = {
   hand_id: "mock-ent-1",
   board: ["Ah", "Kd", "7c", "2s", "Th"],
   board2: [],
-  pots: [{ amount: 25000, winners: [12], awards: { 12: 25000 } }],
+  pots: [{ amount: 12500, winners: [12], awards: { 12: 12500 } }],
   showdown_hands: [{ pid: 12, name: "Mia", cat: "顺子 K", rank: 4, run: 1 }],
   win_board1: [0, 1, 2, 4],
   win_board2: [],
   showdown: true,
   shown: { "12": ["Qc", "Jc"] },
-  pot: 25000,
+  pot: 12500,
   players: { "11": "You", "12": "Mia", "13": "Leo", "14": "Zoe" },
 };
 
@@ -34,7 +34,19 @@ export default {
       () => requestAnimationFrame(r))));
     await page.waitForTimeout(260);
     step("streak badge", await page.locator(".streak-badge").count() === 1);
-    step("streak flames", await page.locator(".streak-flame").count() >= 8);
+    step("streak fire canvas", await page.locator(".streak-fire").count() === 1);
+    const firePixels = await page.evaluate(() => {
+      const c = document.querySelector(".streak-fire");
+      if (!c) return { max: 0, nonzero: 0 };
+      const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+      let max = 0, nonzero = 0;
+      for (let i = 3; i < d.length; i += 4) {
+        if (d[i] > max) max = d[i];
+        if (d[i] > 0) nonzero += 1;
+      }
+      return { max, nonzero };
+    });
+    step("fire has pixels", !!firePixels && firePixels.max > 40 && firePixels.nonzero > 100, { firePixels });
     step("badge visible", await page.locator(".streak-badge")
       .evaluate((el) => Number(getComputedStyle(el).opacity) > 0.5));
     step("seat highlighted", await page.locator('.seat[data-pid="12"]')
@@ -56,7 +68,7 @@ export default {
 
     // 3) Bad Beat
     await page.evaluate(() => window.__mockEmit({
-      t: "badbeat", pid: 13, name: "Leo", pot: 25000,
+      t: "badbeat", pid: 13, name: "Leo", pot: 12500,
       lost_to: "Mia", cat_turn: "两对 A K", cat_final: "顺子 K",
     }));
     await page.waitForTimeout(260);
