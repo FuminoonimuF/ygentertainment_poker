@@ -29,10 +29,10 @@ const MIME = {
 /* ---------------- 假牌桌状态 ---------------- */
 export function makeState(over) {
   const seats = [
-    { seat: 1, pid: 11, name: "You", identity: "you", avatar: "", stack: 2400, buyin: 3000, buyout: 0, bet: 0, folded: false, all_in: false, hole: ["As", "Kh"], in_hand: true, is_me: true, online: true, sitting_out: false, away: false, next_hand: false, is_bot: false, chip_pending: null },
-    { seat: 2, pid: 12, name: "Mia", identity: "mia", avatar: "", stack: 1850, buyin: 2000, buyout: 0, bet: 20, folded: false, all_in: false, hole: [], in_hand: true, is_me: false, online: true, sitting_out: false, away: false, next_hand: false, is_bot: false, chip_pending: null },
-    { seat: 3, pid: 13, name: "Leo", identity: "leo", avatar: "", stack: 3210, buyin: 3000, buyout: 0, bet: 40, folded: false, all_in: false, hole: [], in_hand: true, is_me: false, online: true, sitting_out: false, away: false, next_hand: false, is_bot: false, chip_pending: null },
-    { seat: 4, pid: 14, name: "Zoe", identity: "zoe", avatar: "", stack: 980, buyin: 1000, buyout: 0, bet: 0, folded: true, all_in: false, hole: [], in_hand: true, is_me: false, online: true, sitting_out: false, away: false, next_hand: false, is_bot: false, chip_pending: null },
+    { seat: 1, pid: 11, name: "You", identity: "you", avatar: "", stack: 2400, buyin: 3000, buyout: 0, bet: 0, folded: false, all_in: false, hole: ["As", "Kh"], in_hand: true, is_me: true, online: true, sitting_out: false, away: false, next_hand: false, is_bot: false, streak: 0, chip_pending: null },
+    { seat: 2, pid: 12, name: "Mia", identity: "mia", avatar: "", stack: 1850, buyin: 2000, buyout: 0, bet: 20, folded: false, all_in: false, hole: [], in_hand: true, is_me: false, online: true, sitting_out: false, away: false, next_hand: false, is_bot: false, streak: 0, chip_pending: null },
+    { seat: 3, pid: 13, name: "Leo", identity: "leo", avatar: "", stack: 3210, buyin: 3000, buyout: 0, bet: 40, folded: false, all_in: false, hole: [], in_hand: true, is_me: false, online: true, sitting_out: false, away: false, next_hand: false, is_bot: false, streak: 0, chip_pending: null },
+    { seat: 4, pid: 14, name: "Zoe", identity: "zoe", avatar: "", stack: 980, buyin: 1000, buyout: 0, bet: 0, folded: true, all_in: false, hole: [], in_hand: true, is_me: false, online: true, sitting_out: false, away: false, next_hand: false, is_bot: false, streak: 0, chip_pending: null },
   ];
   return {
     t: "state",

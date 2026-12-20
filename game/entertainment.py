@@ -31,10 +31,10 @@ def update_streaks(streaks: dict[int, int], winner_pids, all_pids) -> dict[int, 
 
 def streak_events(streaks: dict[int, int], names: dict[int, str],
                   step: int = STREAK_STEP) -> list[dict]:
-    """连胜达到 step 的整数倍时,给全桌发一条事件。"""
+    """连胜达到 step 之后,每赢一手都发一条事件(3、4、5…都会播报)。"""
     out = []
     for pid, n in sorted(streaks.items()):
-        if n and step > 0 and n % step == 0:
+        if n and step > 0 and n >= step:
             out.append({
                 "t": "streak",
                 "pid": int(pid),

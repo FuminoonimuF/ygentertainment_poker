@@ -11,6 +11,7 @@ import { rt } from "../state/rt.js";
 import { seatEls } from "./table/seats.js";
 
 let streakTimer = null;
+const streakTags = new Map();     // pid -> 常驻「火热手感」标签
 let flyKey = "";
 let bbTimer = null;
 let shareCanvas = null;
@@ -48,18 +49,11 @@ export function playStreak(ev) {
   const stage = $("#tableStage");
   if (!layer || !stage || !pos.el) return;
   const n = Number(ev.streak) || 3;
-  // 用座位铭牌的实际位置定位:徽章浮在铭牌上方,火焰从铭牌顶部升起
+  // 用座位铭牌的实际位置定位:火焰从铭牌顶部升起
   const sr = stage.getBoundingClientRect();
   const rr = pos.el.getBoundingClientRect();
   const cx = rr.left + rr.width / 2 - sr.left;
   const topY = rr.top - sr.top;
-
-  const badge = document.createElement("div");
-  badge.className = "streak-badge";
-  badge.textContent = tt(`火热手感 ×${n}`);
-  badge.style.left = cx + "px";
-  badge.style.top = (topY - 6) + "px";
-  layer.appendChild(badge);
 
   if (!reduceMotion()) {
     spawnFire(layer, cx, topY + 6);
@@ -69,11 +63,56 @@ export function playStreak(ev) {
     setTimeout(() => pos.el.classList.remove("streak-hot"), 2600);
   }
   playSfx("streak", 0, 0.6);
+  // 连胜标签常驻显示,数字随 state 刷新(见 syncStreakTags)
   clearTimeout(streakTimer);
   streakTimer = setTimeout(() => {
-    layer.querySelectorAll(".streak-badge, .streak-fire")
-      .forEach((el) => el.remove());
+    layer.querySelectorAll(".streak-fire").forEach((el) => el.remove());
   }, 2600);
+}
+
+/* 常驻标签:连胜 >= 3 一直显示,继续赢则 +1,输一手(state 里 streak=0)即消失 */
+const FLAME_SVG =
+  '<svg viewBox="0 0 16 20" aria-hidden="true">' +
+  '<path d="M8 1c4 5 6 7 6 11a6 6 0 0 1-12 0c0-2 1-4 2.5-6 .3 1.6 1 2.6 2 3.2' +
+  'C6.2 6.5 7 3.8 8 1z" fill="currentColor"/></svg>';
+
+function syncStreakTags(st) {
+  const layer = $("#fxLayer");
+  const stage = $("#tableStage");
+  if (!layer || !stage) return;
+  if (!st || !st.seats) return;
+  const sr = stage.getBoundingClientRect();
+  const alive = new Set();
+  st.seats.forEach((s) => {
+    const n = Number(s.streak || 0);
+    if (n < 3) return;
+    alive.add(s.pid);
+    let el = streakTags.get(s.pid);
+    if (!el) {
+      el = document.createElement("div");
+      el.className = "streak-tag";
+      el.innerHTML = FLAME_SVG;
+      el.appendChild(document.createElement("span"));
+      layer.appendChild(el);
+      streakTags.set(s.pid, el);
+    }
+    const seatEl = seatEls.get(s.seat);
+    if (!seatEl) return;
+    const r = seatEl.getBoundingClientRect();
+    el.style.left = (r.left + r.width / 2 - sr.left) + "px";
+    el.style.top = (r.top - sr.top - 6) + "px";
+    const span = el.querySelector("span");
+    const text = tt(`火热手感 ×${n}`);
+    if (span && span.textContent !== text) span.textContent = text;
+    el.dataset.streak = String(n);
+  });
+  streakTags.forEach((el, pid) => {
+    if (!alive.has(pid)) {
+      el.classList.add("fade");
+      setTimeout(() => el.remove(), 320);
+      streakTags.delete(pid);
+    }
+  });
 }
 
 /* 粒子火焰:canvas 逐帧绘制,比 CSS 色块更接近真实火苗。
@@ -289,9 +328,10 @@ export function playBadBeat(ev) {
   const pot = Number(ev.pot || 0).toLocaleString("en-US");
   layer.innerHTML =
     '<div class="bb-card">' +
-    '<div class="bb-title">BAD BEAT</div>' +
-    `<div class="bb-line">${escapeText(ev.name || "")} 在 turn 领先(${escapeText(ev.cat_turn || "")})</div>` +
-    `<div class="bb-line bb-sub">却被 ${escapeText(ev.lost_to || "")} 反超 · 底池 ${pot}</div>` +
+    `<div class="bb-title">${tt("天塌了")}</div>` +
+    `<div class="bb-line">${escapeText(ev.name || "")} ${escapeText(ev.cat_turn || "")} ` +
+    `被 ${escapeText(ev.lost_to || "")} 反超</div>` +
+    `<div class="bb-line bb-sub">底池 ${pot}</div>` +
     "</div>";
   layer.hidden = false;
   layer.classList.remove("out");
@@ -536,7 +576,9 @@ export function saveShareImage() {
 
 /* ---------------- 渲染入口 ---------------- */
 export function renderEntertainment(st) {
-  if (!st || !st.result) {
+  if (!st) return;
+  syncStreakTags(st);
+  if (!st.result) {
     flyKey = "";
     return;
   }

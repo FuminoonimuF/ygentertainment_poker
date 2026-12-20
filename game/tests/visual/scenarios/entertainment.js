@@ -33,7 +33,23 @@ export default {
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(
       () => requestAnimationFrame(r))));
     await page.waitForTimeout(260);
-    step("streak badge", await page.locator(".streak-badge").count() === 1);
+    step("no tag before state", await page.locator(".streak-tag").count() === 0);
+    // 连胜数来自 state:3 连 -> 常驻标签;4 连 -> 数字 +1
+    const withStreak = (n) => window.__mockEmit({
+      t: "state",
+      ...window.__mock.lastState,
+      seats: window.__mock.lastState.seats.map((s) =>
+        (s.pid === 12 ? { ...s, streak: n } : s)),
+    });
+    await page.evaluate(withStreak, 3);
+    await page.waitForTimeout(160);
+    step("streak tag shown", await page.locator(".streak-tag").count() === 1);
+    step("streak tag text x3",
+      /×3/.test(await page.locator(".streak-tag span").textContent() || ""));
+    await page.evaluate(withStreak, 4);
+    await page.waitForTimeout(140);
+    step("streak tag increments",
+      /×4/.test(await page.locator(".streak-tag span").textContent() || ""));
     step("streak fire canvas", await page.locator(".streak-fire").count() === 1);
     const firePixels = await page.evaluate(() => {
       const c = document.querySelector(".streak-fire");
@@ -47,13 +63,16 @@ export default {
       return { max, nonzero };
     });
     step("fire has pixels", !!firePixels && firePixels.max > 40 && firePixels.nonzero > 100, { firePixels });
-    step("badge visible", await page.locator(".streak-badge")
-      .evaluate((el) => Number(getComputedStyle(el).opacity) > 0.5));
     step("seat highlighted", await page.locator('.seat[data-pid="12"]')
       .evaluate((el) => el.classList.contains("streak-hot")));
     await shot("01-streak");
     await page.waitForTimeout(2400);
-    step("streak badge cleared", await page.locator(".streak-badge").count() === 0);
+    step("tag persists after burst", await page.locator(".streak-tag").count() === 1);
+    step("fire cleared", await page.locator(".streak-fire").count() === 0);
+    // 输一手:state 里 streak 归零 -> 标签淡出
+    await page.evaluate(withStreak, 0);
+    await page.waitForTimeout(420);
+    step("tag removed after loss", await page.locator(".streak-tag").count() === 0);
 
     // 2) 结算:筹码飞行
     await page.evaluate((res) => window.__mockEmit({
@@ -73,7 +92,7 @@ export default {
     }));
     await page.waitForTimeout(260);
     step("badbeat shown", await page.locator("#badbeatLayer").isVisible());
-    step("badbeat title", (await page.locator("#badbeatLayer .bb-title").textContent()) === "BAD BEAT");
+    step("badbeat title", (await page.locator("#badbeatLayer .bb-title").textContent()) === "天塌了");
     const bbText = await page.locator("#badbeatLayer .bb-card").textContent();
     step("badbeat names", /Leo/.test(bbText) && /Mia/.test(bbText), { bbText });
     await shot("03-badbeat");

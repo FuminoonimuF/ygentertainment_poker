@@ -5,10 +5,14 @@
 ## 1. 连胜「火热手感」
 
 - 服务端 `game/entertainment.py`:`update_streaks` 记录每人连续赢手数(分池时每个赢家都 +1),
-  达到 3、6、9… 时生成 `streak` 事件;其他人清零。
+  **达到 3 之后每赢一手都生成 `streak` 事件**(3、4、5…);其他人清零。
+- `state.seats[].streak` 下发连胜数,客户端**常驻**显示「火热手感 ×N」标签;
+  继续赢则数字 +1,输一手(state 里归零)标签淡出。
 - `Room._finish_hand` 结算时更新,并在状态广播之后通过 `flush_events` 发全桌。
-- 前端 `features/entertainment.js#playStreak`:座位铭牌上方浮出「火热手感 ×N」徽章,
-  canvas 粒子火焰(火舌 + 火星 + 辉光)从铭牌上沿升腾,座位铭牌金光脉冲,播放上扬三连音 `sfx/streak.wav`。
+- 前端 `features/entertainment.js`:
+  - `syncStreakTags`:按 `state.seats[].streak` 常驻渲染标签(随时跟随座位,断线重连也不丢);
+  - `playStreak`:每次连胜触发一次 canvas 火舌(外焰/内焰/焰心 + 火星 + 辉光)与
+    座位金光脉冲,播放上扬三连音 `sfx/streak.wav`。
 
 ## 2. 结算:底池筹码飞向赢家
 
@@ -21,7 +25,7 @@
 - 服务端 `entertainment.detect_bad_beat`:摊牌且公共牌 5 张、底池 **严格大于** 10000 时,
   用 turn 的 4 张公共牌算每人最佳牌型,若 turn 领先者最终没赢下底池,且其 turn 牌型 ≥ 两对,
   则生成 `badbeat` 事件(含领先牌型与被反超对象)。
-- 前端:全屏压暗 + 「BAD BEAT」卡片 + 牌桌轻微震动 + 下坠不和谐音 `sfx/badbeat.wav`,3.6s 后淡出。
+- 前端:全屏压暗 + 大字「**天塌了**」+ 反超说明与底池 + 牌桌轻微震动 + 下坠不和谐音 `sfx/badbeat.wav`,3.6s 后淡出。
 - `prefers-reduced-motion` 下关闭震动。
 
 ## 4. 战绩分享图

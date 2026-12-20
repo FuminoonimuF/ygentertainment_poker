@@ -503,6 +503,8 @@ class Room:
                 "away": (p.pid in self.away or p.pid in self.pending_leave),
                 "next_hand": p.pid in self.next_hand_pids,
                 "is_bot": p.pid in self.bots,
+                # 连胜手数:客户端据此常驻显示「火热手感 ×N」,输一手即清零
+                "streak": int(self.win_streak.get(p.pid, 0)),
                 "chip_pending": self._chip_pending(p.pid),
             })
         legal = (hand.legal(pid)

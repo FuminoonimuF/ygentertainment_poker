@@ -62,7 +62,7 @@ class TestStreak(unittest.TestCase):
         s = E.update_streaks(s, [2], [1, 2])
         self.assertEqual(s[2], 3)
 
-    def test_02_events_at_multiples(self):
+    def test_02_events_from_three_up(self):
         names = {1: "Alice", 2: "Bob"}
         self.assertEqual(E.streak_events({1: 2}, names), [])
         ev = E.streak_events({1: 3}, names)
@@ -71,8 +71,10 @@ class TestStreak(unittest.TestCase):
         self.assertEqual((ev[0]["pid"], ev[0]["name"], ev[0]["streak"]),
                          (1, "Alice", 3))
         self.assertIn("×3", ev[0]["label"])
+        # 继续赢:4 连、5 连也要播报,数字随之增长
+        self.assertEqual(E.streak_events({1: 4}, names)[0]["streak"], 4)
+        self.assertIn("×4", E.streak_events({1: 4}, names)[0]["label"])
         self.assertEqual(len(E.streak_events({1: 6}, names)), 1)
-        self.assertEqual(E.streak_events({1: 4}, names), [])
 
     def test_03_split_pot_counts_every_winner(self):
         s = E.update_streaks({3: 2, 4: 1}, [3, 4], [3, 4, 5])
@@ -230,6 +232,9 @@ class TestRoomIntegration(unittest.TestCase):
         streak = [e for e in room.event_queue if e["t"] == "streak"][0]
         self.assertEqual(streak["streak"], 3)
         self.assertEqual(streak["pid"], 1)
+        # state 里座位带连胜数,客户端据此常驻展示
+        seat = [s for s in room._view(1)["seats"] if s["pid"] == 1][0]
+        self.assertEqual(seat["streak"], 3)
 
     def test_09_bad_beat_queued_with_big_pot(self):
         room = self.make_room()
