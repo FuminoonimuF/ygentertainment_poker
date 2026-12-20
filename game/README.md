@@ -340,3 +340,14 @@ pnpm preview:rocket    # 只录火箭
   `FFMPEG_PATH` 可指定 ffmpeg 可执行文件。
 - 静态资源经 Flask `/game/` 访问时由现有兜底路由提供;直连 8001 时 `/throw`、`/rocket`
   已由 `server.py` 单独挂载。
+
+## Beta2 娱乐层(2026-12-20)
+
+- **连胜**:连续赢下 3 手(3/6/9…)全桌播报「火热手感 ×N」,座位火焰 + 音效;分池时每个赢家都算。
+- **筹码飞行**:结算时底池筹码从桌面飞向赢家座位,金额越大筹码越多。
+- **Bad Beat**:底池严格大于 20000 且 turn 领先者被反超时,全屏 BAD BEAT 特效 + 下坠音效。
+- **战绩分享**:顶栏「战绩」生成本地 PNG(公共牌/底池/赢家/亮出的底牌),
+  手机优先调起系统分享(可发微信),否则下载或长按保存;全程不经服务器。
+- 代码:game/entertainment.py、game/web/js/features/entertainment.js、
+  game/web/css/33-entertainment.css;说明见 docs/entertainment-pack.md。
+- **未做**:每周 MVP 榜单(需要持久化周统计与本周是否看过,暂缓)。

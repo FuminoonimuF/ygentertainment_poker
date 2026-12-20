@@ -30,6 +30,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from game import celebrations
+from game import entertainment
 from game import interactions
 from game.celebrations import POT_ROCKET_THRESHOLD, RocketGate
 from game.engine.evaluator import best7_combo, cat_label
@@ -309,6 +310,9 @@ class Room:
         # 道具额度:开局 0 个,每手结束后赢最多筹码的玩家 +1,整轮游戏内累积
         self.throw_credits: dict[int, int] = {}
         self.last_credit_pid: int | None = None
+        # 连胜与结算特效事件(状态广播之后再统一发送)
+        self.win_streak: dict[int, int] = {}
+        self.event_queue: list[dict] = []
         # 底池火箭:严格大于 20000 时每手最多放一次
         self.rocket_gate = RocketGate(POT_ROCKET_THRESHOLD)
         self.created_at = time.time()
@@ -792,6 +796,21 @@ class Room:
             # 庆祝特效失败绝不能影响牌局推进
             log.exception("rocket check failed table=%s", self.id)
         await self.broadcast()
+        await self.flush_events()
+
+    async def flush_events(self):
+        """把结算产生的娱乐事件(连胜/Bad Beat)在状态广播之后发给全桌。"""
+        events, self.event_queue = self.event_queue, []
+        for ev in events:
+            await self.emit(ev)
+
+    async def emit(self, event: dict):
+        """向全桌广播一条纯展示事件;单个连接失败不影响其他人。"""
+        for pid, c in list(self.conns.items()):
+            try:
+                await c.ws.send_json(event)
+            except Exception:                          # noqa: BLE001
+                self.leave(c)
 
     def _apply_pending_chip(self):
         """本手结算后执行对局中提交的买入/卖出(下一手生效)。"""
@@ -927,7 +946,30 @@ class Room:
             "win_board1": sorted(win_board[1]),
             "win_board2": sorted(win_board[2]),
             "showdown": bool(hand.went_to_showdown),
+            # 分享战绩图用:本手亮出的底牌(只含已 Show 的)
+            "shown": {str(pid): list(cards)
+                      for pid, cards in self.last_shown.items()},
+            "pot": int(self.last_pot),
+            "players": {str(p.pid): self.table.players[p.pid].name
+                        for p in hand.players.values()
+                        if p.pid in self.table.players},
         }
+        # ---- 连胜:赢家 +1,其他人清零;达到 3 的倍数播报「火热手感」
+        awards = interactions.awards_by_pid(hist.get("pots") or [])
+        winner_pids = [pid for pid, amt in awards.items() if amt > 0]
+        self.win_streak = entertainment.update_streaks(
+            self.win_streak, winner_pids, self.table.players.keys())
+        names = {p.pid: p.name for p in self.table.players.values()}
+        for ev in entertainment.streak_events(self.win_streak, names):
+            self.event_queue.append(ev)
+        # ---- Bad Beat:底池 > 20000 且 turn 领先者被反超
+        bb = entertainment.detect_bad_beat(
+            hand, winner_pids, names,
+            entertainment.BADBEAT_POT_THRESHOLD)
+        if bb:
+            beta_event("bad_beat", table=self.id, pid=bb["pid"],
+                       pot=bb["pot"], lost_to=bb["lost_to_pid"])
+            self.event_queue.append(bb)
         # 手牌日志脱敏:只写入本手已 Show(含摊牌自动亮牌)的底牌
         hist_log = copy.deepcopy(hist)
         for p in hist_log.get("players", []):

@@ -34,3 +34,4 @@
 @import url("css/31-ui-polish.css");
 /* 道具互动与底池火箭排在 UI polish 之后,保持其覆盖关系 */
 @import url("css/32-throw-rocket.css");
+@import url("css/33-entertainment.css");

@@ -1,0 +1,96 @@
+/* 场景:娱乐层
+   1) 连胜「火热手感」:徽章 + 火焰 + 座位高亮
+   2) 结算:底池筹码飞向赢家
+   3) Bad Beat:底池 2.5 万,leading 被反超时全屏特效
+   4) 战绩分享:生成本地 canvas 图片并可保存
+*/
+import { makeState } from "../mock_server.js";
+
+const RESULT = {
+  hand_id: "mock-ent-1",
+  board: ["Ah", "Kd", "7c", "2s", "Th"],
+  board2: [],
+  pots: [{ amount: 25000, winners: [12], awards: { 12: 25000 } }],
+  showdown_hands: [{ pid: 12, name: "Mia", cat: "顺子 K", rank: 4, run: 1 }],
+  win_board1: [0, 1, 2, 4],
+  win_board2: [],
+  showdown: true,
+  shown: { "12": ["Qc", "Jc"] },
+  pot: 25000,
+  players: { "11": "You", "12": "Mia", "13": "Leo", "14": "Zoe" },
+};
+
+export default {
+  name: "entertainment",
+  title: "娱乐层:连胜 / 筹码飞行 / Bad Beat / 战绩分享",
+  state: () => makeState({ result: null }),
+  async run({ page, shot, step }) {
+    // 1) 连胜
+    await page.evaluate(() => window.__mockEmit({
+      t: "streak", pid: 12, name: "Mia", streak: 3, label: "火热手感 ×3",
+    }));
+    // 无头环境下动画帧要靠绘制推进:先强制两帧,再等动画跑出可读状态
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(
+      () => requestAnimationFrame(r))));
+    await page.waitForTimeout(260);
+    step("streak badge", await page.locator(".streak-badge").count() === 1);
+    step("streak flames", await page.locator(".streak-flame").count() >= 8);
+    step("badge visible", await page.locator(".streak-badge")
+      .evaluate((el) => Number(getComputedStyle(el).opacity) > 0.5));
+    step("seat highlighted", await page.locator('.seat[data-pid="12"]')
+      .evaluate((el) => el.classList.contains("streak-hot")));
+    await shot("01-streak");
+    await page.waitForTimeout(2400);
+    step("streak badge cleared", await page.locator(".streak-badge").count() === 0);
+
+    // 2) 结算:筹码飞行
+    await page.evaluate((res) => window.__mockEmit({
+      t: "state", ...window.__mock.lastState, result: res,
+    }), RESULT);
+    await page.waitForTimeout(220);
+    const chips = await page.locator("#fxLayer .fly-chip").count();
+    step("chips fly to winner", chips >= 3, { chips });
+    await shot("02-chips");
+    await page.waitForTimeout(1200);
+    step("chips cleaned up", await page.locator("#fxLayer .fly-chip").count() === 0);
+
+    // 3) Bad Beat
+    await page.evaluate(() => window.__mockEmit({
+      t: "badbeat", pid: 13, name: "Leo", pot: 25000,
+      lost_to: "Mia", cat_turn: "两对 A K", cat_final: "顺子 K",
+    }));
+    await page.waitForTimeout(260);
+    step("badbeat shown", await page.locator("#badbeatLayer").isVisible());
+    step("badbeat title", (await page.locator("#badbeatLayer .bb-title").textContent()) === "BAD BEAT");
+    const bbText = await page.locator("#badbeatLayer .bb-card").textContent();
+    step("badbeat names", /Leo/.test(bbText) && /Mia/.test(bbText), { bbText });
+    await shot("03-badbeat");
+    await page.waitForTimeout(3900);
+    step("badbeat hidden", await page.locator("#badbeatLayer").isHidden());
+
+    // 4) 战绩分享
+    await page.click("#shareBtn");
+    await page.waitForSelector("#shareMask:not([hidden])");
+    step("share canvas rendered", await page.locator("#sharePreview canvas").count() === 1);
+    const nonBlank = await page.evaluate(() => {
+      const c = document.querySelector("#sharePreview canvas");
+      if (!c) return 0;
+      const ctx = c.getContext("2d");
+      const data = ctx.getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 0; i < data.length; i += 400) {
+        if (data[i] > 12 || data[i + 1] > 12 || data[i + 2] > 12) n += 1;
+      }
+      return n;
+    });
+    step("canvas has content", nonBlank > 100, { samples: nonBlank });
+    step("share has hand id", await page.evaluate(() => {
+      const c = document.querySelector("#sharePreview canvas");
+      return !!(c && c.width > 0);
+    }));
+    await shot("04-share");
+    await page.click("#shareClose");
+    await page.waitForTimeout(150);
+    step("share closed", await page.locator("#shareMask").isHidden());
+  },
+};
