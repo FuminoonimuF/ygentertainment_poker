@@ -268,6 +268,13 @@ python3 tools/beta_cleanup.py --yes    # 删除 game/data/beta 与 game/data/roo
 - 外观按用户名保存在浏览器 `localStorage`，不上传服务器；牌桌与回放共用。
 - 完整功能清单见 `feature/YGEPN-features.md`。
 
+## 2.0 Beta1.0 移动端分发
+
+- 合并正式 2.0 移动端代码：真实牌面、品牌牌背、跑马单双轮节奏、多套 UI 风格、
+  翻牌后常驻牌型、跑马实时胜率与赢家气泡、组件化零构建前端。
+- APK 使用 `2.0.0-beta1.0`、versionCode 35，仅用于线下 Beta 分发；
+  不写入正式 `/api/app/manifest` 或 `apk/dist/version.json`。
+
 ## 已知限制
 
 - 必须登录看板账号;会话过期后需重新登录;

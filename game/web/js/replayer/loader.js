@@ -90,7 +90,7 @@ export async function loadCloth() {
     if (["classic", "cream", "midnight", "four"].includes(face)) {
       document.body.dataset.cardFace = face;
     }
-    if (["red", "blue", "green", "black"].includes(back)) {
+    if (["red", "blue", "green", "black", "wpt", "brand"].includes(back)) {
       document.body.dataset.cardBack = back;
     }
   } catch (e) { /* ignore */ }

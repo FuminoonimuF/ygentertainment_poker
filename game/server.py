@@ -44,7 +44,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.path.join(ROOT, "web")
 BETA_DIR = os.path.join(ROOT, "data", "beta")
 FLASK = "http://127.0.0.1:8787"
-BETA_VERSION = "2.0.0-betaO"
+BETA_VERSION = "2.0.0-beta1.0"
 TURN_SECONDS = 30
 SHOW_SECONDS = 5
 AUTO_NEXT_SECONDS = 5.5
@@ -300,6 +300,7 @@ class Room:
         self.show_delay = 0.0
         self.rit_common_len = 0
         self.last_was_rit = False
+        self.last_runout = False
         self.auto_delay = AUTO_NEXT_SECONDS
         # 道具互动:最近投掷记录(供中途刷新/重连的客户端补播)+ 每人冷却
         self.throw_seq = 0
@@ -557,6 +558,8 @@ class Room:
             "legal": legal,
             "hand_state": hand.state if hand else "idle",
             "two_runs": bool(board2),
+            "runout": (bool(getattr(hand, "ran_out", False))
+                       if hand is not None else self.last_runout),
             "rit_common_len": self.rit_common_len,
             "rit_pending": rit_pending,
             "show_choices": show_choices,
@@ -745,6 +748,7 @@ class Room:
         self.action_seq = 0
         self.rit_common_len = 0
         self.last_was_rit = False
+        self.last_runout = False
         self.last_text_log = []
         self.last_hole = {}
         self.last_folded = {}
@@ -821,6 +825,7 @@ class Room:
         hand = self.hand
         self.rit_common_len = int(getattr(hand, "rit_common_len", 0) or 0)
         self.last_was_rit = bool(hand.board2)
+        self.last_runout = bool(getattr(hand, "ran_out", False))
         self.last_pot = hand.pot_total()
         hist = self.table.commit_hand(hand)
         # 道具额度:本手赢得筹码最多的玩家 +1(整轮游戏内累积)
@@ -880,12 +885,27 @@ class Room:
                 win_board[run].update(
                     i for i, c in enumerate(board) if c in combo)
         self.show_delay = 0.0
-        if self.last_was_rit:
+        if self.last_runout:
+            two_runs = bool(hand.board2)
             common = max(0, min(self.rit_common_len, len(hand.board),
-                                len(hand.board2 or [])))
-            streets = sum(1 for n in (3, 4, 5) if n > common)
-            # 与前端 scheduleRunout 一致:0.35s 首张,每街 2s,两轮间隔 3s,末尾留 2s
-            runout = 0.35 + (streets - 1) * 2 + 3 + (streets - 1) * 2 + 2
+                                len(hand.board2 or hand.board)))
+            # 与前端 scheduleRunout 一致:先等 2s;翻前 1s 发完 flop,
+            # 停 3s 出 turn 牌背、1s 翻转,再停 3s 出 river 牌背、1s 翻转;
+            # 翻后从 turn/river 剩余街开始按同样牌背→翻转节奏;
+            # 发两次两轮间隔 3s;只发一次只跑第一轮;末尾计入 0.4s 翻转动画
+            if common >= 5:
+                runout = 0.0
+            else:
+                if common >= 4:
+                    run_sec = 1.0
+                elif common >= 3:
+                    run_sec = 5.0
+                else:
+                    run_sec = 9.0
+                if two_runs:
+                    runout = 2.0 + run_sec + 3.0 + run_sec + 0.4
+                else:
+                    runout = 2.0 + run_sec + 0.4
             self.show_delay = runout + max(5, int(self.settings.show_seconds))
         self.show_deadline = time.time() + (self.show_delay
                                             or max(5, int(self.settings.show_seconds)))

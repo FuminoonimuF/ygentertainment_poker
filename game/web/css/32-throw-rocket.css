@@ -14,7 +14,7 @@
 .throw-bar {
   display: flex; align-items: center; gap: 8px;
   padding: 5px 8px; border-radius: 12px;
-  background: #26262a; border: 1px solid #3a3a40;
+  background: var(--surface2, #26262a); border: 1px solid var(--line, #3a3a40);
   animation: throwBarIn .16s ease-out;
 }
 @keyframes throwBarIn {
@@ -29,7 +29,7 @@
 .throw-item {
   width: 36px; height: 36px; padding: 0; border-radius: 10px;
   display: inline-flex; align-items: center; justify-content: center;
-  background: #3b3b41; border: 1px solid #55555d; cursor: pointer;
+  background: var(--surface2, #3b3b41); border: 1px solid var(--line, #55555d); cursor: pointer;
   transition: transform .12s ease, border-color .12s ease, background .12s ease;
 }
 .throw-item img {
@@ -38,7 +38,7 @@
 }
 .throw-item:active { transform: scale(.94); }
 .throw-item.on {
-  border-color: var(--gold); background: #43391f;
+  border-color: var(--gold); background: rgba(240,194,78,.18);
   box-shadow: 0 0 0 1px rgba(240,194,78,.45), 0 0 10px rgba(240,194,78,.22);
 }
 .throw-item.cooling { opacity: .5; }
@@ -71,7 +71,7 @@
 .throw-bar.pick .throw-hint { color: var(--gold); }
 .throw-cancel {
   flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%;
-  background: transparent; border: 1px solid #4a4a51; color: var(--ink2);
+  background: transparent; border: 1px solid var(--line, #4a4a51); color: var(--ink2);
   font-size: 16px; line-height: 1; cursor: pointer;
 }
 .throw-cancel:hover { color: var(--ink); border-color: var(--ink2); }

@@ -31,4 +31,6 @@
 @import url("css/28-themes.css");
 @import url("css/29-pause-allin.css");
 @import url("css/30-fx.css");
-@import url("css/31-throw-rocket.css");
+@import url("css/31-ui-polish.css");
+/* 道具互动与底池火箭排在 UI polish 之后,保持其覆盖关系 */
+@import url("css/32-throw-rocket.css");

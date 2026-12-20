@@ -3,19 +3,16 @@
 /* 公共牌:更宽的横向比例;移动端基准 54×66,略大于旧版 */
 .board .card {
   width: 54px; height: 66px; border-radius: 7px;
-  background: #fff; border: 0;
-  box-shadow: 0 2px 7px rgba(0,0,0,.52);
+  box-shadow: 0 1px 2px rgba(0,0,0,.4), 0 4px 10px rgba(0,0,0,.5);
 }
 .board .card .cr { font-size: 26px; left: 6px; top: 1px; }
 .board .card .cs { font-size: 22px; right: 6px; bottom: 3px; }
-.board .card.red { color: #db3131; }
 .board { gap: 5px; }
 
 /* 未开牌底牌:默认接近参考页大小;10 人桌自动缩小避免碰撞 */
 .card.mini {
   width: 48px; height: 58px; border-radius: 6px;
-  background: #fff; border: 0;
-  box-shadow: 0 2px 6px rgba(0,0,0,.5);
+  box-shadow: 0 1px 2px rgba(0,0,0,.38), 0 3px 8px rgba(0,0,0,.46);
 }
 .card.mini .cr { font-size: 20px; left: 2px; top: 0; }
 .card.mini .cs { font-size: 16px; left: 2px; right: auto; bottom: 2px; }
