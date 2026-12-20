@@ -11,12 +11,16 @@ const SFX_FILES = {
   "throw-cappuccino": "throw-cappuccino.wav",
   "throw-whoosh": "throw-whoosh.wav",
   "rocket-launch": "rocket-launch.wav",
+  /* 娱乐层:连胜与 bad beat */
+  streak: "streak.wav",
+  badbeat: "badbeat.wav",
 };
 const SFX_VOL = {
   deal: 0.5, fold: 0.6, chips: 0.45, winner: 0.6, tap: 0.4,
   "throw-tomato": 0.55, "throw-egg": 0.6, "throw-slipper": 0.6,
   "throw-water": 0.55, "throw-poop": 0.5, "throw-cappuccino": 0.55,
   "throw-whoosh": 0.45, "rocket-launch": 0.8,
+  streak: 0.6, badbeat: 0.7,
 };
 let lastSfx = { name: "", t: 0 };
 let ready = false;

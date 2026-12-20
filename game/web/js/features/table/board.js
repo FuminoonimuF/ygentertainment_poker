@@ -6,7 +6,8 @@ import { rt } from "../../state/rt.js";
 
 let ritCommonLen = 0;
 const boardView = { hand: "", shown: 0, board2Shown: 0, timer: null,
-  back1: -1, back2: -1, animIdx: -1, animIdx2: -1, ready: false };
+  back1: -1, back2: -1, animIdx: -1, animIdx2: -1,
+  iris1: -1, iris2: -1, ready: false };
 
 /* 跑马揭晓节奏(毫秒):翻转动画 0.4s 与 CSS .card.flip 保持一致 */
 const FLIP_MS = 400;
@@ -16,6 +17,9 @@ const FLOP_WINDOW = FLIP_MS + 2 * FLOP_STAGGER; // 1s:末张 0.6s 开始翻转,0
 const WAIT_BEFORE_BACK = 3000; // 翻牌后等待 3s 再显示下一街牌背
 const BACK_HOLD = 1000;        // 牌背显示 1s 后翻转
 const RUN_GAP = 3000;          // 发两次时两轮之间间隔 3s
+const RIVER_BACK_HOLD = 1600;  // 全下河牌:牌背多停 0.6s,给慢速揭晓做铺垫
+const IRIS_MS = 1600;          // 与 CSS .iris-reveal 的 1.6s 保持一致
+const LAST_CARD = 4;           // 第 5 张(河牌)是"最后一张牌"
 let onUpdate = () => {};
 let onReveal = () => {};
 
@@ -56,6 +60,8 @@ function renderBoard(st) {
     boardView.back2 = -1;
     boardView.animIdx = -1;
     boardView.animIdx2 = -1;
+    boardView.iris1 = -1;
+    boardView.iris2 = -1;
     if (st.hand_state === "betting" && isSfxReady()) {
       // 新一手开局只播一次下注音效,不再连续播两次发牌音
       playSfx("chips", 0, 0.45);
@@ -128,7 +134,8 @@ function scheduleRunout() {
     ? Math.min(ritCommonLen, target1, target2)
     : Math.min(ritCommonLen, target1);
   const events = [];
-  const push = (at, kind, which, idx) => events.push({ at, kind, which, idx });
+  const push = (at, kind, which, idx, slow = false) =>
+    events.push({ at, kind, which, idx, slow });
 
   /* 某一张跑的揭晓时间线,返回最后一张开始翻转的时刻 */
   const addRun = (which, from, target, startAt) => {
@@ -137,6 +144,9 @@ function scheduleRunout() {
     const pending = [];
     for (let i = from; i < target; i++) pending.push(i);
     if (!pending.length) return null;
+    // 全下跑马的河牌(第 5 张)放慢:牌背多停一会,翻转改用中心扩散动画
+    const slowIdx = (target === LAST_CARD + 1 && pending.includes(LAST_CARD))
+      ? LAST_CARD : -1;
     const flop = pending.filter((i) => i < 3);
     if (flop.length) {
       flop.forEach((idx, k) => push(t + k * FLOP_STAGGER, "flip", which, idx));
@@ -152,8 +162,8 @@ function scheduleRunout() {
       if (pending.includes(4)) {
         t += WAIT_BEFORE_BACK;
         push(t, "back", which, 4);
-        t += BACK_HOLD;
-        push(t, "flip", which, 4);
+        t += slowIdx === 4 ? RIVER_BACK_HOLD : BACK_HOLD;
+        push(t, "flip", which, 4, slowIdx === 4);
         lastFlip = t;
       }
     } else {
@@ -162,8 +172,9 @@ function scheduleRunout() {
       streets.forEach((idx, k) => {
         if (k > 0) t += WAIT_BEFORE_BACK;
         push(t, "back", which, idx);
-        t += BACK_HOLD;
-        push(t, "flip", which, idx);
+        const slow = idx === slowIdx;
+        t += slow ? RIVER_BACK_HOLD : BACK_HOLD;
+        push(t, "flip", which, idx, slow);
         lastFlip = t;
       });
     }
@@ -195,10 +206,12 @@ function scheduleRunout() {
         boardView.back1 = -1;
         boardView.shown = Math.max(boardView.shown, ev.idx + 1);
         boardView.animIdx = ev.idx;
+        boardView.iris1 = ev.slow ? ev.idx : -1;
       } else {
         boardView.back2 = -1;
         boardView.board2Shown = Math.max(boardView.board2Shown, ev.idx + 1);
         boardView.animIdx2 = ev.idx;
+        boardView.iris2 = ev.slow ? ev.idx : -1;
       }
       playSfx("deal", 0, 0.52);
     }
@@ -217,8 +230,9 @@ function scheduleRunout() {
     if (idx < events.length) {
       boardView.timer = setTimeout(step, Math.max(0, events[idx].at - ev.at));
     } else {
-      // 最后一张翻转动画播完(0.4s)再重绘结算态,避免翻牌动画被立即打断
-      boardView.timer = setTimeout(finishRunout, FLIP_MS);
+      // 最后一手牌动画播完再重绘结算态;全下河牌用 1.5s 慢速动画
+      const tail = ev.kind === "flip" && ev.slow ? IRIS_MS : FLIP_MS;
+      boardView.timer = setTimeout(finishRunout, tail);
     }
   };
   boardView.timer = setTimeout(step, events[0].at);
@@ -235,6 +249,8 @@ function finishRunout() {
   boardView.back2 = -1;
   boardView.animIdx = -1;
   boardView.animIdx2 = -1;
+  boardView.iris1 = -1;
+  boardView.iris2 = -1;
   drawBoard(cur);
   onUpdate();
 }
@@ -249,6 +265,8 @@ function winSets(st) {
 }
 
 const dimCls = (set, i) => (set && set.size && !set.has(i) ? "dim" : "");
+/* 全下河牌的慢速中心扩散动画类(动画本身在 05-cards.css 的 .iris-reveal) */
+const irisCls = (idx, i) => (idx === i ? "iris-reveal" : "");
 
 function drawBoard(st) {
   const box = $("#board");
@@ -272,11 +290,13 @@ function drawBoard(st) {
       for (let j = common; j < runLen; j++) {
         const c1 = j < boardView.shown
           ? cardHtml(board[j], false, j === boardView.animIdx,
-            "rit-a" + (w ? " " + dimCls(w.w1, j) : ""))
+            ("rit-a " + irisCls(boardView.iris1, j) +
+             (w ? " " + dimCls(w.w1, j) : "")).trim())
           : (j === boardView.back1 ? '<div class="card back rit-a"></div>' : "");
         const c2 = j < boardView.board2Shown
           ? cardHtml(board2[j], false, j === boardView.animIdx2,
-            "rit-b" + (w ? " " + dimCls(w.w2, j) : ""))
+            ("rit-b " + irisCls(boardView.iris2, j) +
+             (w ? " " + dimCls(w.w2, j) : "")).trim())
           : (j === boardView.back2 ? '<div class="card back rit-b"></div>' : "");
         html += `<div class="rit-col">${c1}${c2}</div>`;
       }
@@ -288,7 +308,7 @@ function drawBoard(st) {
       for (let i = 0; i < 5; i++) {
         row1 += i < boardView.shown
           ? cardHtml(board[i], false, i === boardView.animIdx,
-            w ? dimCls(w.w1, i) : "")
+            (irisCls(boardView.iris1, i) + (w ? " " + dimCls(w.w1, i) : "")).trim())
           : (i === boardView.back1
             ? '<div class="card back"></div>'
             : '<span class="card-slot"></span>');
@@ -297,7 +317,7 @@ function drawBoard(st) {
       for (let i = 0; i < 5; i++) {
         row2 += i < boardView.board2Shown
           ? cardHtml(board2[i], false, i === boardView.animIdx2,
-            w ? dimCls(w.w2, i) : "")
+            (irisCls(boardView.iris2, i) + (w ? " " + dimCls(w.w2, i) : "")).trim())
           : (i === boardView.back2
             ? '<div class="card back"></div>'
             : '<span class="card-slot"></span>');
@@ -312,7 +332,7 @@ function drawBoard(st) {
     for (let i = 0; i < board.length; i++) {
       if (i < boardView.shown) {
         html += cardHtml(board[i], false, i === boardView.animIdx,
-          w ? dimCls(w.w1, i) : "");
+          (irisCls(boardView.iris1, i) + (w ? " " + dimCls(w.w1, i) : "")).trim());
       } else if (i === boardView.back1) {
         html += '<div class="card back"></div>';
       }
@@ -321,6 +341,9 @@ function drawBoard(st) {
   box.innerHTML = html;
   boardView.animIdx = -1;
   boardView.animIdx2 = -1;
+  // iris 标记只用于这一帧(动画由 CSS 播完),避免重绘重复触发
+  boardView.iris1 = -1;
+  boardView.iris2 = -1;
   onReveal();
 }
 

@@ -8,7 +8,7 @@ let reconnectTried = 0;
 const hooks = {
   onLobby() {}, onState() {}, onNavigateLobby() {},
   onSessionLost() {}, onActionError() {},
-  onThrow() {}, onRocket() {},
+  onThrow() {}, onRocket() {}, onStreak() {}, onBadBeat() {},
 };
 
 export function initWs(h) { Object.assign(hooks, h || {}); }
@@ -45,6 +45,12 @@ export function connect(name) {
     } else if (d.t === "rocket") {
       // 底池火箭:全桌庆祝,不阻塞牌局
       hooks.onRocket(d);
+    } else if (d.t === "streak") {
+      // 连胜「火热手感」
+      hooks.onStreak(d);
+    } else if (d.t === "badbeat") {
+      // 大底池里 turn 领先却被反超
+      hooks.onBadBeat(d);
     } else if (d.t === "table_closed") {
       rt.inTable = false;
       rt.STATE = null;

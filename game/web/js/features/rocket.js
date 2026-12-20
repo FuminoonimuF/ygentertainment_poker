@@ -1,5 +1,5 @@
-/* 底池火箭庆祝:底池严格大于 20000 时,服务端每手广播一次 {t:"rocket"}。
-   火箭从画面左下升到右上,带烟雾与「底池突破 20,000!」提示;
+/* 底池火箭庆祝:底池严格大于 10000 时,服务端每手广播一次 {t:"rocket"}。
+   火箭从画面左下升到右上,带烟雾与「底池突破 10,000!」提示;
    特效层 pointer-events: none,不挡点击;支持 prefers-reduced-motion。
 */
 import { $ } from "../core/dom.js";
@@ -24,8 +24,8 @@ function fmtPot(pot) {
 }
 
 function caption(ev) {
-  // 文案按规则阈值展示(交接要求「底池突破 20,000!」);实际底池放在 data-pot 上备查
-  const limit = Number(ev.threshold || 20000);
+  // 文案按规则阈值展示(规则为「底池突破 10,000!」);实际底池放在 data-pot 上备查
+  const limit = Number(ev.threshold || 10000);
   return tt(`底池突破 ${fmtPot(limit)}!`);
 }
 
@@ -67,6 +67,14 @@ export function playRocket(ev) {
   layer.appendChild(flash);
   layer.appendChild(rocket);
   smoke(layer, slow ? 5 : 22);
+
+  // 飞行距离按牌桌实际尺寸算:竖屏时 vh 远大于牌桌高度,用固定 vh 会飞出画面
+  const stageEl = $("#tableStage");
+  if (stageEl) {
+    const sr = stageEl.getBoundingClientRect();
+    rocket.style.setProperty("--rk-tx", `${Math.round(sr.width * 0.66)}px`);
+    rocket.style.setProperty("--rk-ty", `${-Math.round(sr.height * 0.82)}px`);
+  }
 
   const cap = document.createElement("div");
   cap.className = "rk-caption";

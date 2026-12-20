@@ -39,7 +39,11 @@ export default {
       { height: barBox && Math.round(barBox.height) });
     const itemSizes = await page.locator("#throwItems .throw-item img").evaluateAll((els) =>
       els.map((e) => Math.round(e.getBoundingClientRect().width)));
-    step("icons 28px", itemSizes.every((n) => n === 28), { itemSizes });
+    // 宽屏 28px;窄屏(<=560)按响应式规则缩到 26px
+    const narrow = await page.evaluate(() => window.innerWidth <= 560);
+    const expectIcon = narrow ? 26 : 28;
+    step(`icons ${expectIcon}px`, itemSizes.every((n) => n === expectIcon),
+      { itemSizes, narrow });
     step("credits chip", (await page.locator("#throwCredits").textContent()).includes("3"));
     await shot("01-bar-open");
 

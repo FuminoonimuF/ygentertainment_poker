@@ -12,6 +12,9 @@ import {
 import { startTicking } from "./features/table/timers.js";
 import { initThrow, playThrow } from "./features/table/throw.js";
 import { initRocket, playRocket } from "./features/rocket.js";
+import {
+  initEntertainment, playStreak, playBadBeat, renderEntertainment,
+} from "./features/entertainment.js";
 import { bind } from "./ui/bind.js";
 import { initDialogs } from "./ui/dialogs.js";
 
@@ -25,11 +28,14 @@ initWs({
     if (rt.STATE) renderActions(rt.STATE);
   },
   onThrow(ev) { playThrow(ev); },
+  onStreak(ev) { playStreak(ev); },
+  onBadBeat(ev) { playBadBeat(ev); },
   onRocket(ev) { playRocket(ev); },
 });
 initBoard(() => render(), () => { if (rt.STATE) renderLive(rt.STATE); });
 initDialogs(closeRaisePanel);
 initThrow();
 initRocket();
+initEntertainment();
 boot();
 bind();
