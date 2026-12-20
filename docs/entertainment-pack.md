@@ -10,9 +10,12 @@
   继续赢则数字 +1,输一手(state 里归零)标签淡出。
 - `Room._finish_hand` 结算时更新,并在状态广播之后通过 `flush_events` 发全桌。
 - 前端 `features/entertainment.js`:
-  - `syncStreakTags`:按 `state.seats[].streak` 常驻渲染标签(随时跟随座位,断线重连也不丢);
-  - `playStreak`:每次连胜触发一次 canvas 火舌(外焰/内焰/焰心 + 火星 + 辉光)与
-    座位金光脉冲,播放上扬三连音 `sfx/streak.wav`。
+  - `syncStreakTags`:按 `state.seats[].streak` 常驻渲染:
+    - **火焰环**:canvas 沿名牌四边采样,火舌朝外舔(不向上升),持续燃烧,
+      连胜每 +1 触发一次蹿高脉冲(boost 0.9s);断线重连也不丢;
+    - **文字标签**:放在名牌靠近桌面中心的一侧(筹码在名牌上方、底牌在外侧,
+      中间高度是空的),显示「火热手感 ×N」,连胜结束淡出。
+  - `playStreak`:每次连胜触发一次名牌金光脉冲与上扬三连音 `sfx/streak.wav`。
 
 ## 2. 结算:底池筹码飞向赢家
 

@@ -50,9 +50,9 @@ export default {
     await page.waitForTimeout(140);
     step("streak tag increments",
       /×4/.test(await page.locator(".streak-tag span").textContent() || ""));
-    step("streak fire canvas", await page.locator(".streak-fire").count() === 1);
+    step("streak ring canvas", await page.locator(".streak-ring").count() === 1);
     const firePixels = await page.evaluate(() => {
-      const c = document.querySelector(".streak-fire");
+      const c = document.querySelector(".streak-ring");
       if (!c) return { max: 0, nonzero: 0 };
       const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
       let max = 0, nonzero = 0;
@@ -68,7 +68,7 @@ export default {
     await shot("01-streak");
     await page.waitForTimeout(2400);
     step("tag persists after burst", await page.locator(".streak-tag").count() === 1);
-    step("fire cleared", await page.locator(".streak-fire").count() === 0);
+    step("ring persists while streak", await page.locator(".streak-ring").count() === 1);
     // 输一手:state 里 streak 归零 -> 标签淡出
     await page.evaluate(withStreak, 0);
     await page.waitForTimeout(420);

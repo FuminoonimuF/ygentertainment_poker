@@ -5,14 +5,17 @@
 .streak-tag {
   position: absolute; z-index: 15; pointer-events: none;
   display: inline-flex; align-items: center; gap: 4px;
-  transform: translate(-50%, -100%);
   padding: 2px 9px 2px 6px; border-radius: 999px;
   background: linear-gradient(180deg, rgba(255,176,64,.96), rgba(226,84,32,.96));
   border: 1px solid rgba(255,224,150,.9);
   box-shadow: 0 3px 12px rgba(210,70,25,.5), 0 0 14px rgba(255,150,50,.35);
   color: #2a1206; font-size: 11px; font-weight: 800; white-space: nowrap;
   transition: opacity .3s ease, transform .3s ease;
+  transform: translateY(-50%);
 }
+/* 挂在名牌左右两侧:左侧标签整体左移,右侧标签右移,不压筹码与底牌 */
+.streak-tag.side-left { transform: translate(-100%, -50%); }
+.streak-tag.side-right { transform: translate(0, -50%); }
 .streak-tag svg {
   width: 11px; height: 14px; flex: 0 0 auto;
   color: #fff3c4; filter: drop-shadow(0 0 3px rgba(255,120,20,.8));
@@ -22,7 +25,16 @@
   from { transform: scaleY(.9) scaleX(1.05); opacity: .85; }
   to   { transform: scaleY(1.12) scaleX(.92); opacity: 1; }
 }
-.streak-tag.fade { opacity: 0; transform: translate(-50%, -130%) scale(.9); }
+.streak-tag.fade { opacity: 0; }
+.streak-tag.side-left.fade { transform: translate(-108%, -50%) scale(.92); }
+.streak-tag.side-right.fade { transform: translate(8%, -50%) scale(.92); }
+
+/* 围绕名牌四边燃烧的火焰环(canvas 绘制) */
+.streak-ring {
+  position: absolute; z-index: 14; pointer-events: none;
+  transition: opacity .32s ease;
+}
+.streak-ring.fade { opacity: 0; }
 
 .streak-badge {
   position: absolute; z-index: 14; pointer-events: none;
@@ -38,11 +50,6 @@
 @keyframes streakBadgeIn {
   from { opacity: 0; transform: translate(-50%, -80%) scale(.7); }
   to   { opacity: 1; transform: translate(-50%, -100%) scale(1); }
-}
-.streak-fire {
-  position: absolute; z-index: 13; pointer-events: none;
-  width: 180px; height: 170px;
-  filter: blur(.6px) saturate(1.08);
 }
 .seat.streak-hot .pbox {
   box-shadow: 0 0 0 2px rgba(255, 170, 60, .75), 0 0 22px rgba(255, 140, 40, .55);
@@ -139,7 +146,7 @@
 
 /* ---------- 减少动态效果 ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .streak-fire, .fly-chip { display: none; }
+  .streak-ring, .fly-chip { display: none; }
   .streak-badge, .bb-card { animation-duration: .12s; }
   .table-stage.badbeat-shake, .seat.streak-hot .pbox { animation: none; }
 }
