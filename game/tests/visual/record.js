@@ -17,6 +17,7 @@ import { startMock } from "./mock_server.js";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT_DIR = path.join(HERE, "out");
 const VIEWPORT = { width: 1180, height: 760 };
+const PORTRAIT = { width: 390, height: 844 };
 
 function run(cmd, args, opts = {}) {
   return new Promise((resolve) => {
@@ -83,9 +84,12 @@ async function loadScenarios(only) {
 
 async function recordScenario(chromium, ffmpeg, scenario) {
   const mock = await startMock({ state: scenario.state && scenario.state() });
+  const viewport = scenario.viewport || VIEWPORT;
+  const runName = scenario.runName || scenario.name;
   const result = {
-    name: scenario.name,
+    name: runName,
     title: scenario.title || scenario.name,
+    viewport,
     ok: true,
     gif: null,
     screenshots: [],
@@ -96,8 +100,8 @@ async function recordScenario(chromium, ffmpeg, scenario) {
   };
   const browser = await launch(chromium);
   const context = await browser.newContext({
-    viewport: VIEWPORT,
-    recordVideo: { dir: path.join(OUT_DIR, scenario.name, "video"), size: VIEWPORT },
+    viewport,
+    recordVideo: { dir: path.join(OUT_DIR, runName, "video"), size: viewport },
   });
   const page = await context.newPage();
   page.on("console", (m) => { if (m.type() === "error") result.consoleErrors.push(m.text()); });
@@ -107,7 +111,7 @@ async function recordScenario(chromium, ffmpeg, scenario) {
     if (r.status() >= 400) result.badResponses.push(`${r.status()} ${r.url()}`);
   });
   const shot = async (name) => {
-    const file = path.join(OUT_DIR, scenario.name, `${name}.png`);
+    const file = path.join(OUT_DIR, runName, `${name}.png`);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     await page.screenshot({ path: file });
     result.screenshots.push(path.basename(file));
@@ -139,9 +143,9 @@ async function recordScenario(chromium, ffmpeg, scenario) {
   await browser.close();
   // Playwright 在 context 关闭后把视频落盘
   if (video && fs.existsSync(video)) {
-    const dir = path.join(OUT_DIR, scenario.name);
+    const dir = path.join(OUT_DIR, runName);
     fs.mkdirSync(dir, { recursive: true });
-    const gif = path.join(dir, `${scenario.name}.gif`);
+    const gif = path.join(dir, `${runName}.gif`);
     const enc = await toGif(ffmpeg, video, gif);
     result.gif = enc.ok ? path.relative(HERE, gif) : null;
     if (!enc.ok) { result.gifError = enc.reason; }
@@ -168,11 +172,24 @@ async function main() {
     generatedAt: new Date().toISOString(),
     viewport: VIEWPORT,
     ffmpeg: ffmpeg || null,
+    orientations: ["landscape", "portrait"],
     results: [],
   };
+  /* 全量跑时,每个场景都过一遍横屏与竖屏;场景自带 viewport 的只跑自己的尺寸 */
+  const runs = [];
   for (const sc of scenarios) {
+    if (sc.viewport) {
+      runs.push(sc);
+      continue;
+    }
+    runs.push(sc);
+    if (process.env.ORIENT !== "landscape") {
+      runs.push({ ...sc, runName: `${sc.name}@portrait`, viewport: PORTRAIT });
+    }
+  }
+  for (const run of runs) {
     const t0 = Date.now();
-    const r = await recordScenario(chromium, ffmpeg, sc);
+    const r = await recordScenario(chromium, ffmpeg, run);
     r.seconds = Math.round((Date.now() - t0) / 100) / 10;
     report.results.push(r);
     const tag = r.ok ? "ok" : "FAIL";

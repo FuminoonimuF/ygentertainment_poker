@@ -68,6 +68,14 @@ export function playRocket(ev) {
   layer.appendChild(rocket);
   smoke(layer, slow ? 5 : 22);
 
+  // 飞行距离按牌桌实际尺寸算:竖屏时 vh 远大于牌桌高度,用固定 vh 会飞出画面
+  const stageEl = $("#tableStage");
+  if (stageEl) {
+    const sr = stageEl.getBoundingClientRect();
+    rocket.style.setProperty("--rk-tx", `${Math.round(sr.width * 0.66)}px`);
+    rocket.style.setProperty("--rk-ty", `${-Math.round(sr.height * 0.82)}px`);
+  }
+
   const cap = document.createElement("div");
   cap.className = "rk-caption";
   cap.textContent = caption(ev);
