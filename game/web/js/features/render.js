@@ -14,6 +14,7 @@ import { maybeRenderHistoryLog } from "./table/history.js";
 import { renderSounds } from "./table/sounds.js";
 import { renderChipPanel, maybeAutoBuyin } from "./table/chip-panel.js";
 import { renderLedger } from "./table/ledger.js";
+import { renderThrow } from "./table/throw.js";
 
 export function render() {
   const st = rt.STATE;
@@ -30,6 +31,7 @@ export function render() {
   renderSounds(st);
   renderChipPanel(st);
   maybeAutoBuyin(st);
+  renderThrow(st);
   if (!$("#ledgerMask").hidden) renderLedger(st);
   loc($("#tableView"));
 }

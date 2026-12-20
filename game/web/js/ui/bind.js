@@ -15,6 +15,7 @@ import { getShowChoices, renderSeats } from "../features/table/seats.js";
 import { renderBets } from "../features/table/bets.js";
 import { renderLive } from "../features/table/live.js";
 import { openPlayer } from "../features/table/player-card.js";
+import { handleSeatPick, openThrow } from "../features/table/throw.js";
 import { openChipPanel, chipAmounts } from "../features/table/chip-panel.js";
 import { renderLedger } from "../features/table/ledger.js";
 import {
@@ -76,7 +77,19 @@ export function bind() {
     if (!hit) return;
     const seat = hit.closest(".seat");
     if (!seat || seat.classList.contains("empty")) return;
-    openPlayer(seat.dataset.identity, seat.dataset.name, seat.dataset.avatar);
+    // 互动选择栏展开时点头像 = 投掷;否则打开资料卡
+    handleSeatPick(seat, () => {
+      openPlayer(seat.dataset.identity, seat.dataset.name, seat.dataset.avatar);
+    });
+  };
+  // 资料卡底部「互动」:关掉资料卡,并把该玩家锁定为目标后展开道具栏
+  $("#playerThrow").onclick = () => {
+    const name = $("#playerName")?.textContent || "";
+    const seat = Array.from(document.querySelectorAll(".seat:not(.empty)"))
+      .find((el) => el.dataset.name === name);
+    const pid = seat ? Number(seat.dataset.pid) : null;
+    $("#playerMask").hidden = true;
+    openThrow(pid ? { targetPid: pid } : undefined);
   };
   $("#playerClose").onclick = () => ($("#playerMask").hidden = true);
   $("#playerMask").onclick = (e) => {

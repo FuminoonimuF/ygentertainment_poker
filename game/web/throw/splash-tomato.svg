@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" aria-hidden="true">
+<defs><radialGradient id="sp" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#ff6a52"/><stop offset="100%" stop-color="#b0231c"/></radialGradient></defs>
+<path d="M48 16c9 0 13 7 19 9 8 3 17 1 21 8 4 7-4 12-8 17-4 6-2 14-9 17-7 3-11-4-17-6-7-2-15 2-19-4-4-6 2-12 1-18-2-8-8-15-2-19 4-3 9-4 14-4z" fill="url(#sp)" opacity=".92"/>
+<circle cx="26.3" cy="41.4" r="5.2" fill="#c9302a"/>
+<circle cx="34.9" cy="38.5" r="3.6" fill="#c9302a"/>
+<circle cx="33.7" cy="31.5" r="5.2" fill="#c9302a"/>
+<circle cx="42.8" cy="33.4" r="3.6" fill="#c9302a"/>
+<circle cx="48.0" cy="27.5" r="5.2" fill="#c9302a"/>
+<circle cx="53.2" cy="33.4" r="3.6" fill="#c9302a"/>
+<circle cx="62.3" cy="31.5" r="5.2" fill="#c9302a"/>
+<circle cx="61.1" cy="38.5" r="3.6" fill="#c9302a"/>
+<circle cx="69.7" cy="41.4" r="5.2" fill="#c9302a"/>
+<ellipse cx="38" cy="34" rx="7" ry="4" fill="#ffb1a2" opacity=".6" transform="rotate(-24 38 34)"/>
+</svg>
