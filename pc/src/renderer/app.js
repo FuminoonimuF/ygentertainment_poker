@@ -26,7 +26,7 @@
   ].join("\n");
 
   let lastGameUrl = null, currentGid = null, allowStartGame = true;
-  let lastTracked = null, loadedOnce = false;
+  let lastTracked = null, loadedOnce = false, initialLoadDone = false;
   let clipAsked = new Set();
   let session = { logged: false, username: null, role: "" };
   let lastRemote = {}, lastLocal = 0, waveLevel = 0, waveLocal = 0, waveT = 0;
@@ -155,9 +155,19 @@
 
   wv.addEventListener("did-navigate", (e) => trackUrl(e.url));
   wv.addEventListener("did-navigate-in-page", (e) => trackUrl(e.url));   /* SPA pushState */
-  wv.addEventListener("did-start-loading", () => $("#progress").classList.remove("hidden"));
+  /* 加载条只用于首屏第一次加载:桌内 SPA 导航/刷新不再显示,避免占位变化导致抖动 */
+  wv.addEventListener("did-start-loading", () => {
+    if (!initialLoadDone) $("#progress").classList.remove("hidden");
+  });
   wv.addEventListener("did-stop-loading", () => {
-    setTimeout(() => $("#progress").classList.add("hidden"), 250);
+    if (!initialLoadDone) {
+      setTimeout(() => {
+        $("#progress").classList.add("hidden");
+        initialLoadDone = true;
+      }, 250);
+    } else {
+      $("#progress").classList.add("hidden");
+    }
   });
   wv.addEventListener("will-navigate", (e) => {
     /* 保活:非主动「新游戏」时,站点跳回 start-game 一律拦回游戏页 */
