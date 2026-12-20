@@ -7,12 +7,13 @@ const SFX_FILES = {
   "throw-slipper": "throw-slipper.wav", "throw-water": "throw-water.wav",
   "throw-poop": "throw-poop.wav", "throw-cappuccino": "throw-cappuccino.wav",
   "throw-whoosh": "throw-whoosh.wav", "rocket-launch": "rocket-launch.wav",
+  streak: "streak.wav", badbeat: "badbeat.wav",
 };
 const SFX_VOL = {
   deal: 0.5, fold: 0.6, chips: 0.45, winner: 0.6, tap: 0.4, turn: 0.55, rit: 0.7,
   "throw-tomato": 0.55, "throw-egg": 0.6, "throw-slipper": 0.6,
   "throw-water": 0.55, "throw-poop": 0.5, "throw-cappuccino": 0.55,
-  "throw-whoosh": 0.45, "rocket-launch": 0.8,
+  "throw-whoosh": 0.45, "rocket-launch": 0.8, streak: 0.6, badbeat: 0.7,
 };
 let lastSfx = { name: "", t: 0 };
 let ready = false;

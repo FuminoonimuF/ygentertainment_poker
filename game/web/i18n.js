@@ -404,6 +404,22 @@
     ["下一手生效", "next hand", "次ハンド有効"],
     ["买入已提交,下一手生效", "Buy-in submitted; effective next hand", "バイインを登録しました。次ハンドから有効"],
     ["卖出已提交,下一手生效", "Buy-out submitted; effective next hand", "バイアウトを登録しました。次ハンドから有効"],
+    ["火热手感", "Hot streak", "絶好調"],
+    ["天塌了", "The sky is falling", "天が落ちてきた"],
+    ["本手结果", "Hand result", "ハンド結果"],
+    ["本手还没有结果", "No result for this hand yet", "このハンドの結果はまだありません"],
+    ["战绩分享", "Share hand", "ハンドを共有"],
+    ["保存图片", "Save image", "画像を保存"],
+    ["已保存图片", "Image saved", "画像を保存しました"],
+    ["保存失败,可长按图片保存", "Save failed — long-press the image", "保存に失敗しました"],
+    ["长按图片可保存,再发送给好友", "Long-press to save, then send it", "長押しで保存してから送信"],
+    ["点「分享」可发送到微信等应用", "Tap Share to send via WeChat etc.", "「共有」からWeChatなどに送れます"],
+    ["这手牌的战绩", "Hand result", "このハンドの結果"],
+    ["生成图片失败", "Could not render the image", "画像の生成に失敗しました"],
+    ["暂时无法生成战绩图", "Cannot render this result image yet", "結果画像をまだ生成できません"],
+    ["无公共牌", "No board", "ボードなし"],
+    ["无赢家", "No winner", "勝者なし"],
+    ["YGEPN 牌桌 · 自研德州", "YGEPN Poker", "YGEPN ポーカー"],
   ];
 
   // 长短语优先,避免部分覆盖

@@ -8,7 +8,8 @@ import { timing } from "../../core/timing.js";
 let ritCommonLen = 0;
 const boardView = { hand: "", shown: 0, board2Shown: 0, timer: null,
   liveShown: 0, liveShown2: 0, finalizing: false, liveTimers: [],
-  back1: -1, back2: -1, animIdx: -1, animIdx2: -1, ready: false };
+  back1: -1, back2: -1, animIdx: -1, animIdx2: -1,
+  iris1: -1, iris2: -1, ready: false };
 
 function clearLiveTimers() {
   (boardView.liveTimers || []).forEach((id) => clearTimeout(id));
@@ -103,6 +104,8 @@ function renderBoard(st) {
     boardView.back2 = -1;
     boardView.animIdx = -1;
     boardView.animIdx2 = -1;
+    boardView.iris1 = -1;
+    boardView.iris2 = -1;
     if (st.hand_state === "betting" && isSfxReady()) {
       // 新一手开局只播一次下注音效,不再连续播两次发牌音
       playSfx("chips", 0, 0.45);
@@ -194,7 +197,11 @@ function scheduleRunout() {
     ? Math.min(ritCommonLen, target1, target2)
     : Math.min(ritCommonLen, target1);
   const events = [];
-  const push = (at, kind, which, idx) => events.push({ at, kind, which, idx });
+  const push = (at, kind, which, idx, slow = false) =>
+    events.push({ at, kind, which, idx, slow });
+  // 全下跑马的河牌(第 5 张)放慢:牌背多停一会,翻牌用中心扩散动画
+  const RIVER_SLOW_HOLD = 1600;
+  const IRIS_MS = Number(rCfg.iris_duration_ms) || 1600;
 
   /* 某一张跑的揭晓时间线,返回最后一张开始翻转的时刻 */
   const addRun = (which, from, target, startAt) => {
@@ -203,6 +210,7 @@ function scheduleRunout() {
     const pending = [];
     for (let i = from; i < target; i++) pending.push(i);
     if (!pending.length) return null;
+    const slowIdx = (target === 5 && pending.includes(4)) ? 4 : -1;
     const flop = pending.filter((i) => i < 3);
     if (flop.length) {
       flop.forEach((idx, k) => push(t + k * FLOP_STAGGER, "flip", which, idx));
@@ -218,8 +226,8 @@ function scheduleRunout() {
       if (pending.includes(4)) {
         t += WAIT_BEFORE_BACK;
         push(t, "back", which, 4);
-        t += BACK_HOLD;
-        push(t, "flip", which, 4);
+        t += slowIdx === 4 ? Math.max(BACK_HOLD, RIVER_SLOW_HOLD) : BACK_HOLD;
+        push(t, "flip", which, 4, slowIdx === 4);
         lastFlip = t;
       }
     } else {
@@ -228,8 +236,9 @@ function scheduleRunout() {
       streets.forEach((idx, k) => {
         if (k > 0) t += WAIT_BEFORE_BACK;
         push(t, "back", which, idx);
-        t += BACK_HOLD;
-        push(t, "flip", which, idx);
+        const slow = idx === slowIdx;
+        t += slow ? Math.max(BACK_HOLD, RIVER_SLOW_HOLD) : BACK_HOLD;
+        push(t, "flip", which, idx, slow);
         lastFlip = t;
       });
     }
@@ -261,10 +270,12 @@ function scheduleRunout() {
         boardView.back1 = -1;
         boardView.shown = Math.max(boardView.shown, ev.idx + 1);
         boardView.animIdx = ev.idx;
+        boardView.iris1 = ev.slow ? ev.idx : -1;
       } else {
         boardView.back2 = -1;
         boardView.board2Shown = Math.max(boardView.board2Shown, ev.idx + 1);
         boardView.animIdx2 = ev.idx;
+        boardView.iris2 = ev.slow ? ev.idx : -1;
       }
       playSfx("deal", 0, 0.52);
       // 等这张牌翻转动画完成后再更新实时胜率与牌型
@@ -299,7 +310,9 @@ function scheduleRunout() {
       boardView.timer = setTimeout(step, Math.max(0, events[idx].at - ev.at));
     } else {
       // 河牌翻完后等待配置的 river_to_show_ms 再重绘结算态
-      boardView.timer = setTimeout(finishRunout, RIVER_TO_SHOW_MS);
+      const tail = ev.kind === "flip" && ev.slow
+        ? Math.max(RIVER_TO_SHOW_MS, IRIS_MS) : RIVER_TO_SHOW_MS;
+      boardView.timer = setTimeout(finishRunout, tail);
     }
   };
   boardView.timer = setTimeout(step, events[0].at);
@@ -320,6 +333,8 @@ function finishRunout() {
   boardView.back2 = -1;
   boardView.animIdx = -1;
   boardView.animIdx2 = -1;
+  boardView.iris1 = -1;
+  boardView.iris2 = -1;
   drawBoard(cur);
   onUpdate();
 }
@@ -334,6 +349,8 @@ function winSets(st) {
 }
 
 const dimCls = (set, i) => (set && set.size && !set.has(i) ? "dim" : "");
+/* 全下河牌的中心扩散动画类(样式在 05-cards.css) */
+const irisCls = (idx, i) => (idx === i ? "iris-reveal" : "");
 
 function drawBoard(st) {
   const box = $("#board");
@@ -351,17 +368,20 @@ function drawBoard(st) {
       box.classList.add("rit-split");
       for (let i = 0; i < Math.min(boardView.shown, common); i++) {
         const dim = w && !w.w1.has(i) && !w.w2.has(i) ? "dim" : "";
-        html += cardHtml(board[i], false, i === boardView.animIdx, dim);
+        html += cardHtml(board[i], false, i === boardView.animIdx,
+          (irisCls(boardView.iris1, i) + " " + dim).trim());
       }
       const runLen = Math.max(board.length, board2.length);
       for (let j = common; j < runLen; j++) {
         const c1 = j < boardView.shown
           ? cardHtml(board[j], false, j === boardView.animIdx,
-            "rit-a" + (w ? " " + dimCls(w.w1, j) : ""))
+            ("rit-a " + irisCls(boardView.iris1, j) +
+             (w ? " " + dimCls(w.w1, j) : "")).trim())
           : (j === boardView.back1 ? '<div class="card back rit-a"></div>' : "");
         const c2 = j < boardView.board2Shown
           ? cardHtml(board2[j], false, j === boardView.animIdx2,
-            "rit-b" + (w ? " " + dimCls(w.w2, j) : ""))
+            ("rit-b " + irisCls(boardView.iris2, j) +
+             (w ? " " + dimCls(w.w2, j) : "")).trim())
           : (j === boardView.back2 ? '<div class="card back rit-b"></div>' : "");
         html += `<div class="rit-col">${c1}${c2}</div>`;
       }
@@ -373,7 +393,7 @@ function drawBoard(st) {
       for (let i = 0; i < 5; i++) {
         row1 += i < boardView.shown
           ? cardHtml(board[i], false, i === boardView.animIdx,
-            w ? dimCls(w.w1, i) : "")
+            (irisCls(boardView.iris1, i) + (w ? " " + dimCls(w.w1, i) : "")).trim())
           : (i === boardView.back1
             ? '<div class="card back"></div>'
             : '<span class="card-slot"></span>');
@@ -382,7 +402,7 @@ function drawBoard(st) {
       for (let i = 0; i < 5; i++) {
         row2 += i < boardView.board2Shown
           ? cardHtml(board2[i], false, i === boardView.animIdx2,
-            w ? dimCls(w.w2, i) : "")
+            (irisCls(boardView.iris2, i) + (w ? " " + dimCls(w.w2, i) : "")).trim())
           : (i === boardView.back2
             ? '<div class="card back"></div>'
             : '<span class="card-slot"></span>');
@@ -397,7 +417,7 @@ function drawBoard(st) {
     for (let i = 0; i < board.length; i++) {
       if (i < boardView.shown) {
         html += cardHtml(board[i], false, i === boardView.animIdx,
-          w ? dimCls(w.w1, i) : "");
+          (irisCls(boardView.iris1, i) + (w ? " " + dimCls(w.w1, i) : "")).trim());
       } else if (i === boardView.back1) {
         html += '<div class="card back"></div>';
       }
@@ -406,6 +426,8 @@ function drawBoard(st) {
   box.innerHTML = html;
   boardView.animIdx = -1;
   boardView.animIdx2 = -1;
+  boardView.iris1 = -1;
+  boardView.iris2 = -1;
   onReveal();
 }
 

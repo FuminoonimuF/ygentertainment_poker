@@ -26,7 +26,7 @@ function fmtPot(pot) {
 
 function caption(ev) {
   // 文案按规则阈值展示(交接要求「底池突破 20,000!」);实际底池放在 data-pot 上备查
-  const limit = Number(ev.threshold || 20000);
+  const limit = Number(ev.threshold || 10000);
   return tt(`底池突破 ${fmtPot(limit)}!`);
 }
 
@@ -68,6 +68,14 @@ export function playRocket(ev) {
   layer.appendChild(flash);
   layer.appendChild(rocket);
   smoke(layer, slow ? 5 : 22);
+
+  // 飞行距离按牌桌实际尺寸计算:竖屏用 vh 会飞出画面
+  const stageEl = $("#tableStage");
+  if (stageEl) {
+    const sr = stageEl.getBoundingClientRect();
+    rocket.style.setProperty("--rk-tx", `${Math.round(sr.width * 0.66)}px`);
+    rocket.style.setProperty("--rk-ty", `${-Math.round(sr.height * 0.82)}px`);
+  }
 
   const cap = document.createElement("div");
   cap.className = "rk-caption";

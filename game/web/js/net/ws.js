@@ -9,7 +9,7 @@ let reconnectTried = 0;
 const hooks = {
   onLobby() {}, onState() {}, onNavigateLobby() {},
   onSessionLost() {}, onActionError() {},
-  onThrow() {}, onRocket() {},
+  onThrow() {}, onRocket() {}, onStreak() {}, onBadBeat() {},
 };
 
 export function initWs(h) { Object.assign(hooks, h || {}); }
@@ -44,6 +44,10 @@ export function connect(name) {
     } else if (d.t === "throw") {
       // 表情/道具互动:纯动画事件,不改变牌局状态
       hooks.onThrow(d);
+    } else if (d.t === "streak") {
+      hooks.onStreak(d);
+    } else if (d.t === "badbeat") {
+      hooks.onBadBeat(d);
     } else if (d.t === "rocket") {
       // 底池火箭:全桌庆祝,不阻塞牌局
       hooks.onRocket(d);
@@ -65,11 +69,14 @@ export function connect(name) {
         hooks.onSessionLost();
         return;
       }
-      if (!rt.STATE && rt.pendingTable &&
-          /牌桌不存在|已结束|牌桌已满/.test(d.msg)) {
+      // 牌桌已不存在(服务端重启/房主结束)/满员:清掉本地牌桌状态并回主页,
+      // 否则会停在一张"永远不动"的旧牌桌上
+      if (/牌桌不存在|已结束/.test(d.msg) ||
+          (!rt.STATE && rt.pendingTable && /牌桌已满/.test(d.msg))) {
         rt.pendingTable = null;
         rt.currentTable = null;
         rt.inTable = false;
+        rt.STATE = null;
         setTableUrl(null);
         hooks.onNavigateLobby();
       }

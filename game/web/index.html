@@ -71,6 +71,7 @@ try{var t=localStorage.getItem("ygepn_ui_theme");if(t==="kanban")t="kanban-light
     <button class="tbtn" id="historyBtn">历史</button>
     <button class="tbtn" id="ledgerBtn">账本</button>
     <button class="tbtn" id="chipBtn">筹码</button>
+    <button class="tbtn" id="shareBtn" title="把本手战绩保存/分享">战绩</button>
     <button class="tbtn throw-btn" id="throwBtn" title="互动" aria-label="互动">
       <svg viewBox="0 0 24 24" aria-hidden="true" class="throw-btn-ico">
         <circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
@@ -120,6 +121,7 @@ try{var t=localStorage.getItem("ygepn_ui_theme");if(t==="kanban")t="kanban-light
     <div class="seats" id="seats"></div>
     <div class="fx-layer" id="fxLayer"></div>
     <div class="rocket-layer" id="rocketLayer" hidden aria-hidden="true"></div>
+    <div class="badbeat-layer" id="badbeatLayer" hidden aria-live="polite"></div>
   </div>
 
   <!-- 跑马确认条移出桌布叠层,固定在视口中央高层级,避免被座位/按钮/手牌遮挡 -->
@@ -218,6 +220,20 @@ try{var t=localStorage.getItem("ygepn_ui_theme");if(t==="kanban")t="kanban-light
     <div class="dlg-row">
       <button class="btn outlined" id="playerThrow">互动</button>
       <button class="btn text" id="playerClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 战绩分享 -->
+<div class="dlg-mask" id="shareMask" hidden>
+  <div class="dlg share-dlg">
+    <h2>战绩分享</h2>
+    <div class="share-preview" id="sharePreview"></div>
+    <p class="up-hint" id="shareHint">长按图片可保存,再发送给好友</p>
+    <div class="dlg-row">
+      <button class="btn text" id="shareClose">关闭</button>
+      <button class="btn outlined" id="shareSave">保存图片</button>
+      <button class="btn primary" id="shareDo">分享</button>
     </div>
   </div>
 </div>
