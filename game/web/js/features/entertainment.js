@@ -8,7 +8,9 @@ import { tt } from "../core/i18n.js";
 import { parseCard, cardLabel } from "../core/cards.js";
 import { playSfx } from "../core/sfx.js";
 import { rt } from "../state/rt.js";
+import { potFxOn, streakFxOn } from "../core/fx.js";
 import { seatEls } from "./table/seats.js";
+import { boardsRevealing } from "./table/board.js";
 
 let streakTimer = null;
 const streakTags = new Map();     // pid -> 常驻「火热手感」标签
@@ -51,7 +53,7 @@ const FLAME_SVG =
 
 /* 每次获胜:给火焰环加一次"蹿高"的脉冲,并让名牌闪一下 */
 export function playStreak(ev) {
-  if (!ev || !rt.STATE) return;
+  if (!ev || !rt.STATE || !streakFxOn()) return;
   const fx = streakFx.get(ev.pid);
   if (fx) fx.boost = performance.now();
   const s = (rt.STATE.seats || []).find((x) => x.pid === ev.pid);
@@ -272,8 +274,11 @@ function syncStreakTags(st) {
   if (!layer || !stage || !st || !st.seats) return;
   const sr = stage.getBoundingClientRect();
   const alive = new Set();
+  // 关闭连胜特效时不再生成火焰环;alive 保持为空,下方清理会移除已有环
+  const off = !streakFxOn();
 
   st.seats.forEach((s) => {
+    if (off) return;
     const n = Number(s.streak || 0);
     const seatEl = seatEls.get(s.seat);
     if (n < 3 || !seatEl) return;
@@ -341,7 +346,7 @@ function winningsByPid(res) {
 function flyChips(res) {
   const layer = $("#fxLayer");
   const stage = $("#tableStage");
-  if (!layer || !stage || reduceMotion()) return;
+  if (!layer || !stage || reduceMotion() || !potFxOn()) return;
   const start = stageCenter();
   const sr = stage.getBoundingClientRect();
   const gains = winningsByPid(res);
@@ -632,17 +637,18 @@ export function saveShareImage() {
 export function renderEntertainment(st) {
   if (!st) return;
   syncStreakTags(st);
+  const btn = $("#shareBtn");
+  if (btn) btn.classList.toggle("ready", !!st.result);
   if (!st.result) {
     flyKey = "";
     return;
   }
   const key = st.result.hand_id || "";
-  if (key && key !== flyKey) {
+  // 收池动画等公共牌揭晓(含跑马河牌与 Show 停驻)结束再飞,不能一拿到结果就飞
+  if (key && key !== flyKey && !boardsRevealing(st)) {
     flyKey = key;
     flyChips(st.result);
   }
-  const btn = $("#shareBtn");
-  if (btn) btn.classList.toggle("ready", !!st.result);
 }
 
 export function initEntertainment() {

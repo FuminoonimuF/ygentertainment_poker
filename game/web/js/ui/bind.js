@@ -27,6 +27,7 @@ import {
   setCardFace, setCardBack, pickClothColor, setClothOpacity, saveCloth,
   pickClothImage, resetCloth,
 } from "../features/appearance.js";
+import { setFxPref } from "../core/fx.js";
 
 /* ---------------- 事件绑定 ---------------- */
 const UI_THEMES = ["discord", "kanban-light", "kanban-dark", "telegram", "x"];
@@ -57,6 +58,12 @@ export function bind() {
   if (lobbyTheme) lobbyTheme.onchange = (e) => applyUiTheme(e.target.value);
   const uiThemeSelect = $("#uiThemeSelect");
   if (uiThemeSelect) uiThemeSelect.onchange = (e) => applyUiTheme(e.target.value);
+  const fxDeal = $("#fxDeal");
+  if (fxDeal) fxDeal.onchange = (e) => setFxPref("deal", e.target.checked);
+  const fxPot = $("#fxPot");
+  if (fxPot) fxPot.onchange = (e) => setFxPref("pot", e.target.checked);
+  const fxStreak = $("#fxStreak");
+  if (fxStreak) fxStreak.onchange = (e) => setFxPref("streak", e.target.checked);
   $("#loginBtn").onclick = doLogin;
   $("#loginPass").addEventListener("keydown", (e) => {
     if (e.key === "Enter") doLogin();

@@ -322,6 +322,22 @@ try{var t=localStorage.getItem("ygepn_ui_theme");if(t==="kanban")t="kanban-light
       </select>
     </div>
     <div class="cfg-sec">
+      <h3>特效</h3>
+      <label class="fx-toggle">
+        <span>发牌特效<small>跑马河牌揭晓动画</small></span>
+        <input type="checkbox" id="fxDeal" checked aria-label="发牌特效">
+      </label>
+      <label class="fx-toggle">
+        <span>底池特效<small>收池动画、底池突破庆祝</small></span>
+        <input type="checkbox" id="fxPot" checked aria-label="底池特效">
+      </label>
+      <label class="fx-toggle">
+        <span>连胜特效<small>连胜火焰与光环动画</small></span>
+        <input type="checkbox" id="fxStreak" checked aria-label="连胜特效">
+      </label>
+      <p class="up-hint">仅影响本机显示，其他玩家不受影响。</p>
+    </div>
+    <div class="cfg-sec">
       <h3>我的牌面</h3>
       <div class="style-options" id="faceSwatches">
         <button class="style-sw" data-face="classic"><span class="face-chip">A♠</span>经典白</button>

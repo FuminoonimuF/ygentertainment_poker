@@ -8,6 +8,7 @@ import { connect } from "../net/ws.js";
 import { showLobby } from "./lobby.js";
 import { loadCloth, loadCardAppearance } from "./appearance.js";
 import { loadTiming } from "../core/timing.js";
+import { initFxPrefs } from "../core/fx.js";
 
 /* ---------------- 身份/入口 ---------------- */
 function safeNext() {
@@ -41,6 +42,7 @@ export function applySession() {
     $("#refreshBtn").hidden = false;
     loadCloth();
     loadCardAppearance();
+    initFxPrefs(rt.NAME);
     if (window.I18N) {
       $("#langSelect").value = I18N.lang;
       loc($("#lobbyView"));
@@ -52,6 +54,7 @@ export function applySession() {
   rt.inTable = false;
   rt.STATE = null;
   rt.currentTable = null;
+  initFxPrefs("");
   $("#lobbyUser").textContent = "未登录";
   $("#refreshBtn").hidden = true;
   $("#loginBox").hidden = false;

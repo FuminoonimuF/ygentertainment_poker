@@ -51,3 +51,21 @@ export function removeClothPrefs(name) {
   if (!name) return;
   try { localStorage.removeItem(keyFor("cloth", name)); } catch (e) { /* ignore */ }
 }
+
+export function loadFxPrefs(name) {
+  const prefs = { deal: true, pot: true, streak: true };
+  if (!name) return prefs;
+  try {
+    for (const k of ["deal", "pot", "streak"]) {
+      if (localStorage.getItem(keyFor("fx_" + k, name)) === "0") prefs[k] = false;
+    }
+  } catch (e) { /* ignore */ }
+  return prefs;
+}
+
+export function saveFxPref(name, kind, on) {
+  if (!name) return;
+  try {
+    localStorage.setItem(keyFor("fx_" + kind, name), on ? "1" : "0");
+  } catch (e) { /* ignore */ }
+}

@@ -420,6 +420,13 @@
     ["无公共牌", "No board", "ボードなし"],
     ["无赢家", "No winner", "勝者なし"],
     ["YGEPN 牌桌 · 自研德州", "YGEPN Poker", "YGEPN ポーカー"],
+    ["发牌特效", "Dealing effects", "配牌エフェクト"],
+    ["跑马河牌揭晓动画", "Runout river reveal animation", "ランニングのリバー公開演出"],
+    ["底池特效", "Pot effects", "ポットエフェクト"],
+    ["收池动画、底池突破庆祝", "Pot-collect animation and pot milestones", "ポット回収アニメとポット突破の演出"],
+    ["连胜特效", "Streak effects", "連勝エフェクト"],
+    ["连胜火焰与光环动画", "Streak flame and ring animation", "連勝の炎とリング演出"],
+    ["仅影响本机显示，其他玩家不受影响。", "Only affects your own screen.", "自分の画面にのみ反映されます。"],
   ];
 
   // 长短语优先,避免部分覆盖
