@@ -4,8 +4,9 @@
 /* 常驻连胜标签:只要还在连胜就一直挂在座位上,数字随连胜递增 */
 .streak-tag {
   position: absolute; z-index: 15; pointer-events: none;
-  display: inline-flex; align-items: center; gap: 2px;
-  padding: 0 4px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 1px 6px; border-radius: 999px;
+  font-variant-numeric: tabular-nums;
   background: linear-gradient(180deg, rgba(255,176,64,.97), rgba(226,84,32,.97));
   border: 1px solid rgba(255,224,150,.95);
   box-shadow: 0 2px 8px rgba(210,70,25,.55);
@@ -13,6 +14,11 @@
   white-space: nowrap;
   transform: translate(-100%, -100%);
   transition: opacity .3s ease;
+}
+/* 浮在名牌外侧上角:左侧座位右对齐、右侧座位左对齐,避开下注筹码 */
+.streak-tag.tag-left { transform: translate(0, -100%); }
+.streak-tag.tag-right { transform: translate(-100%, -100%); }
+.streak-tag.tag-inside { transform: none; font-size: 9px; padding: 0 4px; }
 }
 .streak-tag svg {
   width: 8px; height: 10px; flex: 0 0 auto;

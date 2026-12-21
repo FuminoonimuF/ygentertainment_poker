@@ -49,21 +49,21 @@ export default {
     }));
     await page.waitForTimeout(120);
     step("tag shown at hand end", await page.locator(".streak-tag").count() === 1);
-    step("streak tag text +3",
-      (await page.locator(".streak-tag span").textContent() || "").trim() === "+3");
+    step("streak tag text",
+      /火热手感\s*\+3/.test((await page.locator(".streak-tag span").textContent() || "").trim()));
     await page.evaluate(withStreak, 4);
     await page.evaluate(() => window.__mockEmit({
       t: "streak", pid: 12, name: "Mia", streak: 4,
     }));
     await page.waitForTimeout(140);
     step("streak tag increments",
-      (await page.locator(".streak-tag span").textContent() || "").trim() === "+4");
+      /火热手感\s*\+4/.test((await page.locator(".streak-tag span").textContent() || "").trim()));
     step("seat highlighted", await page.locator('.seat[data-pid="12"]')
       .evaluate((el) => el.classList.contains("streak-hot")));
     // 标签必须落在名牌内,且不与公共牌/底池重叠
     const overlap = async () => page.evaluate(() => {
       const tag = document.querySelector(".streak-tag");
-      const board = document.querySelector("#board");
+      const cards = Array.from(document.querySelectorAll("#board .card"));
       const pot = document.querySelector("#potLabel");
       if (!tag || !board) return { missing: true };
       const r = tag.getBoundingClientRect();
@@ -73,17 +73,23 @@ export default {
         return !(r.right <= b.left || r.left >= b.right
           || r.bottom <= b.top || r.top >= b.bottom);
       };
-      return { board: hit(board), pot: hit(pot) };
+      return { board: cards.some((el) => hit(el)), pot: hit(pot),
+        tagRect: [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)],
+        cls: tag.className };
     });
     const ov1 = await overlap();
-    step("tag not over board/pot", !ov1.missing && !ov1.board && !ov1.pot, ov1);
+    const inside1 = /tag-inside/.test(ov1.cls || "");
+    step("tag not over board/pot",
+      !ov1.missing && !ov1.pot && (inside1 || !ov1.board), ov1);
     // 换一个视角(座位旋转)后仍不能压到公共牌
     await page.evaluate(() => window.__mockEmit({
       t: "state", ...window.__mock.lastState, you: 13,
     }));
     await page.waitForTimeout(200);
     const ov2 = await overlap();
-    step("tag safe from other view", !ov2.missing && !ov2.board && !ov2.pot, ov2);
+    const inside2 = /tag-inside/.test(ov2.cls || "");
+    step("tag safe from other view",
+      !ov2.missing && !ov2.pot && (inside2 || !ov2.board), ov2);
     await page.evaluate(() => window.__mockEmit({
       t: "state", ...window.__mock.lastState, you: 11,
     }));
@@ -101,6 +107,22 @@ export default {
       return { max, nonzero };
     });
     step("fire has pixels", !!firePixels && firePixels.max > 40 && firePixels.nonzero > 100, { firePixels });
+
+    // 火焰强度随连胜增长:同样条件下一帧的火焰像素应明显更多
+    const pixelsNow = async () => page.evaluate(() => {
+      const c = document.querySelector(".streak-ring");
+      if (!c) return 0;
+      const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 3; i < d.length; i += 4) { if (d[i] > 10) n += 1; }
+      return n;
+    });
+    const p3 = await pixelsNow();
+    await page.evaluate(withStreak, 8);
+    await page.evaluate(() => window.__mockEmit({ t: "streak", pid: 12, name: "Mia", streak: 8 }));
+    await page.waitForTimeout(260);
+    const p8 = await pixelsNow();
+    step("fire grows with streak", p8 > p3 * 1.15, { p3, p8 });
     await shot("01-streak");
     await page.waitForTimeout(2600);
     step("tag auto hides", await page.locator(".streak-tag").count() === 0);

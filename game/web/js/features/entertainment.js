@@ -88,18 +88,12 @@ function showStreakTag(pid, n) {
     fx.tag = tag;
   }
   const span = fx.tag.querySelector("span");
-  const text = `+${n}`;
+  const text = tt(`火热手感 +${n}`);
   if (span && span.textContent !== text) span.textContent = text;
   fx.tag.title = tt(`火热手感 ×${n}`);
   // 首帧先摆到位,避免出现在左上角再跳过去
-  const stage = $("#tableStage");
   const plate = seatEl.querySelector(".pbox") || seatEl;
-  if (stage) {
-    const pr = plate.getBoundingClientRect();
-    const sr = stage.getBoundingClientRect();
-    fx.tag.style.left = (pr.right - sr.left - 4) + "px";
-    fx.tag.style.top = (pr.bottom - sr.top - 3) + "px";
-  }
+  layoutStreakTag(fx, plate);
   fx.tag.classList.remove("fade");
   clearTimeout(fx.tagTimer);
   fx.tagTimer = setTimeout(() => {
@@ -109,6 +103,46 @@ function showStreakTag(pid, n) {
     tag.classList.add("fade");
     setTimeout(() => tag.remove(), 340);
   }, 2600);
+}
+
+/* 标签自动换边:默认浮在名牌外侧上角,若会压到公共牌/底池就换到另一侧 */
+function rectsOverlap(a, b, m = 2) {
+  return !(a.right + m <= b.left || a.left - m >= b.right
+    || a.bottom + m <= b.top || a.top - m >= b.bottom);
+}
+
+function layoutStreakTag(fx, plate) {
+  const tag = fx.tag;
+  const stage = $("#tableStage");
+  if (!tag || !stage || !plate) return;
+  const sr = stage.getBoundingClientRect();
+  const pr = plate.getBoundingClientRect();
+  const w = tag.offsetWidth || 90;
+  const h = tag.offsetHeight || 18;
+  // 只避开真实的牌与底池文字:公共牌容器含间距,比牌面大得多
+  const obst = Array.from(document.querySelectorAll("#board .card"))
+    .concat([$("#potLabel")].filter(Boolean))
+    .map((el) => el.getBoundingClientRect());
+  const topY = pr.top - 4 - h;
+  const cands = [
+    { left: pr.left, top: topY, cls: "tag-left" },
+    { left: pr.right - w, top: topY, cls: "tag-right" },
+    // 两侧都躲不开公共牌时,退到名牌内部顶部(短暂显示,不压牌面)
+    { left: pr.left + 2, top: pr.top + 2, cls: "tag-inside" },
+    { left: Math.max(pr.left + 2, pr.right - w - 2), top: pr.top + 2, cls: "tag-inside" },
+  ];
+  // 竖屏空间小,外侧容易压到牌:固定放名牌内部顶部
+  const narrow = window.innerWidth <= 899 && window.innerHeight > window.innerWidth;
+  let pick = cands[2];          // 外侧都躲不开时,退到名牌内部
+  for (const c of (narrow ? [] : cands)) {
+    const r = { left: c.left, right: c.left + w, top: c.top, bottom: c.top + h };
+    if (!obst.some((o) => rectsOverlap(r, o))) { pick = c; break; }
+  }
+  tag.classList.toggle("tag-left", pick.cls === "tag-left");
+  tag.classList.toggle("tag-right", pick.cls === "tag-right");
+  tag.classList.toggle("tag-inside", pick.cls === "tag-inside");
+  tag.style.left = (pick.left - sr.left) + "px";
+  tag.style.top = (pick.top - sr.top) + "px";
 }
 
 function ensureRing(fx, layer, w, h) {
@@ -191,8 +225,7 @@ function drawRing(fx, now) {
       const pr = plate.getBoundingClientRect();
       const sr = stage.getBoundingClientRect();
       if (fx.tag) {
-        fx.tag.style.left = (pr.right - sr.left - 4) + "px";
-        fx.tag.style.top = (pr.bottom - sr.top - 3) + "px";
+        layoutStreakTag(fx, plate);
       }
       if (fx.canvas) {
         fx.canvas.style.left = (pr.left - sr.left - pad) + "px";
@@ -202,7 +235,10 @@ function drawRing(fx, now) {
   }
   const t = now / 1000;
   const boost = fx.boost ? Math.max(0, 1 - (now - fx.boost) / 900) : 0;
-  const power = 1 + boost * 0.75;
+  // 连赢越多火越旺:长度、密度、亮度一起涨(3 连胜起,封顶约 2 倍)
+  const heat = Math.max(0, Number(fx.streak || 3) - 3);
+  const heatK = Math.min(1, heat * 0.22);
+  const power = (1 + boost * 0.6) * (1 + heatK * 0.45);
   ctx.clearRect(0, 0, w + pad * 2, h + pad * 2);
   ctx.globalCompositeOperation = "lighter";
 
@@ -232,25 +268,33 @@ function drawRing(fx, now) {
   ctx.shadowBlur = 0;
 
   // 四边采样点:火焰从边缘向外舔
-  const step = 15;
-  const flame = (x, y, dx, dy, phase) => {
-    const len = (9 + 4.5 * Math.sin(t * 4 + phase) + 3.5 * Math.sin(t * 9.3 + phase * 2))
-      * power * (0.85 + 0.25 * boost);
-    const halfW = 3.4 + 0.9 * Math.sin(t * 5.7 + phase);
-    const sway = Math.sin(t * 3.1 + phase) * (2 + boost * 2);
-    tongue(ctx, x, y, dx, dy, Math.max(6, len), halfW, sway, 0.62 + boost * 0.25);
+  const step = Math.max(9, Math.round(15 - heatK * 5));
+  const flame = (x, y, dx, dy, phase, scale = 1) => {
+    const len = (8 + 3.6 * Math.sin(t * 4 + phase) + 2.8 * Math.sin(t * 9.3 + phase * 2))
+      * power * scale * (0.9 + 0.2 * boost);
+    const halfW = (3.1 + 0.8 * Math.sin(t * 5.7 + phase))
+      * (1 + heatK * 0.25) * (0.9 + scale * 0.1);
+    const sway = Math.sin(t * 3.1 + phase) * (2 + boost * 1.6 + heatK * 1.4) * scale;
+    const a = 0.55 + boost * 0.2 + heatK * 0.1;
+    // 外焰:更宽更暗,带一点模糊,给火焰一层毛边
+    ctx.filter = "blur(1.2px)";
+    tongue(ctx, x, y, dx, dy, Math.max(5, len) * 1.18, halfW * 1.9,
+      sway * 1.25, a * 0.34);
+    ctx.filter = "none";
+    // 内焰:细长明亮
+    tongue(ctx, x, y, dx, dy, Math.max(5, len), halfW, sway, a);
   };
 
   let i = 0;
   for (let x = x0 + r; x <= x1 - r; x += step) {
-    flame(x, y0, 0, -1, i * 0.7);          // 上边向上
-    flame(x, y1, 0, 1, i * 0.7 + 1.9);     // 下边向下
+    flame(x, y0, 0, -1, i * 0.7, 1);       // 上边向上(最旺)
+    // 下边不画:下面通常是筹码数字/底牌/操作栏,火焰向下会糊住它们
     i += 1;
   }
   i = 0;
   for (let y = y0 + r; y <= y1 - r; y += step) {
-    flame(x0, y, -1, 0, i * 0.8 + 0.6);    // 左边向左
-    flame(x1, y, 1, 0, i * 0.8 + 2.4);     // 右边向右
+    flame(x0, y, -1, 0, i * 0.8 + 0.6, 0.8);   // 左边向左
+    flame(x1, y, 1, 0, i * 0.8 + 2.4, 0.8);    // 右边向右
     i += 1;
   }
   // 四个圆角补火舌,避免角上出现断口
@@ -259,10 +303,40 @@ function drawRing(fx, now) {
   const cy0 = y0 + r * 0.42;
   const cx1 = x1 - r * 0.42;
   const cy1 = y1 - r * 0.42;
-  flame(cx0, cy0, -d, -d, 0.3);
-  flame(cx1, cy0, d, -d, 1.5);
-  flame(cx0, cy1, -d, d, 2.7);
-  flame(cx1, cy1, d, d, 3.9);
+  flame(cx0, cy0, -d, -d, 0.3, 0.85);
+  flame(cx1, cy0, d, -d, 1.5, 0.85);
+  flame(cx0, cy1, -d, d, 2.7, 0.55);
+  flame(cx1, cy1, d, d, 3.9, 0.55);
+
+  // 火星:连胜越多越密,从火环里向上飘
+  if (!fx.sparks) fx.sparks = [];
+  const spawnP = 0.18 + heatK * 0.5;
+  if (Math.random() < spawnP && fx.sparks.length < 24) {
+    fx.sparks.push({
+      x: x0 + Math.random() * w,
+      y: y0 + Math.random() * h,
+      vx: (Math.random() - 0.5) * 0.7,
+      vy: -(0.7 + Math.random() * 1.3),
+      life: 0,
+      ttl: 480 + Math.random() * 520,
+      r: 0.9 + Math.random() * 1.3,
+    });
+  }
+  for (let k = fx.sparks.length - 1; k >= 0; k--) {
+    const s = fx.sparks[k];
+    s.life += 16.7;
+    if (s.life > s.ttl) { fx.sparks.splice(k, 1); continue; }
+    const pt = s.life / s.ttl;
+    s.x += s.vx;
+    s.y += s.vy;
+    const a = (1 - pt) * (0.75 + heatK * 0.2);
+    ctx.fillStyle = pt < 0.45
+      ? `rgba(255,240,190,${a})`
+      : `rgba(255,150,50,${a})`;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r * (1 - pt * 0.4), 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.globalCompositeOperation = "source-over";
 }
 
@@ -287,6 +361,7 @@ function syncStreakTags(st) {
       fx = { tag: null, canvas: null, ctx: null, boost: 0 };
       streakFx.set(s.pid, fx);
     }
+    fx.streak = n;                 // 连胜越多,火焰越旺
 
 
     // 「+N」不再常驻:由 playStreak 在牌局结束时短暂显示(见 showStreakTag)
