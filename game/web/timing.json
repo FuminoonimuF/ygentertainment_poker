@@ -15,6 +15,7 @@
     "back_hold_ms": 1000,
     "run_gap_ms": 3000,
     "river_to_show_ms": 2500,
+    "iris_duration_ms": 1600,
     "confirm_seconds": 10,
     "confirm_timeout_choice": "once"
   },
