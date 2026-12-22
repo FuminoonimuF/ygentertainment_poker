@@ -55,7 +55,7 @@ function portraitSlotsFor(n) {
     case 1: return [R[0]];
     case 2: return [R[0], R[5]];
     case 3: return [R[0], R[2], R[8]];
-    case 4: return [R[0], { left: 14.0, top: 46.5 }, R[5], { left: 86.0, top: 46.5 }];
+    case 4: return [R[0], R[2], R[5], R[8]];
     case 5: return [R[0], R[2], R[3], R[7], R[8]];
     case 6: return [R[0], R[2], R[3], R[5], R[7], R[8]];
     case 7: return [R[0], R[2], R[3], R[4], R[6], R[7], R[8]];
@@ -64,22 +64,13 @@ function portraitSlotsFor(n) {
     default: return R.slice();
   }
 }
-/* 竖屏空座占位:从环形槽位里挑离已占座位最远的剩余槽位,避免重叠。 */
-function portraitEmptySlots(n, m) {
+/* 竖屏空座占位:按环形槽位本身的顺时针顺序排列剩余槽位,
+   占位编号才不会绕桌乱序(与已占座位的顺时针排布一致)。 */
+function portraitEmptySlots(n) {
   if (n <= 0) return PORTRAIT_RING.slice();
   if (n >= PORTRAIT_RING.length) return [];
   const used = portraitSlotsFor(n);
-  const candidates = PORTRAIT_RING.filter((p) => !used.includes(p));
-  const w = (m && m.w) || 390, h = (m && m.h) || 844;
-  const px = (p) => [p.left * w / 100, p.top * h / 100];
-  const usedPx = used.map(px);
-  const scored = candidates.map((c, i) => {
-    const [cx, cy] = px(c);
-    const d = Math.min(...usedPx.map(([ux, uy]) => Math.hypot(cx - ux, cy - uy)));
-    return { c, i, d };
-  });
-  scored.sort((a, b) => b.d - a.d || a.i - b.i);
-  return scored.slice(0, PORTRAIT_RING.length - n).map((x) => x.c);
+  return PORTRAIT_RING.filter((p) => !used.includes(p));
 }
 const isPortraitTable = (w, h) => w < 900 && h >= w;
 
@@ -226,7 +217,7 @@ export function seatPositionsFor(ordered) {
 /* 空座占位槽位(竖屏按人数避开已占座位;其他布局沿用固定槽位)。 */
 export function emptySeatSlots(n) {
   const m = tableMetrics();
-  if (isPortraitTable(m.w, m.h)) return portraitEmptySlots(n, m);
+  if (isPortraitTable(m.w, m.h)) return portraitEmptySlots(n);
   return seatSlots().slice(n);
 }
 

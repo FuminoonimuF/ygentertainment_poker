@@ -4,6 +4,7 @@ import { cardHtml } from "../../core/cards.js";
 import { playSfx, isSfxReady } from "../../core/sfx.js";
 import { rt } from "../../state/rt.js";
 import { timing } from "../../core/timing.js";
+import { dealFxOn } from "../../core/fx.js";
 
 let ritCommonLen = 0;
 const boardView = { hand: "", shown: 0, board2Shown: 0, timer: null,
@@ -200,8 +201,8 @@ function scheduleRunout() {
   const push = (at, kind, which, idx, slow = false) =>
     events.push({ at, kind, which, idx, slow });
   // 全下跑马的河牌(第 5 张)放慢:牌背多停一会,翻牌用中心扩散动画
-  const RIVER_SLOW_HOLD = 1600;
   const IRIS_MS = Number(rCfg.iris_duration_ms) || 1600;
+  const RIVER_SLOW_HOLD = IRIS_MS;
 
   /* 某一张跑的揭晓时间线,返回最后一张开始翻转的时刻 */
   const addRun = (which, from, target, startAt) => {
@@ -210,7 +211,9 @@ function scheduleRunout() {
     const pending = [];
     for (let i = from; i < target; i++) pending.push(i);
     if (!pending.length) return null;
-    const slowIdx = (target === 5 && pending.includes(4)) ? 4 : -1;
+    // 河牌揭晓动画(放慢 + 中心扩散)属于可关闭的「发牌特效」;
+    // 普通发牌与转/河牌背是日常效果,不受开关影响
+    const slowIdx = (dealFxOn() && target === 5 && pending.includes(4)) ? 4 : -1;
     const flop = pending.filter((i) => i < 3);
     if (flop.length) {
       flop.forEach((idx, k) => push(t + k * FLOP_STAGGER, "flip", which, idx));
@@ -270,12 +273,12 @@ function scheduleRunout() {
         boardView.back1 = -1;
         boardView.shown = Math.max(boardView.shown, ev.idx + 1);
         boardView.animIdx = ev.idx;
-        boardView.iris1 = ev.slow ? ev.idx : -1;
+        boardView.iris1 = ev.slow && dealFxOn() ? ev.idx : -1;
       } else {
         boardView.back2 = -1;
         boardView.board2Shown = Math.max(boardView.board2Shown, ev.idx + 1);
         boardView.animIdx2 = ev.idx;
-        boardView.iris2 = ev.slow ? ev.idx : -1;
+        boardView.iris2 = ev.slow && dealFxOn() ? ev.idx : -1;
       }
       playSfx("deal", 0, 0.52);
       // 等这张牌翻转动画完成后再更新实时胜率与牌型

@@ -1017,17 +1017,21 @@ class Room:
             start_s = float(r_cfg["start_wait_ms"]) / 1000.0
             wait_s = float(r_cfg["back_wait_ms"]) / 1000.0
             hold_s = float(r_cfg["back_hold_ms"]) / 1000.0
+            # 河牌揭晓比普通街更久(前端 RIVER_SLOW_HOLD/IRIS_MS),估算也要用这个停留
+            slow_hold_s = max(hold_s, float(r_cfg.get("iris_duration_ms", 1600)) / 1000.0)
             gap_s = float(r_cfg["run_gap_ms"]) / 1000.0
-            show_gap_s = float(r_cfg["river_to_show_ms"]) / 1000.0
+            # 前端末张牌翻完后等 max(river_to_show, iris) 再重绘结算态
+            show_gap_s = max(float(r_cfg["river_to_show_ms"]),
+                             float(r_cfg.get("iris_duration_ms", 1600))) / 1000.0
             if common >= 5:
                 runout = 0.0
             else:
                 if common >= 4:
-                    run_sec = hold_s
+                    run_sec = slow_hold_s
                 elif common >= 3:
-                    run_sec = wait_s + 2.0 * hold_s
+                    run_sec = hold_s + wait_s + slow_hold_s
                 else:
-                    run_sec = flop_window_s + 2.0 * (wait_s + hold_s)
+                    run_sec = flop_window_s + (wait_s + hold_s) + (wait_s + slow_hold_s)
                 if two_runs:
                     runout = start_s + run_sec + gap_s + run_sec + show_gap_s
                 else:

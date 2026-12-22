@@ -7,6 +7,7 @@ import { tt, loc } from "../core/i18n.js";
 import { playSfx } from "../core/sfx.js";
 import { BASE_PATH } from "../core/env.js";
 import { tsec } from "../core/timing.js";
+import { potFxOn } from "../core/fx.js";
 /* 资源前缀:经 Flask 访问时挂在 /game/ 下 */
 const A = (rel) => BASE_PATH + rel;
 
@@ -43,7 +44,7 @@ function smoke(layer, n) {
 }
 
 export function playRocket(ev) {
-  if (!ev) return;
+  if (!ev || !potFxOn()) return;
   const key = String(ev.hand_id || ev.ts || "");
   if (key && played.has(key)) return;
   if (Date.now() - lastShow < minGapMs()) return;

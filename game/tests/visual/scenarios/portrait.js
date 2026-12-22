@@ -47,11 +47,13 @@ export default {
       && box.x + box.width <= 390 && box.y + box.height <= 844, { box });
     await shot("01-streak-portrait");
 
-    // 筹码飞行 + 结算
+    // 筹码飞行 + 结算:收池动画要等公共牌揭晓/Show 停驻结束后才播,不再一有结果就飞
     await page.evaluate((res) => window.__mockEmit({
-      t: "state", ...window.__mock.lastState, result: res,
+      t: "state", ...window.__mock.lastState, hand_state: "idle", result: res,
     }), RESULT);
-    await page.waitForTimeout(220);
+    await page.waitForFunction(
+      () => document.querySelectorAll("#fxLayer .fly-chip").length >= 3,
+      null, { timeout: 8000 });
     step("chips flying", await page.locator("#fxLayer .fly-chip").count() >= 3);
     await shot("02-chips-portrait");
     await page.waitForTimeout(1200);
