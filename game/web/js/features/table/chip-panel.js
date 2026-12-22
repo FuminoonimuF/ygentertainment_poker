@@ -37,14 +37,18 @@ function renderChipPanel(st) {
   if (!me) return;
   const amounts = chipAmounts(st, me);
   const pend = me.chip_pending;
+  // 揭晓结束前先显示派彩前筹码,避免面板提前暴露输赢
+  const pre = boardsRevealing(st) && st.result ? (st.result.pre_stacks || null) : null;
+  const shownStack = pre && pre[String(me.pid)] != null
+    ? Number(pre[String(me.pid)]) : me.stack;
   $("#chipBig").innerHTML =
-    `<span>当前筹码</span><b>${fmtChips(me.stack)}</b>`;
+    `<span>当前筹码</span><b>${fmtChips(shownStack)}</b>`;
   $("#chipRows").innerHTML =
     `累计买入:<b>${fmtChips(me.buyin)}</b> / 上限 <b>${fmtChips(st.settings.buy_cap)}</b>` +
     ` · 累计卖出:<b>${fmtChips(me.buyout)}</b>`;
   const notice = $("#chipNotice");
-  notice.hidden = me.stack > 0;
-  if (me.stack <= 0) {
+  notice.hidden = shownStack > 0;
+  if (shownStack <= 0) {
     notice.textContent = amounts.remaining < amounts.min
       ? "已达累计买入上限,请联系房主调整或结束本场"
       : "筹码已清空,请补码后继续";
@@ -63,7 +67,7 @@ function renderChipPanel(st) {
     b.disabled = value < amounts.min || value <= 0;
   });
   $("#chipIn").disabled = amounts.remaining < amounts.min;
-  $("#chipOut").disabled = me.stack <= 0;
+  $("#chipOut").disabled = shownStack <= 0;
   let hint = `单次买入 ≥ ${fmtChips(st.settings.min_buy)}; ` +
     "补齐/卖出均受房主设置约束; 对局中买入/卖出将在下一手生效。";
   if (pend && (pend.buyin || pend.buyout)) {

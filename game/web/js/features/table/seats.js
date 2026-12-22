@@ -24,8 +24,15 @@ function renderSeats(st) {
   wrap.classList.toggle("many", list.length >= 9);
   const posMap = seatPositionsFor(viewerOrder(list, st.you));
   const seen = new Set();
+  const revealing = boardsRevealing(st);
+  // 揭晓(跑马/Show 停驻)结束前沿用派彩前筹码,不能提前从筹码数看出赢家
+  const preStacks = revealing && st.result ? (st.result.pre_stacks || null) : null;
+  const stackOf = (s) => {
+    const v = preStacks ? preStacks[String(s.pid)] : undefined;
+    return v == null ? s.stack : Number(v);
+  };
   const typesMap = new Map();
-  if (!boardsRevealing(st)) {
+  if (!revealing) {
     ((st.result && st.result.showdown_hands) || []).forEach((h) => {
       if (!typesMap.has(h.pid)) typesMap.set(h.pid, []);
       typesMap.get(h.pid).push(h);
@@ -33,7 +40,7 @@ function renderSeats(st) {
   }
   const winPids = new Set();
   const winTypes = new Set();      // `${pid}:${run}` — 该轮分到底池的玩家
-  if (!boardsRevealing(st)) {
+  if (!revealing) {
     (st.result && st.result.pots || []).forEach((pot) => {
       const run = Number(pot.run) || 1;
       (pot.winners || []).forEach((pid) => {
@@ -102,7 +109,8 @@ function renderSeats(st) {
       }).join("")}</div>` : "";
     const holeHtml = (hole || typesHtml)
       ? `<div class="hole-wrap">${hole}${typesHtml}</div>` : "";
-    const needsRebuy = s.stack <= 0 && !s.in_hand;
+    const shownStack = stackOf(s);
+    const needsRebuy = !revealing && shownStack <= 0 && !s.in_hand;
     const statusBadge = needsRebuy
       ? '<span class="status-badge rebuy-badge">待补码</span>'
       : (s.next_hand
@@ -119,7 +127,7 @@ function renderSeats(st) {
           `<span class="cp-next">${tt("下一手生效")}</span></div>`;
       }
     }
-    const key = [seat, s.pid, s.name, s.stack, s.folded, s.all_in,
+    const key = [seat, s.pid, s.name, shownStack, s.folded, s.all_in,
       s.is_me, s.sitting_out, s.in_hand, s.hole.join(","), s.away,
       s.online, s.next_hand, st.button === seat, typesHtml,
       pendHtml].join("|");
@@ -133,13 +141,13 @@ function renderSeats(st) {
         `<div class="pbox">` +
         `<div class="av">${av}</div>` +
         `<div class="info"><div class="nm" title="${escapeHtml(s.name)}">${escapeHtml(s.name)}</div>` +
-        `<div class="st">${fmtChips(s.stack)}</div></div>` +
+        `<div class="st">${fmtChips(shownStack)}</div></div>` +
         `</div>` +
         pendHtml +
         holeHtml;
     } else {
       const stEl = el.querySelector(".st");
-      if (stEl) stEl.textContent = fmtChips(s.stack);
+      if (stEl) stEl.textContent = fmtChips(shownStack);
     }
     const wrapEl = el.querySelector(".hole-wrap");
     if (wrapEl) {

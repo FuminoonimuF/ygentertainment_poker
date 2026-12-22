@@ -946,6 +946,9 @@ class Room:
         hist = self.table.commit_hand(hand)
         # 道具/表情额度:本手赢得筹码最多的玩家 +1(整轮游戏内累积)
         awards = interactions.awards_by_pid(hist.get("pots") or [])
+        # 揭晓(跑马/Show 停驻)期间前端展示派彩前的筹码,避免提前暴露赢家
+        pre_stacks = {str(p.pid): int(p.stack - awards.get(p.pid, 0))
+                      for p in hand.players.values()}
         credit_pid = interactions.hand_credit_winner(awards)
         if credit_pid is not None:
             self.throw_credits[credit_pid] = (
@@ -1065,6 +1068,7 @@ class Room:
             "shown": {str(pid): list(cards)
                       for pid, cards in self.last_shown.items()},
             "pot": int(self.last_pot),
+            "pre_stacks": pre_stacks,
             "players": {str(p.pid): self.table.players[p.pid].name
                         for p in hand.players.values()
                         if p.pid in self.table.players},
