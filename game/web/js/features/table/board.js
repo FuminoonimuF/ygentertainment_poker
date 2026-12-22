@@ -19,6 +19,37 @@ function clearLiveTimers() {
 
 /* 普通(非跑马)河牌摊牌:先隐藏结果/对手底牌 river_to_show_ms 再亮牌 */
 let showHold = { key: "", until: 0, timer: null };
+/* 摊牌/跑马结算停驻:从服务器 show_deadline 计算,牌翻完+最后等待结束才显示结算码量 */
+let settleHold = { key: "", until: 0, timer: null };
+
+function settleHoldActive(st) {
+  if (!st || !st.result) return false;
+  const key = st.result.hand_id || st.hand_id || "";
+  return settleHold.key === key && performance.now() < settleHold.until;
+}
+
+function clearSettleHold() {
+  if (settleHold.timer) { clearTimeout(settleHold.timer); settleHold.timer = null; }
+  settleHold = { key: "", until: 0, timer: null };
+}
+
+function maybeStartSettleHold(st) {
+  if (!st || st.hand_state !== "idle" || !st.result || !st.result.showdown) return;
+  const key = st.result.hand_id || st.hand_id || "";
+  if (!key || settleHold.key === key) return;
+  clearSettleHold();
+  const waitMs = Math.max(0, Number(st.show_remaining) || 0) * 1000;
+  settleHold = { key, until: performance.now() + waitMs, timer: null };
+  if (waitMs > 0) {
+    settleHold.timer = setTimeout(() => {
+      settleHold.timer = null;
+      const cur = rt.STATE;
+      if (cur && ((cur.result && cur.result.hand_id) || cur.hand_id || "") === key) {
+        onUpdate();
+      }
+    }, waitMs + 30);
+  }
+}
 
 export function showHoldActive() {
   return showHold.until > performance.now();
@@ -69,6 +100,7 @@ export function boardReveal() {
 
 function boardsRevealing(st) {
   if (showHoldActive()) return true;
+  if (settleHoldActive(st)) return true;
   if (boardView.finalizing) return true;
   if (boardView.back1 >= 0 || boardView.back2 >= 0) return true;
   if (boardView.shown < (st.board || []).length) return true;
@@ -95,6 +127,7 @@ function renderBoard(st) {
   } else if (handKey !== boardView.hand) {
     if (boardView.timer) { clearTimeout(boardView.timer); boardView.timer = null; }
     clearLiveTimers();
+    clearSettleHold();
     boardView.finalizing = false;
     boardView.hand = handKey;
     boardView.shown = 0;
@@ -112,6 +145,7 @@ function renderBoard(st) {
       playSfx("chips", 0, 0.45);
     }
   }
+  maybeStartSettleHold(st);
   if (target < boardView.shown) boardView.shown = target;
   if (target2 < boardView.board2Shown) boardView.board2Shown = target2;
   if (target < boardView.liveShown) boardView.liveShown = target;
@@ -339,7 +373,8 @@ function finishRunout() {
   boardView.iris1 = -1;
   boardView.iris2 = -1;
   drawBoard(cur);
-  onUpdate();
+  // 跑马/摊牌的最后等待未结束时先保持派彩前状态;settleHold 定时器到点后再重绘结算
+  if (!settleHoldActive(cur)) onUpdate();
 }
 
 /* 结算高亮:赢家最佳牌型用到的公共牌保持原色,其余淡出。 */
