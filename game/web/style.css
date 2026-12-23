@@ -44,3 +44,4 @@
 @import url("css/40-raise-mobile-fix.css");
 /* 娱乐层(连胜/天塌了/战绩分享)排在上游样式之后 */
 @import url("css/41-entertainment.css");
+@import url("css/42-weekly.css");

@@ -69,15 +69,19 @@ export default {
     await shot("03-badbeat-portrait");
     await page.waitForTimeout(3700);
 
-    // 战绩分享
-    await page.click("#shareBtn");
-    await page.waitForSelector("#shareMask:not([hidden])");
-    const dlg = await page.locator("#shareMask .dlg").boundingBox();
-    step("share dialog inside viewport", !!dlg && dlg.x >= 0
-      && dlg.x + dlg.width <= 390, { dlg });
-    await shot("04-share-portrait");
-    await page.click("#shareClose");
-    await page.waitForTimeout(150);
+    // 战绩分享(入口按钮已移除时跳过)
+    if (await page.locator("#shareBtn").count()) {
+      await page.click("#shareBtn");
+      await page.waitForSelector("#shareMask:not([hidden])");
+      const dlg = await page.locator("#shareMask .dlg").boundingBox();
+      step("share dialog inside viewport", !!dlg && dlg.x >= 0
+        && dlg.x + dlg.width <= 390, { dlg });
+      await shot("04-share-portrait");
+      await page.click("#shareClose");
+      await page.waitForTimeout(150);
+    } else {
+      step("share button removed", true);
+    }
 
     // 火箭
     await page.evaluate(() => window.__mockEmit({

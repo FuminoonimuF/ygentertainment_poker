@@ -120,6 +120,7 @@ const CLIENT_SNIPPET = `
 
 export async function startMock({ port = 0, state } = {}) {
   let current = state || makeState();
+  const mockPref = { show: true };
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, "http://127.0.0.1");
     const send = (code, body, type) => {
@@ -139,6 +140,48 @@ export async function startMock({ port = 0, state } = {}) {
       return;
     }
     if (url.pathname === "/api/login") { json({ ok: true }); return; }
+    // 称号展示开关:内存态,供可视化断言
+    if (url.pathname.endsWith("/api/title_pref")) {
+      if (req.method === "POST") {
+        let body = "";
+        req.on("data", (c) => (body += c));
+        req.on("end", () => {
+          try { mockPref.show = !!JSON.parse(body).show; } catch (e) {}
+          json({ t: "title_pref", show: mockPref.show });
+        });
+        return;
+      }
+      json({ t: "title_pref", show: mockPref.show });
+      return;
+    }
+    // 周榜:返回固定的示例数据,供弹窗渲染断言
+    if (url.pathname.endsWith("/api/weekly")) {
+      const week = url.searchParams.get("week") || "cur";
+      json({
+        t: "weekly",
+        week: week === "last" ? "2026-W51" : "2026-W52",
+        current: week !== "last",
+        titles_week: "2026-W51",
+        titles: [
+          { key: "god", title: "赌神", name: "Mia", value: 5120, won_times: 3, detail: "本周盈利 +5,120" },
+          { key: "river", title: "河神", name: "You", value: 4, won_times: 2, detail: "河牌反杀 4 次" },
+          { key: "grind", title: "卷王", name: "Zoe", value: 42, detail: "打了 42 手" },
+          { key: "allin", title: "梭哈狂魔", name: "Leo", value: 6, detail: "全下 6 次" },
+          { key: "victim", title: "大冤种", name: "Kai", value: 3, detail: "被河杀 3 次" },
+          { key: "burn", title: "散财童子", name: "Ada", value: -8200, detail: "本周亏损 -8,200" },
+          { key: "lucky", title: "锦鲤", name: "Mia", value: 5, won_times: 1, detail: "最长连胜 5" },
+        ],
+        rows: week === "last"
+          ? [{ rank: 1, name: "Zoe", hands: 18, wins: 6, net: 2400, best_pot: 3200,
+               titles: ["卷王"] }]
+          : [
+            { rank: 1, name: "Mia", hands: 24, wins: 9, net: 5120, best_pot: 6800 },
+            { rank: 2, name: "You", hands: 21, wins: 7, net: 1840, best_pot: 4200 },
+            { rank: 3, name: "Leo", hands: 19, wins: 5, net: -980, best_pot: 2600 },
+          ],
+      });
+      return;
+    }
     if (url.pathname.startsWith("/api/player/") || url.pathname.startsWith("/api/rank/")) { json({}); return; }
     if (url.pathname === "/ws") {
       // 假 WS:这里不会真的升级;握手由页面里的 FakeWS 完成

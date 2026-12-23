@@ -18,6 +18,55 @@ let showClock = { key: "", until: 0 };
 export function getShowChoices() { return showChoices; }
 export function showClockState() { return showClock; }
 
+/* 名牌上挂称号文字;多个称号并排显示,过长自动换行 */
+function titleHtml(s) {
+  const list = s.titles || [];
+  if (!list.length) return "";
+  return `<i class="seat-title" title="${escapeHtml(list.join(" · "))}">` +
+    `${escapeHtml(list.join(" "))}</i>`;
+}
+
+/* 称号徽章自动选位:四角里挑第一个不压底牌/公共牌/筹码的 */
+function placeTitleBadge(el) {
+  const tag = el.querySelector(".seat-title");
+  if (!tag) return;
+  const box = el.querySelector(".pbox");
+  if (!box) return;
+  const br = box.getBoundingClientRect();
+  const w = tag.offsetWidth || 60;
+  const h = tag.offsetHeight || 16;
+  const obstacles = [];
+  document.querySelectorAll(".seat .hole .card, #board .card, .bet-chip")
+    .forEach((x) => {
+      const r = x.getBoundingClientRect();
+      if (r.width && r.height) obstacles.push(r);
+    });
+  // 别人的名牌也算障碍,别把称号盖到别人头上
+  document.querySelectorAll(".seat .pbox").forEach((x) => {
+    if (x === box) return;
+    const r = x.getBoundingClientRect();
+    if (r.width && r.height) obstacles.push(r);
+  });
+  const cx = br.left + (br.width - w) / 2;
+  const cands = [
+    { left: br.right - w + 6, top: br.top - h - 4 },
+    { left: br.left - 6, top: br.top - h - 4 },
+    { left: cx, top: br.top - h - 4 },
+    { left: br.right - w + 6, top: br.bottom + 4 },
+    { left: br.left - 6, top: br.bottom + 4 },
+    { left: cx, top: br.bottom + 4 },
+  ];
+  const parent = tag.offsetParent || el;
+  const pr = parent.getBoundingClientRect();
+  const hit = (c) => obstacles.some((o) =>
+    !(c.left + w <= o.left || c.left >= o.right
+      || c.top + h <= o.top || c.top >= o.bottom));
+  const pick = cands.find((c) => !hit(c)) || cands[0];
+  tag.style.right = "auto";
+  tag.style.left = (pick.left - pr.left) + "px";
+  tag.style.top = (pick.top - pr.top) + "px";
+}
+
 function renderSeats(st) {
   const wrap = $("#seats");
   const list = st.seats || [];
@@ -130,7 +179,7 @@ function renderSeats(st) {
     const key = [seat, s.pid, s.name, shownStack, s.folded, s.all_in,
       s.is_me, s.sitting_out, s.in_hand, s.hole.join(","), s.away,
       s.online, s.next_hand, st.button === seat, typesHtml,
-      pendHtml].join("|");
+      pendHtml, (s.titles || []).join(",")].join("|");
     if (el.dataset.key !== key) {
       el.dataset.key = key;
       el.innerHTML =
@@ -140,11 +189,18 @@ function renderSeats(st) {
         (st.button === seat ? '<span class="dealer">D</span>' : "") +
         `<div class="pbox">` +
         `<div class="av">${av}</div>` +
-        `<div class="info"><div class="nm" title="${escapeHtml(s.name)}">${escapeHtml(s.name)}</div>` +
+        `<div class="info"><div class="nm" title="${escapeHtml(s.name)}">` +
+        `${escapeHtml(s.name)}</div>` +
         `<div class="st">${fmtChips(shownStack)}</div></div>` +
+        titleHtml(s) +
         `</div>` +
         pendHtml +
         holeHtml;
+      placeTitleBadge(el);
+      // 座位有 0.25s 位移过渡,等动画结束后再按最终位置校正一次
+      requestAnimationFrame(() => setTimeout(() => {
+        if (el.querySelector(".seat-title")) placeTitleBadge(el);
+      }, 320));
     } else {
       const stEl = el.querySelector(".st");
       if (stEl) stEl.textContent = fmtChips(shownStack);

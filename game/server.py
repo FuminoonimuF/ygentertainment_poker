@@ -32,6 +32,7 @@ from fastapi.staticfiles import StaticFiles
 from game import celebrations
 from game import entertainment
 from game import interactions
+from game import weekly
 from game.celebrations import POT_ROCKET_THRESHOLD, RocketGate
 from game.engine.evaluator import best7_combo, cat_label
 from game.engine.hand import HandError
@@ -234,6 +235,29 @@ def _live_hand_dict(hand) -> dict:
         "actions": hand.actions,
         "blinds": {"sb": hand.sb, "bb": hand.bb},
     }
+
+
+_TITLE_CACHE: dict = {"at": 0.0, "prefs_at": 0.0, "titles": {}, "prefs": {}}
+
+
+def title_maps() -> tuple[dict, dict]:
+    """上周称号与展示偏好,缓存 60 秒,避免每次广播都读库。"""
+    now = time.time()
+    if now - _TITLE_CACHE["at"] > 60:
+        try:
+            titles: dict[str, list[str]] = {}
+            for t in weekly.last_week_titles():
+                titles.setdefault(t["name"], []).append(t["title"])
+            _TITLE_CACHE.update(at=now, titles=titles)
+        except Exception:                          # noqa: BLE001
+            log.exception("weekly titles load failed")
+    # 开关改完要尽快生效:偏好单独用短缓存
+    if now - _TITLE_CACHE["prefs_at"] > 5:
+        try:
+            _TITLE_CACHE.update(prefs_at=now, prefs=weekly.prefs_map())
+        except Exception:                          # noqa: BLE001
+            log.exception("weekly prefs load failed")
+    return _TITLE_CACHE["titles"], _TITLE_CACHE["prefs"]
 
 
 class Conn:
@@ -476,6 +500,7 @@ class Room:
         now = time.time()
         in_show = bool(hand is None and self.last_hole
                        and now < self.show_deadline)
+        title_map, pref_map = title_maps()
         seats = []
         for seat in range(1, t.settings.max_seats + 1):
             owner = t.seat_owner.get(seat)
@@ -515,6 +540,9 @@ class Room:
                 "is_bot": p.pid in self.bots,
                 # 连胜手数:客户端据此常驻显示火焰环,牌局结束时短暂显示 +N
                 "streak": int(self.win_streak.get(p.pid, 0)),
+                # 上周称号(本人可在周榜里关闭展示)
+                "titles": (title_map.get(p.name, [])
+                           if pref_map.get(p.name, True) else []),
                 "chip_pending": self._chip_pending(p.pid),
             })
         legal = (hand.legal(pid)
@@ -1093,6 +1121,26 @@ class Room:
             beta_event("bad_beat", table=self.id, pid=bb["pid"],
                        pot=bb["pot"], lost_to=bb["lost_to_pid"])
             self.event_queue.append(bb)
+        # ---- 周榜:本手盈亏入库(异步、失败不影响牌局)
+        try:
+            comeback = entertainment.river_comeback(hand, winner_pids)
+            rows = []
+            for p in hand.players.values():
+                rows.append({
+                    "pid": p.pid,
+                    "name": names_map.get(p.pid, str(p.pid)),
+                    "net": int(p.stack - p.stack_before),
+                    "win": awards.get(p.pid, 0) > 0,
+                    "river_win": bool(comeback and comeback["winner"] == p.pid),
+                    "river_loss": bool(comeback and comeback["loser"] == p.pid),
+                    "allin": bool(getattr(p, "all_in", False)),
+                    "streak": int(self.win_streak.get(p.pid, 0)),
+                })
+            await asyncio.to_thread(
+                weekly.record_hand, hist["hand_id"], self.id, rows,
+                int(self.last_pot))
+        except Exception:                              # noqa: BLE001
+            log.exception("weekly record failed table=%s", self.id)
         # 手牌日志脱敏:只写入本手已 Show(含摊牌自动亮牌)的底牌
         hist_log = copy.deepcopy(hist)
         for p in hist_log.get("players", []):

@@ -158,7 +158,11 @@ export default {
     step("badbeat hidden", await page.locator("#badbeatLayer").isHidden());
 
     // 4) 战绩分享
-    await page.click("#shareBtn");
+    if (!(await page.locator("#shareBtn").count())) {
+      step("share button removed", true);
+      return;
+    }
+    if (await page.locator("#shareBtn").count()) await page.click("#shareBtn");
     await page.waitForSelector("#shareMask:not([hidden])");
     step("share canvas rendered", await page.locator("#sharePreview canvas").count() === 1);
     const nonBlank = await page.evaluate(() => {

@@ -102,3 +102,42 @@ def detect_bad_beat(hand, winners, players, threshold: int = BADBEAT_POT_THRESHO
 def _best(cards):
     from game.engine.evaluator import best7_combo
     return best7_combo(cards)[0]
+def river_comeback(hand, winners, min_cat: int = 1):
+    """河牌反杀:turn 领先者最终没赢下 -> {winner, loser, cat_turn, cat_final}。
+
+    与 detect_bad_beat 的区别:不看底池大小(称号需要统计所有河杀),
+    但要求 turn 领先者至少有一对,避免把"高牌互啄"算成反杀。
+    """
+    try:
+        if hand is None or not getattr(hand, "went_to_showdown", False):
+            return None
+        board = list(getattr(hand, "board", []) or [])
+        if len(board) < 5:
+            return None
+        winner_pids = {int(p) for p in (winners or ())}
+        if not winner_pids:
+            return None
+        turn_board = board[:4]
+        ranks: dict[int, tuple] = {}
+        for p in hand.players.values():
+            if p.folded or not p.hole or len(p.hole) + 4 < 5:
+                continue
+            ranks[p.pid] = _best(p.hole + turn_board)
+        if not ranks:
+            return None
+        leader = max(ranks, key=lambda pid: ranks[pid])
+        if leader in winner_pids:
+            return None
+        if int(ranks[leader][0]) < min_cat:
+            return None
+        win_pid = next(iter(winner_pids))
+        win_player = hand.players.get(win_pid)
+        final_best = _best(win_player.hole + board) if win_player else None
+        return {
+            "winner": int(win_pid),
+            "loser": int(leader),
+            "cat_turn": cat_label(ranks[leader]),
+            "cat_final": cat_label(final_best) if final_best else "",
+        }
+    except Exception:                                  # noqa: BLE001
+        return None
