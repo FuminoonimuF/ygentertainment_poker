@@ -72,6 +72,7 @@ try{var t=localStorage.getItem("ygepn_ui_theme");if(t==="kanban")t="kanban-light
     <button class="tbtn" id="ledgerBtn">账本</button>
     <button class="tbtn" id="chipBtn">筹码</button>
     <button class="tbtn" id="shareBtn" title="把本手战绩保存/分享">战绩</button>
+    <button class="tbtn" id="weeklyBtn" title="本周排行榜">周榜</button>
     <button class="tbtn throw-btn" id="throwBtn" title="互动" aria-label="互动">
       <svg viewBox="0 0 24 24" aria-hidden="true" class="throw-btn-ico">
         <circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
@@ -220,6 +221,23 @@ try{var t=localStorage.getItem("ygepn_ui_theme");if(t==="kanban")t="kanban-light
     <div class="dlg-row">
       <button class="btn outlined" id="playerThrow">互动</button>
       <button class="btn text" id="playerClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 周排行榜 -->
+<div class="dlg-mask" id="weeklyMask" hidden>
+  <div class="dlg weekly-dlg">
+    <h2>周榜</h2>
+    <div class="weekly-tabs">
+      <button class="btn text weekly-tab on" id="weeklyCur">本周</button>
+      <button class="btn text weekly-tab" id="weeklyPrev">上周</button>
+      <span class="weekly-week" id="weeklyWeek"></span>
+    </div>
+    <div class="weekly-list" id="weeklyList"></div>
+    <p class="up-hint" id="weeklyHint">按本手盈亏累计排序,换桌或重连都不会丢</p>
+    <div class="dlg-row">
+      <button class="btn text" id="weeklyClose">关闭</button>
     </div>
   </div>
 </div>

@@ -15,6 +15,7 @@ import {
   initEntertainment, playStreak, playBadBeat, renderEntertainment,
 } from "./features/entertainment.js";
 import { initRocket, playRocket } from "./features/rocket.js";
+import { initWeekly } from "./features/weekly.js";
 import { bind } from "./ui/bind.js";
 import { initDialogs } from "./ui/dialogs.js";
 
@@ -36,6 +37,7 @@ initBoard(() => render(), () => { if (rt.STATE) renderLive(rt.STATE); });
 initDialogs(closeRaisePanel);
 initThrow();
 initEntertainment();
+initWeekly();
 initRocket();
 boot();
 bind();

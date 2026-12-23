@@ -1,0 +1,71 @@
+/* 周排行榜:入口按钮(桌面按钮带 / 竖屏左列) + 弹窗表格 */
+.weekly-dlg { width: min(440px, 100%); }
+.weekly-tabs {
+  display: flex; align-items: center; gap: 6px; margin: 2px 0 10px;
+}
+.weekly-tab {
+  min-height: 30px; padding: 0 12px; font-size: 12px;
+  border-radius: 999px; opacity: .6;
+}
+.weekly-tab.on {
+  opacity: 1; color: var(--ui-accent-text);
+  border-color: var(--ui-accent-text);
+}
+.weekly-week { margin-left: auto; font-size: 12px; opacity: .65; }
+
+.weekly-list { max-height: min(46vh, 380px); overflow: auto; }
+.weekly-row {
+  display: grid; grid-template-columns: 30px minmax(0, 1fr) 44px 44px 78px;
+  align-items: center; gap: 4px;
+  padding: 7px 8px; border-radius: 6px;
+  font-size: 13px; border-bottom: 1px solid rgba(255, 255, 255, .06);
+}
+.weekly-row.head {
+  font-size: 11px; opacity: .55; border-bottom: 0; padding-bottom: 2px;
+}
+.weekly-row.m1 { background: linear-gradient(90deg, rgba(255, 196, 64, .16), transparent); }
+.weekly-row.m2 { background: linear-gradient(90deg, rgba(198, 210, 226, .13), transparent); }
+.weekly-row.m3 { background: linear-gradient(90deg, rgba(206, 134, 80, .13), transparent); }
+.wk-rank { text-align: center; font-weight: 700; opacity: .8; }
+.weekly-row.m1 .wk-rank { color: #ffd76a; }
+.weekly-row.m2 .wk-rank { color: #d7e0ec; }
+.weekly-row.m3 .wk-rank { color: #e2a071; }
+.wk-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-num { text-align: right; opacity: .75; font-variant-numeric: tabular-nums; }
+.wk-net {
+  text-align: right; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.wk-net.up { color: #56d364; }
+.wk-net.down { color: #ff7b72; }
+.weekly-empty { padding: 18px 6px; text-align: center; opacity: .6; font-size: 13px; }
+
+/* 桌面:排在「战绩」右侧的同一条按钮带 */
+@media (min-width: 900px) {
+  #tableView #weeklyBtn {
+    position: absolute; z-index: 28;
+    bottom: calc(clamp(78px, 15.5vh, 155px) + 22px);
+    left: calc(var(--pn-edge) + 576px);
+    width: 84px; height: 42px; min-height: 0; padding: 0 10px; margin: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, .22);
+    border: 1px solid var(--ui-border-strong); border-radius: 6px;
+    color: var(--ui-text-2);
+    font-size: clamp(11px, .82vw, 14px); font-weight: 600; letter-spacing: .04em;
+    text-transform: uppercase; box-shadow: none; backdrop-filter: blur(2px);
+  }
+  #tableView #weeklyBtn:hover { background: var(--ui-ghost-hover); color: var(--ui-text); }
+}
+
+/* 竖屏:并入左侧按钮列(筹码/历史/账本/聊天/战绩之上) */
+@media (max-width: 899px) and (orientation: portrait) {
+  #tableView #weeklyBtn {
+    position: absolute; z-index: 29;
+    left: 8px; bottom: 178px; width: 58px; height: 29px;
+    margin: 0; min-height: 0; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, .22);
+    border: 1px solid var(--ui-border-strong); border-radius: 4px;
+    color: var(--ui-text-2); font-size: 10px; font-weight: 600;
+    letter-spacing: .04em; text-transform: uppercase; box-shadow: none;
+  }
+}

@@ -32,6 +32,7 @@ from fastapi.staticfiles import StaticFiles
 from game import celebrations
 from game import entertainment
 from game import interactions
+from game import weekly
 from game.celebrations import POT_ROCKET_THRESHOLD, RocketGate
 from game.engine.evaluator import best7_combo, cat_label
 from game.engine.hand import HandError
@@ -1093,6 +1094,21 @@ class Room:
             beta_event("bad_beat", table=self.id, pid=bb["pid"],
                        pot=bb["pot"], lost_to=bb["lost_to_pid"])
             self.event_queue.append(bb)
+        # ---- 周榜:本手盈亏入库(异步、失败不影响牌局)
+        try:
+            rows = []
+            for p in hand.players.values():
+                rows.append({
+                    "pid": p.pid,
+                    "name": names_map.get(p.pid, str(p.pid)),
+                    "net": int(p.stack - p.stack_before),
+                    "win": awards.get(p.pid, 0) > 0,
+                })
+            await asyncio.to_thread(
+                weekly.record_hand, hist["hand_id"], self.id, rows,
+                int(self.last_pot))
+        except Exception:                              # noqa: BLE001
+            log.exception("weekly record failed table=%s", self.id)
         # 手牌日志脱敏:只写入本手已 Show(含摊牌自动亮牌)的底牌
         hist_log = copy.deepcopy(hist)
         for p in hist_log.get("players", []):

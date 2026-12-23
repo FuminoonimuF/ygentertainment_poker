@@ -139,6 +139,23 @@ export async function startMock({ port = 0, state } = {}) {
       return;
     }
     if (url.pathname === "/api/login") { json({ ok: true }); return; }
+    // 周榜:返回固定的示例数据,供弹窗渲染断言
+    if (url.pathname.endsWith("/api/weekly")) {
+      const week = url.searchParams.get("week") || "cur";
+      json({
+        t: "weekly",
+        week: week === "last" ? "2026-W51" : "2026-W52",
+        current: week !== "last",
+        rows: week === "last"
+          ? [{ rank: 1, name: "Zoe", hands: 18, wins: 6, net: 2400, best_pot: 3200 }]
+          : [
+            { rank: 1, name: "Mia", hands: 24, wins: 9, net: 5120, best_pot: 6800 },
+            { rank: 2, name: "You", hands: 21, wins: 7, net: 1840, best_pot: 4200 },
+            { rank: 3, name: "Leo", hands: 19, wins: 5, net: -980, best_pot: 2600 },
+          ],
+      });
+      return;
+    }
     if (url.pathname.startsWith("/api/player/") || url.pathname.startsWith("/api/rank/")) { json({}); return; }
     if (url.pathname === "/ws") {
       // 假 WS:这里不会真的升级;握手由页面里的 FakeWS 完成
