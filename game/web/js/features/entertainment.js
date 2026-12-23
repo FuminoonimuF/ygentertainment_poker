@@ -147,7 +147,8 @@ function layoutStreakTag(fx, plate) {
 
 function ensureRing(fx, layer, w, h) {
   if (fx.canvas) return;
-  const pad = 18;
+  // 留足火舌长度 + 模糊的空间,否则焰尖会被画布裁平
+  const pad = 38;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const canvas = document.createElement("canvas");
   canvas.className = "streak-ring";
@@ -190,23 +191,26 @@ function resizeRing(fx, w, h) {
   }
 }
 
-/* 一条火舌:从底边两点向上收成一个尖,颜色由亮黄过渡到透明橙红 */
-function tongue(ctx, x, y, dx, dy, len, halfW, sway, alpha) {
-  // (dx,dy) 为火焰朝向(单位向量),切线垂直于它
+/* 一条火舌:底部圆润、向上收成尖并带一点卷曲(卡通火苗的形状)。
+   (dx,dy) 为火焰朝向(单位向量),切线垂直于它;stops 为渐变颜色。 */
+function tongue(ctx, x, y, dx, dy, len, halfW, sway, stops) {
   const tx = -dy;
   const ty = dx;
   const tipX = x + dx * len + tx * sway;
   const tipY = y + dy * len + ty * sway;
   const g = ctx.createLinearGradient(x, y, tipX, tipY);
-  g.addColorStop(0, `rgba(255,246,206,${alpha})`);
-  g.addColorStop(0.45, `rgba(255,168,52,${alpha * 0.85})`);
-  g.addColorStop(1, "rgba(226,64,12,0)");
+  stops.forEach(([at, color]) => g.addColorStop(at, color));
   ctx.beginPath();
   ctx.moveTo(x + tx * halfW, y + ty * halfW);
-  ctx.quadraticCurveTo(x + tx * halfW * 0.6 + dx * len * 0.55,
-    y + ty * halfW * 0.6 + dy * len * 0.55, tipX, tipY);
-  ctx.quadraticCurveTo(x - tx * halfW * 0.6 + dx * len * 0.55,
-    y - ty * halfW * 0.6 + dy * len * 0.55,
+  ctx.bezierCurveTo(
+    x + tx * halfW * 1.05 + dx * len * 0.32,
+    y + ty * halfW * 1.05 + dy * len * 0.32,
+    tipX + tx * halfW * 0.45, tipY + ty * halfW * 0.12,
+    tipX, tipY);
+  ctx.bezierCurveTo(
+    tipX - tx * halfW * 0.4, tipY - ty * halfW * 0.06,
+    x - tx * halfW * 1.05 + dx * len * 0.32,
+    y - ty * halfW * 1.05 + dy * len * 0.32,
     x - tx * halfW, y - ty * halfW);
   ctx.closePath();
   ctx.fillStyle = g;
@@ -249,52 +253,87 @@ function drawRing(fx, now) {
   const y1 = pad + h;
 
   // 贴边的发光描边,让火焰有"围着框烧"的底
-  ctx.beginPath();
-  ctx.moveTo(x0 + r, y0);
-  ctx.lineTo(x1 - r, y0);
-  ctx.quadraticCurveTo(x1, y0, x1, y0 + r);
-  ctx.lineTo(x1, y1 - r);
-  ctx.quadraticCurveTo(x1, y1, x1 - r, y1);
-  ctx.lineTo(x0 + r, y1);
-  ctx.quadraticCurveTo(x0, y1, x0, y1 - r);
-  ctx.lineTo(x0, y0 + r);
-  ctx.quadraticCurveTo(x0, y0, x0 + r, y0);
-  ctx.closePath();
-  ctx.strokeStyle = `rgba(255,150,50,${0.28 + boost * 0.3})`;
-  ctx.lineWidth = 2.5 + boost * 2;
-  ctx.shadowColor = "rgba(255,120,30,.8)";
-  ctx.shadowBlur = 8 + boost * 8;
+  const framePath = () => {
+    ctx.beginPath();
+    ctx.moveTo(x0 + r, y0);
+    ctx.lineTo(x1 - r, y0);
+    ctx.quadraticCurveTo(x1, y0, x1, y0 + r);
+    ctx.lineTo(x1, y1 - r);
+    ctx.quadraticCurveTo(x1, y1, x1 - r, y1);
+    ctx.lineTo(x0 + r, y1);
+    ctx.quadraticCurveTo(x0, y1, x0, y1 - r);
+    ctx.lineTo(x0, y0 + r);
+    ctx.quadraticCurveTo(x0, y0, x0 + r, y0);
+    ctx.closePath();
+  };
+  // 外圈暖光(模糊,像金铲铲那种"整块在烧"的辉光)
+  ctx.save();
+  ctx.filter = "blur(5px)";
+  ctx.strokeStyle = `rgba(255,96,24,${0.13 + heatK * 0.08 + boost * 0.08})`;
+  ctx.lineWidth = 6 + heatK * 3;
+  framePath();
+  ctx.stroke();
+  ctx.restore();
+  // 贴边的亮描边
+  framePath();
+  ctx.strokeStyle = `rgba(255,180,70,${0.16 + boost * 0.16 + heatK * 0.06})`;
+  ctx.lineWidth = 1.2 + boost * 1;
+  ctx.shadowColor = "rgba(255,120,30,.85)";
+  ctx.shadowBlur = 9 + boost * 8;
   ctx.stroke();
   ctx.shadowBlur = 0;
 
   // 四边采样点:火焰从边缘向外舔
-  const step = Math.max(9, Math.round(15 - heatK * 5));
+  const step = Math.max(10, Math.round(16 - heatK * 4));
+  // 名牌越小(竖屏手机),火焰按比例收小,别把名牌和标签吞掉
+  const sizeK = Math.min(1, Math.max(0.55, w / 150));
   const flame = (x, y, dx, dy, phase, scale = 1) => {
-    const len = (8 + 3.6 * Math.sin(t * 4 + phase) + 2.8 * Math.sin(t * 9.3 + phase * 2))
-      * power * scale * (0.9 + 0.2 * boost);
-    const halfW = (3.1 + 0.8 * Math.sin(t * 5.7 + phase))
-      * (1 + heatK * 0.25) * (0.9 + scale * 0.1);
-    const sway = Math.sin(t * 3.1 + phase) * (2 + boost * 1.6 + heatK * 1.4) * scale;
-    const a = 0.55 + boost * 0.2 + heatK * 0.1;
-    // 外焰:更宽更暗,带一点模糊,给火焰一层毛边
-    ctx.filter = "blur(1.2px)";
-    tongue(ctx, x, y, dx, dy, Math.max(5, len) * 1.18, halfW * 1.9,
-      sway * 1.25, a * 0.34);
+    // 卡通火苗:长度带弹性抖动,火舌略微卷曲
+    // 每条高度不同(伪随机),避免一排齐刷刷的锯齿
+    const rnd = Math.abs(Math.sin(phase * 12.9898 + 4.1) * 43758.5453 % 1);
+    const vary = 0.72 + rnd * 0.62;
+    const wob = 1 + 0.16 * Math.sin(t * 4.2 + phase) + 0.1 * Math.sin(t * 11 + phase * 1.7);
+    const len = (12 + 3.6 * Math.sin(t * 4 + phase) + 2.6 * Math.sin(t * 9.3 + phase * 2))
+      * power * scale * wob * vary * sizeK;
+    const halfW = (5.2 + 1.0 * Math.sin(t * 5.7 + phase))
+      * (1 + heatK * 0.3) * (0.85 + scale * 0.15) * sizeK;
+    const sway = Math.sin(t * 3.1 + phase * 1.3) * (3.2 + heatK * 1.8) * scale * vary;
+    const flick = 0.88 + 0.12 * Math.sin(t * 7 + phase);
+    const a = (0.62 + boost * 0.2 + heatK * 0.1) * flick;
+    // ① 外焰:暗红、宽、模糊,负责"燃烧的体积感"
+    ctx.filter = "blur(1.6px)";
+    tongue(ctx, x, y, dx, dy, Math.max(6, len) * 1.15, halfW * 2.05, sway * 1.25, [
+      [0, `rgba(255,74,18,${a * 0.55})`],
+      [0.5, `rgba(226,34,6,${a * 0.34})`],
+      [1, "rgba(110,0,0,0)"],
+    ]);
     ctx.filter = "none";
-    // 内焰:细长明亮
-    tongue(ctx, x, y, dx, dy, Math.max(5, len), halfW, sway, a);
+    // ② 火身:橙色主色
+    tongue(ctx, x, y, dx, dy, Math.max(6, len), halfW * 1.32, sway, [
+      [0, `rgba(255,176,44,${a * 0.95})`],
+      [0.55, `rgba(255,110,20,${a * 0.8})`],
+      [1, "rgba(196,36,0,0)"],
+    ]);
+    // ③ 焰心:黄白亮芯
+    tongue(ctx, x, y, dx, dy, Math.max(4, len) * 0.6, halfW * 0.6, sway * 0.5, [
+      [0, `rgba(255,252,222,${Math.min(1, a * 1.55)})`],
+      [0.6, `rgba(255,232,130,${a})`],
+      [1, "rgba(255,170,50,0)"],
+    ]);
   };
 
   let i = 0;
   for (let x = x0 + r; x <= x1 - r; x += step) {
     flame(x, y0, 0, -1, i * 0.7, 1);       // 上边向上(最旺)
+    // 两条大火舌之间补一条矮火,形成前后层次
+    flame(x + step * 0.5, y0, 0, -1, i * 0.7 + 4.2, 0.55);
     // 下边不画:下面通常是筹码数字/底牌/操作栏,火焰向下会糊住它们
     i += 1;
   }
   i = 0;
   for (let y = y0 + r; y <= y1 - r; y += step) {
-    flame(x0, y, -1, 0, i * 0.8 + 0.6, 0.8);   // 左边向左
-    flame(x1, y, 1, 0, i * 0.8 + 2.4, 0.8);    // 右边向右
+    flame(x0, y, -1, 0, i * 0.8 + 0.6, 0.6);   // 左边向左
+    flame(x1, y, 1, 0, i * 0.8 + 2.4, 0.6);    // 右边向右
     i += 1;
   }
   // 四个圆角补火舌,避免角上出现断口
@@ -303,10 +342,10 @@ function drawRing(fx, now) {
   const cy0 = y0 + r * 0.42;
   const cx1 = x1 - r * 0.42;
   const cy1 = y1 - r * 0.42;
-  flame(cx0, cy0, -d, -d, 0.3, 0.85);
-  flame(cx1, cy0, d, -d, 1.5, 0.85);
-  flame(cx0, cy1, -d, d, 2.7, 0.55);
-  flame(cx1, cy1, d, d, 3.9, 0.55);
+  flame(cx0, cy0, -d, -d, 0.3, 0.72);
+  flame(cx1, cy0, d, -d, 1.5, 0.72);
+  flame(cx0, cy1, -d, d, 2.7, 0.45);
+  flame(cx1, cy1, d, d, 3.9, 0.45);
 
   // 火星:连胜越多越密,从火环里向上飘
   if (!fx.sparks) fx.sparks = [];
