@@ -7,7 +7,6 @@ import { dealFxOn, potFxOn, streakFxOn } from "../../core/fx.js";
 
 /* ---------------- 房主设置 ---------------- */
 function openAdmin() {
-  if (!rt.STATE) return;
   $("#adminMask").hidden = false;
   if (window.I18N) $("#langSelect").value = I18N.lang;
   renderClothControls();
@@ -15,19 +14,20 @@ function openAdmin() {
   $("#fxDeal").checked = dealFxOn();
   $("#fxPot").checked = potFxOn();
   $("#fxStreak").checked = streakFxOn();
-  const host = !!rt.STATE.is_host;
+  const st = rt.STATE;
+  const host = !!(st && st.is_host);
   $("#hostSettings").hidden = !host;
   if (host) {
-    $("#cfgBB").value = String(rt.STATE.settings.bb);
-    $("#cfgCap").value = rt.STATE.settings.buy_cap;
-    $("#cfgRit").value = rt.STATE.settings.rit_mode || "ask";
-    $("#cfgTurn").value = rt.STATE.settings.turn_seconds || 30;
-    $("#cfgShow").value = rt.STATE.settings.show_seconds || 5;
+    $("#cfgBB").value = String(st.settings.bb);
+    $("#cfgCap").value = st.settings.buy_cap;
+    $("#cfgRit").value = st.settings.rit_mode || "ask";
+    $("#cfgTurn").value = st.settings.turn_seconds || 30;
+    $("#cfgShow").value = st.settings.show_seconds || 5;
     const pauseBtn = $("#adminPause");
-    pauseBtn.textContent = rt.STATE.session === "paused" ? "继续游戏" : "暂停游戏";
-    pauseBtn.disabled = rt.STATE.session === "waiting";
+    pauseBtn.textContent = st.session === "paused" ? "继续游戏" : "暂停游戏";
+    pauseBtn.disabled = st.session === "waiting";
     $("#adminSeating").disabled =
-      rt.STATE.session !== "waiting" || rt.STATE.hand_state !== "idle";
+      st.session !== "waiting" || st.hand_state !== "idle";
   }
   loc($("#adminMask"));
 }

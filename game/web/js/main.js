@@ -16,6 +16,7 @@ import {
 } from "./features/entertainment.js";
 import { initRocket, playRocket } from "./features/rocket.js";
 import { initWeekly } from "./features/weekly.js";
+import { openAdmin } from "./features/table/admin.js";
 import { bind } from "./ui/bind.js";
 import { initDialogs } from "./ui/dialogs.js";
 
@@ -39,5 +40,21 @@ initThrow();
 initEntertainment();
 initWeekly();
 initRocket();
-boot();
+/* 手机 App(WebView)/独立窗口打开时,启动即弹出设置;浏览器调试不弹 */
+function inAppWindow() {
+  const ua = navigator.userAgent || "";
+  if (/;\s*wv\)/.test(ua) || /YGEPN/i.test(ua)) return true;
+  try {
+    return !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+  } catch (e) {
+    return false;
+  }
+}
+
+boot().then(() => {
+  if (!inAppWindow() && !/[?&]settings=1/.test(location.search)) return;
+  setTimeout(() => {
+    try { openAdmin(); } catch (e) { /* 状态未就绪时忽略 */ }
+  }, 500);
+});
 bind();

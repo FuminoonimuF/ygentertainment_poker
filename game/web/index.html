@@ -71,8 +71,6 @@ try{var t=localStorage.getItem("ygepn_ui_theme");if(t==="kanban")t="kanban-light
     <button class="tbtn" id="historyBtn">历史</button>
     <button class="tbtn" id="ledgerBtn">账本</button>
     <button class="tbtn" id="chipBtn">筹码</button>
-    <button class="tbtn" id="shareBtn" title="把本手战绩保存/分享">战绩</button>
-    <button class="tbtn" id="weeklyBtn" title="本周排行榜">周榜</button>
     <button class="tbtn throw-btn" id="throwBtn" title="互动" aria-label="互动">
       <svg viewBox="0 0 24 24" aria-hidden="true" class="throw-btn-ico">
         <circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
@@ -334,6 +332,10 @@ try{var t=localStorage.getItem("ygepn_ui_theme");if(t==="kanban")t="kanban-light
 <div class="dlg-mask" id="adminMask" hidden>
   <div class="dlg">
     <h2>设置</h2>
+    <div class="cfg-sec">
+      <h3>排行榜</h3>
+      <button type="button" class="btn outlined block" id="openWeeklyBtn">查看周榜</button>
+    </div>
     <div class="cfg-sec">
       <h3>界面风格</h3>
       <select id="uiThemeSelect" class="field" aria-label="界面风格">

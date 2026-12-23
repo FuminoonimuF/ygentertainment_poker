@@ -6,8 +6,10 @@ export default {
   title: "周排行榜弹窗",
   state: () => makeState({ result: null }),
   async run({ page, shot, step }) {
-    step("weekly button", await page.locator("#weeklyBtn").count() === 1);
-    await page.click("#weeklyBtn");
+    step("settings entry", await page.locator("#openWeeklyBtn").count() === 1);
+    await page.click("#adminBtn");
+    await page.waitForSelector("#adminMask:not([hidden])");
+    await page.click("#openWeeklyBtn");
     await page.waitForSelector("#weeklyMask:not([hidden])");
     await page.waitForSelector("#weeklyList .weekly-row");
     const rows = page.locator("#weeklyList .weekly-row:not(.head)");

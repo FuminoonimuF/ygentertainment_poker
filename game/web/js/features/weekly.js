@@ -9,8 +9,17 @@ let seq = 0;
 
 export function initWeekly() {
   const btn = $("#weeklyBtn");
-  if (!btn) return;
-  btn.addEventListener("click", openWeekly);
+  if (btn) btn.addEventListener("click", openWeekly);
+  const entry = $("#openWeeklyBtn");
+  if (entry) {
+    entry.addEventListener("click", () => {
+      // 从设置里打开时,先收起设置,避免两层弹窗叠着
+      const admin = $("#adminMask");
+      if (admin) admin.hidden = true;
+      openWeekly();
+    });
+  }
+  if (!btn && !entry) return;
   const close = $("#weeklyClose");
   if (close) close.addEventListener("click", closeWeekly);
   const mask = $("#weeklyMask");
