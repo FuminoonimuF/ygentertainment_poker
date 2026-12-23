@@ -30,12 +30,27 @@ export default {
     await page.evaluate(() => window.__mockEmit({
       t: "state",
       ...window.__mock.lastState,
-      seats: window.__mock.lastState.seats.map((s, i) =>
-        (i === 0 ? { ...s, titles: ["赌神", "河神"] } : s)),
+      seats: window.__mock.lastState.seats.map((s) =>
+        (s.name && s.name !== "空"
+          ? { ...s, titles: ["赌神", "河神", "锦鲤"] } : s)),
     }));
     await page.waitForTimeout(250);
     step("seat title badge", await page.locator(".seat-title").count() >= 1);
-    step("no plus-one text", !/\+1/.test(await page.locator(".seat-title").innerText()));
+    // 徽章不能压到底牌/公共牌
+    const overlap = await page.evaluate(() => {
+      const rect = (el) => el.getBoundingClientRect();
+      const hit = (a, b) => !(a.right <= b.left || a.left >= b.right
+        || a.bottom <= b.top || a.top >= b.bottom);
+      const badges = [...document.querySelectorAll(".seat-title")].map(rect);
+      const cards = [...document.querySelectorAll(".seat .hole .card, #board .card")]
+        .map(rect);
+      let n = 0;
+      for (const b of badges) for (const c of cards) if (hit(b, c)) n += 1;
+      return { badges: badges.length, cards: cards.length, overlaps: n };
+    });
+    step("badge not over cards", overlap.overlaps === 0, overlap);
+    step("no plus-one text",
+      !/\+1/.test(await page.locator(".seat-title").first().innerText()));
     step("down colored",
       /down/.test(await rows.nth(2).locator(".wk-net").getAttribute("class") || ""));
     await page.waitForTimeout(350);   // 等弹窗完成首帧绘制再截图

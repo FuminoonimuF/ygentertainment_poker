@@ -103,19 +103,21 @@
 /* 名牌称号:文字徽章,多个称号并排,过长换行 */
 .seat .pbox { position: relative; }
 .seat .seat-title {
-  position: absolute; right: -6px; top: -30px;
-  max-width: 150px; padding: 1px 5px; border-radius: 6px;
+  position: absolute;
+  width: max-content; max-width: 150px; padding: 1px 5px; border-radius: 6px;
+  overflow: hidden; text-overflow: ellipsis;
   font-style: normal; text-align: center;
   font-size: 10px; line-height: 14px;
   color: #ffe08a; background: rgba(20, 15, 6, .95);
   border: 1px solid rgba(255, 210, 90, .7);
   box-shadow: 0 2px 6px rgba(0, 0, 0, .45);
-  white-space: normal; word-break: keep-all;
+  white-space: nowrap;
   pointer-events: none; z-index: 4;
 }
+
 @media (max-width: 899px) and (orientation: portrait) {
   .seat .seat-title {
-    top: -28px; font-size: 9px; line-height: 13px;
-    max-width: 120px; padding: 0 4px;
+    font-size: 9px; line-height: 13px;
+    max-width: 118px; padding: 0 4px;
   }
 }
