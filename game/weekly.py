@@ -55,6 +55,11 @@ CREATE TABLE IF NOT EXISTS ygepn_titles (
   updated_at TEXT NOT NULL,
   PRIMARY KEY (week, title)
 );
+CREATE TABLE IF NOT EXISTS ygepn_prefs (
+  name       TEXT PRIMARY KEY,
+  show_title INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_ygepn_weekly_week ON ygepn_weekly(week, net DESC);
 """
 
@@ -226,6 +231,30 @@ def compute_titles(week: str) -> list[dict]:
 
 def titles_for(week: str) -> list[dict]:
     return compute_titles(week)
+
+
+def prefs_map() -> dict[str, bool]:
+    """称号展示偏好:默认展示。"""
+    ensure_db()
+    with _connect() as conn:
+        return {name: bool(v) for name, v in
+                conn.execute("SELECT name, show_title FROM ygepn_prefs")}
+
+
+def get_pref(name: str) -> bool:
+    return prefs_map().get(str(name or ""), True)
+
+
+def set_pref(name: str, show: bool) -> None:
+    name = _clean_name(name, "")
+    stamp = _dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    ensure_db()
+    with _connect() as conn:
+        conn.execute(
+            "INSERT INTO ygepn_prefs(name, show_title, updated_at) VALUES(?,?,?)"
+            " ON CONFLICT(name) DO UPDATE SET show_title = excluded.show_title,"
+            " updated_at = excluded.updated_at",
+            (name, 1 if show else 0, stamp))
 
 
 def last_week_titles() -> list[dict]:

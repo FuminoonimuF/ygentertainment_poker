@@ -2,6 +2,7 @@
 import { $ } from "../core/dom.js";
 import { BASE_PATH } from "../core/env.js";
 import { tt } from "../core/i18n.js";
+import { rt } from "../state/rt.js";
 
 let week = "cur";
 let seq = 0;
@@ -32,6 +33,47 @@ function openWeekly() {
   if (!mask) return;
   mask.hidden = false;
   load();
+  loadPref();
+}
+
+/* 「我的称号是否展示」:只在牌桌里有自己座位时可用 */
+function myName() {
+  const st = rt.STATE;
+  const me = (st && st.seats || []).find((s) => s.is_me);
+  return me ? me.name : "";
+}
+
+async function loadPref() {
+  const box = $("#weeklyPref");
+  const input = $("#weeklyPrefBox");
+  const name = myName();
+  if (!box || !input) return;
+  if (!name) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  try {
+    const r = await fetch(`${BASE_PATH}api/title_pref?name=${encodeURIComponent(name)}`,
+      { cache: "no-store", credentials: "same-origin" });
+    if (!r.ok) throw new Error(String(r.status));
+    const d = await r.json();
+    input.checked = !!d.show;
+  } catch (e) {
+    input.checked = true;
+  }
+  input.onchange = async () => {
+    try {
+      await fetch(`${BASE_PATH}api/title_pref`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ name, show: input.checked }),
+      });
+    } catch (e) {
+      input.checked = !input.checked;
+    }
+  };
 }
 
 function closeWeekly() {

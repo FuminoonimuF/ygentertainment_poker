@@ -100,3 +100,21 @@
   border: 1px solid rgba(255, 196, 64, .35);
   white-space: nowrap;
 }
+/* 名牌称号:名字后面的小徽章(由本人开关控制) */
+.seat .nm .seat-title {
+  display: inline-block; margin-left: 3px; padding: 0 3px;
+  font-size: 8px; line-height: 12px; font-style: normal;
+  vertical-align: 1px; white-space: nowrap;
+  color: #ffd76a; background: rgba(255, 196, 64, .16);
+  border: 1px solid rgba(255, 196, 64, .4); border-radius: 3px;
+}
+.seat .nm .seat-title-more {
+  font-style: normal; font-size: 7px; opacity: .7; margin-left: 1px;
+}
+
+/* 周榜里的展示开关 */
+.weekly-pref {
+  display: flex; align-items: center; gap: 6px;
+  margin-top: 8px; font-size: 12px; opacity: .85;
+}
+.weekly-pref input { width: 14px; height: 14px; accent-color: #ffb347; }

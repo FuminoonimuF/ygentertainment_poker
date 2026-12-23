@@ -1964,6 +1964,30 @@ def game_weekly_api():
         return jsonify({"error": "周榜暂时不可用"}), 500
 
 
+@app.route("/game/api/title_pref", methods=["GET", "POST"])
+def game_title_pref():
+    """称号展示开关:玩家自己决定是否在牌桌上挂称号。"""
+    denied = _game_require_login()
+    if denied:
+        return denied
+    from game import weekly
+    try:
+        if request.method == "POST":
+            data = request.get_json(silent=True) or {}
+            name = str(data.get("name") or "").strip()[:24]
+            if not name:
+                return jsonify({"error": "缺少昵称"}), 400
+            show = bool(data.get("show"))
+            weekly.set_pref(name, show)
+            return jsonify({"t": "title_pref", "name": name, "show": show})
+        name = str(request.args.get("name") or "").strip()[:24]
+        return jsonify({"t": "title_pref", "name": name,
+                        "show": weekly.get_pref(name) if name else True})
+    except Exception:                              # noqa: BLE001
+        log.exception("title pref failed")
+        return jsonify({"error": "设置失败"}), 500
+
+
 @app.route("/game/hand-replayer/game/<table>/hand/<hand>")
 @app.route("/game/replayer")
 def game_replayer(table=None, hand=None):

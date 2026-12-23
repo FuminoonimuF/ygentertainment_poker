@@ -151,6 +151,14 @@ class WeeklyTitlesTest(unittest.TestCase):
         self.assertNotIn("赌神", titles)
         self.assertIn("散财童子", titles)
 
+    def test_pref_default_and_toggle(self):
+        self.assertTrue(weekly.get_pref("Mia"))
+        weekly.set_pref("Mia", False)
+        self.assertFalse(weekly.get_pref("Mia"))
+        self.assertFalse(weekly.prefs_map()["Mia"])
+        weekly.set_pref("Mia", True)
+        self.assertTrue(weekly.get_pref("Mia"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -120,6 +120,7 @@ const CLIENT_SNIPPET = `
 
 export async function startMock({ port = 0, state } = {}) {
   let current = state || makeState();
+  const mockPref = { show: true };
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, "http://127.0.0.1");
     const send = (code, body, type) => {
@@ -139,6 +140,20 @@ export async function startMock({ port = 0, state } = {}) {
       return;
     }
     if (url.pathname === "/api/login") { json({ ok: true }); return; }
+    // 称号展示开关:内存态,供可视化断言
+    if (url.pathname.endsWith("/api/title_pref")) {
+      if (req.method === "POST") {
+        let body = "";
+        req.on("data", (c) => (body += c));
+        req.on("end", () => {
+          try { mockPref.show = !!JSON.parse(body).show; } catch (e) {}
+          json({ t: "title_pref", show: mockPref.show });
+        });
+        return;
+      }
+      json({ t: "title_pref", show: mockPref.show });
+      return;
+    }
     // 周榜:返回固定的示例数据,供弹窗渲染断言
     if (url.pathname.endsWith("/api/weekly")) {
       const week = url.searchParams.get("week") || "cur";

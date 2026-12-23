@@ -18,6 +18,15 @@ let showClock = { key: "", until: 0 };
 export function getShowChoices() { return showChoices; }
 export function showClockState() { return showClock; }
 
+/* 名牌上的称号:最多显示第一个,其余用 +N,悬停列出全部 */
+function titleHtml(s) {
+  const list = s.titles || [];
+  if (!list.length) return "";
+  const extra = list.length > 1 ? `<em class="seat-title-more">+${list.length - 1}</em>` : "";
+  return `<i class="seat-title" title="${escapeHtml(list.join(" · "))}">` +
+    `${escapeHtml(list[0])}${extra}</i>`;
+}
+
 function renderSeats(st) {
   const wrap = $("#seats");
   const list = st.seats || [];
@@ -130,7 +139,7 @@ function renderSeats(st) {
     const key = [seat, s.pid, s.name, shownStack, s.folded, s.all_in,
       s.is_me, s.sitting_out, s.in_hand, s.hole.join(","), s.away,
       s.online, s.next_hand, st.button === seat, typesHtml,
-      pendHtml].join("|");
+      pendHtml, (s.titles || []).join(",")].join("|");
     if (el.dataset.key !== key) {
       el.dataset.key = key;
       el.innerHTML =
@@ -140,7 +149,8 @@ function renderSeats(st) {
         (st.button === seat ? '<span class="dealer">D</span>' : "") +
         `<div class="pbox">` +
         `<div class="av">${av}</div>` +
-        `<div class="info"><div class="nm" title="${escapeHtml(s.name)}">${escapeHtml(s.name)}</div>` +
+        `<div class="info"><div class="nm" title="${escapeHtml(s.name)}">` +
+        `${escapeHtml(s.name)}${titleHtml(s)}</div>` +
         `<div class="st">${fmtChips(shownStack)}</div></div>` +
         `</div>` +
         pendHtml +

@@ -18,6 +18,22 @@ export default {
     step("net colored up", /up/.test(netCls || ""));
     step("titles chips", await page.locator("#weeklyTitles .wk-chip").count() === 7);
     step("title text", /赌神/.test(await page.locator("#weeklyTitles").innerText()));
+    step("pref toggle visible", await page.locator("#weeklyPref").isVisible());
+    step("pref on by default", await page.locator("#weeklyPrefBox").isChecked());
+    await page.uncheck("#weeklyPrefBox");
+    await page.waitForTimeout(150);
+    step("pref saved off", !(await page.evaluate(
+      () => fetch("/game/api/title_pref").then((r) => r.json()).then((d) => d.show))));
+    await page.check("#weeklyPrefBox");
+    // 牌桌上的称号徽章
+    await page.evaluate(() => window.__mockEmit({
+      t: "state",
+      ...window.__mock.lastState,
+      seats: window.__mock.lastState.seats.map((s, i) =>
+        (i === 0 ? { ...s, titles: ["赌神", "河神"] } : s)),
+    }));
+    await page.waitForTimeout(250);
+    step("seat title badge", await page.locator(".seat-title").count() >= 1);
     step("down colored",
       /down/.test(await rows.nth(2).locator(".wk-net").getAttribute("class") || ""));
     await page.waitForTimeout(350);   // 等弹窗完成首帧绘制再截图

@@ -237,6 +237,29 @@ def _live_hand_dict(hand) -> dict:
     }
 
 
+_TITLE_CACHE: dict = {"at": 0.0, "prefs_at": 0.0, "titles": {}, "prefs": {}}
+
+
+def title_maps() -> tuple[dict, dict]:
+    """上周称号与展示偏好,缓存 60 秒,避免每次广播都读库。"""
+    now = time.time()
+    if now - _TITLE_CACHE["at"] > 60:
+        try:
+            titles: dict[str, list[str]] = {}
+            for t in weekly.last_week_titles():
+                titles.setdefault(t["name"], []).append(t["title"])
+            _TITLE_CACHE.update(at=now, titles=titles)
+        except Exception:                          # noqa: BLE001
+            log.exception("weekly titles load failed")
+    # 开关改完要尽快生效:偏好单独用短缓存
+    if now - _TITLE_CACHE["prefs_at"] > 5:
+        try:
+            _TITLE_CACHE.update(prefs_at=now, prefs=weekly.prefs_map())
+        except Exception:                          # noqa: BLE001
+            log.exception("weekly prefs load failed")
+    return _TITLE_CACHE["titles"], _TITLE_CACHE["prefs"]
+
+
 class Conn:
     def __init__(self, ws: WebSocket, cid: int, key: str, name: str,
                  identity: str, role: str, avatar: str, cookie: str):
@@ -477,6 +500,7 @@ class Room:
         now = time.time()
         in_show = bool(hand is None and self.last_hole
                        and now < self.show_deadline)
+        title_map, pref_map = title_maps()
         seats = []
         for seat in range(1, t.settings.max_seats + 1):
             owner = t.seat_owner.get(seat)
@@ -516,6 +540,9 @@ class Room:
                 "is_bot": p.pid in self.bots,
                 # 连胜手数:客户端据此常驻显示火焰环,牌局结束时短暂显示 +N
                 "streak": int(self.win_streak.get(p.pid, 0)),
+                # 上周称号(本人可在周榜里关闭展示)
+                "titles": (title_map.get(p.name, [])
+                           if pref_map.get(p.name, True) else []),
                 "chip_pending": self._chip_pending(p.pid),
             })
         legal = (hand.legal(pid)
