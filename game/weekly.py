@@ -241,6 +241,15 @@ def prefs_map() -> dict[str, bool]:
                 conn.execute("SELECT name, show_title FROM ygepn_prefs")}
 
 
+def title_counts() -> dict[tuple[str, str], int]:
+    """(称号, 昵称) -> 历史当选次数。"""
+    ensure_db()
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT title, name, COUNT(*) FROM ygepn_titles GROUP BY title, name")
+        return {(t, n): int(c) for t, n, c in rows}
+
+
 def get_pref(name: str) -> bool:
     return prefs_map().get(str(name or ""), True)
 
@@ -279,6 +288,9 @@ def leaderboard(week: str = "cur", limit: int = 20) -> dict:
         rows = rows[:limit]
     is_current = key == current
     week_titles = last_week_titles() if is_current else titles_for(key)
+    counts = title_counts()
+    for t in week_titles:
+        t["won_times"] = counts.get((t["title"], t["name"]), 1)
     by_name: dict[str, list[str]] = {}
     for t in week_titles:
         by_name.setdefault(t["name"], []).append(t["title"])

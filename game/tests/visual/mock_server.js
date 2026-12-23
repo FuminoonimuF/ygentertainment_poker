@@ -163,13 +163,13 @@ export async function startMock({ port = 0, state } = {}) {
         current: week !== "last",
         titles_week: "2026-W51",
         titles: [
-          { key: "god", title: "赌神", name: "Mia", value: 5120, detail: "本周盈利 +5,120" },
-          { key: "river", title: "河神", name: "You", value: 4, detail: "河牌反杀 4 次" },
+          { key: "god", title: "赌神", name: "Mia", value: 5120, won_times: 3, detail: "本周盈利 +5,120" },
+          { key: "river", title: "河神", name: "You", value: 4, won_times: 2, detail: "河牌反杀 4 次" },
           { key: "grind", title: "卷王", name: "Zoe", value: 42, detail: "打了 42 手" },
           { key: "allin", title: "梭哈狂魔", name: "Leo", value: 6, detail: "全下 6 次" },
           { key: "victim", title: "大冤种", name: "Kai", value: 3, detail: "被河杀 3 次" },
           { key: "burn", title: "散财童子", name: "Ada", value: -8200, detail: "本周亏损 -8,200" },
-          { key: "lucky", title: "锦鲤", name: "Mia", value: 5, detail: "最长连胜 5" },
+          { key: "lucky", title: "锦鲤", name: "Mia", value: 5, won_times: 1, detail: "最长连胜 5" },
         ],
         rows: week === "last"
           ? [{ rank: 1, name: "Zoe", hands: 18, wins: 6, net: 2400, best_pot: 3200,

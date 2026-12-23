@@ -100,6 +100,10 @@ function render(d) {
   if (label) label.textContent = d.week || "";
   renderTitles(d);
   const rows = d.rows || [];
+  const titleCounts = {};
+  for (const t of d.titles || []) {
+    titleCounts[`${t.title}|${t.name}`] = t.won_times || 1;
+  }
   if (!rows.length) {
     list.innerHTML = `<p class="weekly-empty">${tt("这周还没有战绩,先打几手吧")}</p>`;
     return;
@@ -115,8 +119,10 @@ function render(d) {
     const net = Number(r.net) || 0;
     const cls = net > 0 ? "up" : net < 0 ? "down" : "";
     const medal = r.rank <= 3 ? ` m${r.rank}` : "";
-    const badges = (r.titles || [])
-      .map((t) => `<span class="wk-badge">${escapeHtml(t)}</span>`).join("");
+    const badges = (r.titles || []).map((t) => {
+      const n = titleCounts[`${t}|${r.name}`] || 1;
+      return `<span class="wk-badge">${escapeHtml(t)} ×${n}</span>`;
+    }).join("");
     return `<div class="weekly-row${medal}">
       <span class="wk-rank">${r.rank}</span>
       <span class="wk-name"><b class="wk-nick">${escapeHtml(r.name)}</b>${badges}</span>
@@ -142,7 +148,7 @@ function renderTitles(d) {
   const head = d.current ? tt("上周称号") : tt("本周称号");
   box.innerHTML = `<span class="weekly-titles-label">${head}</span>` +
     list.map((t) => `<span class="wk-chip" title="${escapeHtml(t.detail)}">` +
-      `${escapeHtml(t.name)} · ${escapeHtml(t.title)}</span>`).join("");
+      `${escapeHtml(t.name)} · ${escapeHtml(t.title)} ×${t.won_times || 1}</span>`).join("");
 }
 
 function escapeHtml(s) {

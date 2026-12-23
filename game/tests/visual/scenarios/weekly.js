@@ -18,6 +18,7 @@ export default {
     step("net colored up", /up/.test(netCls || ""));
     step("titles chips", await page.locator("#weeklyTitles .wk-chip").count() === 7);
     step("title text", /赌神/.test(await page.locator("#weeklyTitles").innerText()));
+    step("title count shown", /×3/.test(await page.locator("#weeklyTitles").innerText()));
     step("pref toggle visible", await page.locator("#weeklyPref").isVisible());
     step("pref on by default", await page.locator("#weeklyPrefBox").isChecked());
     await page.uncheck("#weeklyPrefBox");
@@ -33,7 +34,8 @@ export default {
         (i === 0 ? { ...s, titles: ["赌神", "河神"] } : s)),
     }));
     await page.waitForTimeout(250);
-    step("seat title badge", await page.locator(".seat-title").count() >= 1);
+    step("seat title badge", await page.locator(".seat-title svg").count() >= 1);
+    step("no plus-one text", !/\+1/.test(await page.locator(".seat-title").innerText()));
     step("down colored",
       /down/.test(await rows.nth(2).locator(".wk-net").getAttribute("class") || ""));
     await page.waitForTimeout(350);   // 等弹窗完成首帧绘制再截图
