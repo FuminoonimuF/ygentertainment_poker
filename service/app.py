@@ -1573,6 +1573,24 @@ def players():
     return jsonify(out)
 
 
+def _pnpp_top_games(conn, identity: str) -> list:
+    """PNPP 最佳场次(osu! 式):按单场得分降序取前 TOP_N 场,附权重与加权贡献。"""
+    rows = conn.execute(
+        "SELECT gid, game_date, gain FROM rank_history WHERE identity=?",
+        (identity,)).fetchall()
+    ranked = sorted(rows, key=lambda r: (r["gain"] or 0.0),
+                    reverse=True)[:rank.C["TOP_N"]]
+    decay = rank.C["DECAY"]
+    out = []
+    for k, r in enumerate(ranked):
+        w = decay ** k
+        g = round(r["gain"] or 0.0, 1)
+        out.append({"rank": k + 1, "gid": r["gid"], "date": r["game_date"],
+                    "gain": g, "weight": round(w, 4),
+                    "contrib": round(g * w, 1)})
+    return out
+
+
 @app.route("/api/rank")
 def rank_board():
     """PNPP 水平分排行:分数/趋势/手数/运气调整bb100/峰值 + 逐局曲线。
@@ -1605,10 +1623,11 @@ def rank_board():
 
 @app.route("/api/rank/<identity>")
 def rank_detail(identity):
-    """Rank 详情:PNPP v1.1 分数精确分解 + 六维能力多边形 + 权重参数(公开读)。
+    """Rank 详情:PNPP v1.2 分数加权分解 + 最佳场次明细 + 六维能力多边形(公开读)。
 
-    分解恒等式:score = 经验PP(按局阶梯) + 技术PP(Σ 每局 GQ×折扣/加成);
-    六组件/四因子局均值与全下时刻平均权益存 player_rank.comp_json。
+    PNPP = 历史最佳 50 场(单场得分 = 经验PP + 技术PP)按 0.95^(k-1) 加权求和;
+    分解恒等式:score = 加权经验PP + 加权技术PP;
+    top_games 给出入选场次的日期/单场分/权重/贡献,50 场以外不参与。
     """
     conn = _conn()
     pr = conn.execute("SELECT * FROM player_rank WHERE identity=?",
@@ -1620,17 +1639,21 @@ def rank_detail(identity):
     career = conn.execute("SELECT * FROM player_career WHERE identity=?",
                           (identity,)).fetchone()
     hist = [dict(r) for r in conn.execute(
-        "SELECT gid, game_date, score, net_bb FROM rank_history "
+        "SELECT gid, game_date, score, net_bb, gain FROM rank_history "
         "WHERE identity=? ORDER BY rowid", (identity,))]
     u = conn.execute("SELECT signature, avatar, avatar_crop FROM users "
                      "WHERE identity=?", (identity,)).fetchone()
+    top_n, decay = rank.C["TOP_N"], rank.C["DECAY"]
+    top_games = _pnpp_top_games(conn, identity)
     conn.close()
 
     h = pr["hands_ranked"] or 0
     games = pr.get("games_ranked") or 0
     breakdown = {"exp_pp": round(pr.get("exp_pp") or 0.0, 1),
                  "tech_pp": round(pr.get("tech_pp") or 0.0, 1),
-                 "score": pr["score"], "games": games, "hands": h}
+                 "score": pr["score"], "games": games, "hands": h,
+                 "top_n": top_n, "decay": decay,
+                 "counted": len(top_games)}
     comp = json.loads(pr.get("comp_json") or "{}")
 
     # --- 六维能力多边形(全部由库内数据客观计算,0~100)---
@@ -1690,6 +1713,7 @@ def rank_detail(identity):
         "signature": (u["signature"] if u else "") or "",
         "linked_user": bool(u),
         "breakdown": breakdown, "comp": comp, "axes": axes,
+        "top_games": top_games,
         "history": [[r["game_date"], r["score"]] for r in hist],
         "config": rank.public_config(),
     })
@@ -1758,6 +1782,7 @@ def player(identity):
     u = conn.execute(
         "SELECT signature, avatar, avatar_crop FROM users WHERE identity=?",
         (identity,)).fetchone()
+    top_games = _pnpp_top_games(conn, identity)
     conn.close()
     return jsonify({
         "career": cs, "image": image, "traits": style.get("traits", []),
@@ -1765,6 +1790,7 @@ def player(identity):
         "per_game": per_game, "history": hist, "daily": daily,
         "evolution": {"summary": evo_summary, "points": evo_points},
         "ids": ids,
+        "top_games": top_games,
         "signature": (u["signature"] if u else "") or "",
         "avatar_url": _avatar_url(dict(u)) if u else "",
         "avatar_crop": (u["avatar_crop"] if u else "") or "",

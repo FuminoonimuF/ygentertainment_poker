@@ -1276,3 +1276,8 @@ html.no-anim nav.tabs .tab, html.no-anim main {
 .gpl-item span { display: block; font-size: 12px; }
 .gpl-item span b { font-size: 12px; margin-right: 0; color: inherit; }
 .gto-posnote { margin: 10px 2px 0; font-size: 12px; color: var(--ink-2); line-height: 1.8; }
+
+/* ---------------- 玩家档案页:对局跳转链接 ---------------- */
+a.gid-jump { color: var(--primary); text-decoration: none; cursor: pointer; }
+a.gid-jump:hover { text-decoration: underline; }
+a.gid-jump code { color: inherit; }

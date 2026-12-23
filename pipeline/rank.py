@@ -1,15 +1,20 @@
 # -*- coding: utf-8 -*-
-"""PNPP(PokerNow Performance Point)v1.1:德扑水平分数系统(局本位技术分)。
+"""PNPP(PokerNow Performance Point)v1.2:德扑水平分数系统(局本位技术分 + osu!式最佳场次加权)。
 
-v1.1 设计要点(取代 v1.0 的「逐手累加制」):
-- **PNPP = 经验 PP + Σ 每局技术 PP**,只加不减、非零和;
-- **经验 PP 按「参与的局数」计**(v1.0 按手数,导致深筹长局选手分数
-  差距被手数放大):阶梯制,第 1~10 局每局 +15、11~25 局每局 +10、
-  26 局起每局 +6,奖励出勤但边际递减;
-- **每局技术 PP 与「打了多少手」「赢了多少」解耦**:由该局六项技术指标
-  (VPIP/PFR/AF/W$SD/C-Bet/全下时刻权益)按权重合成 0~100 的局技术分 GQ,
-  再乘「折扣/加成因子」,乘以满标尺度 GAME_PTS;净盈亏(bb)**不进**技术分,
-  赢最多 ≠ 分最高;
+v1.2 调整(在 v1.1 每局得分公式不变的基础上,改变总分聚合方式):
+- **PNPP = 历史最佳 50 场的加权总和**:每场按该局 PNPP(经验PP+技术PP)从高到低排序,
+  第 k 高场次权重 = 0.95^(k-1)(osu! PP 同款衰减:第 1 场 100%、第 2 场 95%、
+  第 10 场约 63%、第 50 场约 8%),**前 10 场权重最高、之后依次递减**;
+- **50 场以外的场次不参与计数**(不再线性累加——无限堆局数不再无限涨分,
+  只有不断刷出更高分的对局才能提升总分);
+- 经验/技术 PP 的加权分解仍满足 总分 = 加权经验PP + 加权技术PP(精确可加和)。
+
+v1.1 每局得分公式(保留):
+- **经验 PP**:按「参与的局数」阶梯计,第 1~10 局每局 +15、11~25 局 +10、
+  26 局起 +6,奖励出勤但边际递减;
+- **每局技术 PP**:由该局六项技术指标(VPIP/PFR/AF/W$SD/C-Bet/全下时刻权益)
+  按权重合成 0~100 的局技术分 GQ,再乘「折扣/加成因子」,乘以满标尺度 GAME_PTS;
+  净盈亏(bb)**不进**技术分,赢最多 ≠ 分最高;
 - **折扣/加成(用户规则,以此类推)**:
   · 入池率(VPIP)过高 → 折扣:>50% 起每 +1% ×(1-0.012),最多 ×0.70;
   · 摊牌胜率(W$SD)高 → 加成:>50% 起每 +1% ×(1+0.015),最多 ×1.25;
@@ -23,8 +28,8 @@ v1.1 设计要点(取代 v1.0 的「逐手累加制」):
 - 只统计有手牌日志的局;每局入库后全量重算,确定性、可回溯;
 - 运气调整 bb/100 仍保留为**展示列**(不进分),供对照运气成分。
 
-精确分解(用于「查看详情」):score = 经验 PP + 技术 PP,两项可加和;
-各组件/因子局均值存 player_rank.comp_json 供明细展示。
+精确分解(用于「查看详情」):score = 加权经验 PP + 加权技术 PP,
+取历史最佳 50 场,各组件/因子局均值存 player_rank.comp_json 供明细展示。
 """
 from __future__ import annotations
 
@@ -36,12 +41,16 @@ import zlib
 
 from . import db, handparse as hp
 
-VERSION = "v1.1"
+VERSION = "v1.2"
 ALGO_NAME = "PNPP"
 ALGO_FULL = "PokerNow Performance Point"
 
 C = {
     "BASE": 0.0,
+    # osu! 式最佳场次加权:只取历史最高的 TOP_N 场,
+    # 第 k 高场次权重 = DECAY^(k-1);50 场以外不计
+    "TOP_N": 50,
+    "DECAY": 0.95,
     # 经验 PP:按「局」阶梯计点(序数局 → 每局分),不按手数
     "EXP_TIERS": [[0, 15.0], [10, 10.0], [25, 6.0]],
     # 每局技术 PP 满标尺度:GQ=100 且无折扣/加成时的单局分
@@ -79,7 +88,8 @@ FULL_DECK = [(r, s) for r in range(2, 15) for s in SUITS]
 def public_config() -> dict:
     """给前端展示算法参数的精简配置。"""
     return {"version": VERSION, "name": ALGO_NAME, "full_name": ALGO_FULL,
-            "base": C["BASE"], "exp_tiers": C["EXP_TIERS"],
+            "base": C["BASE"], "top_n": C["TOP_N"], "decay": C["DECAY"],
+            "exp_tiers": C["EXP_TIERS"],
             "game_pts": C["GAME_PTS"], "shrink_h": C["SHRINK_H"],
             "bands": {"vpip": C["BAND_VPIP"], "pfr": C["BAND_PFR"],
                       "af": C["BAND_AF"], "cbet": C["BAND_CBET"],
@@ -161,6 +171,23 @@ def _exp_pts(ordinal: int) -> float:
     return pts
 
 
+def _weighted(gs: list) -> tuple:
+    """osu! 式最佳场次加权:按单场 PNPP(经验+技术)降序取前 TOP_N 场,
+    第 k 高场次权重 DECAY^(k-1);50 场以外不计。
+
+    返回 (加权总分, 加权经验PP, 加权技术PP)。
+    """
+    ranked = sorted(gs, key=lambda r: r["exp"] + r["tech"],
+                    reverse=True)[:C["TOP_N"]]
+    total = wexp = wtech = 0.0
+    for k, r in enumerate(ranked):
+        w = C["DECAY"] ** k
+        total += (r["exp"] + r["tech"]) * w
+        wexp += r["exp"] * w
+        wtech += r["tech"] * w
+    return total, wexp, wtech
+
+
 # --------------------------------------------------------------------------- #
 # 权益计算(全下时刻多方 equity:能精确就精确,否则定种子 MC)
 # --------------------------------------------------------------------------- #
@@ -222,10 +249,11 @@ def equities(holes: list, board: list, seed: int) -> list:
 # --------------------------------------------------------------------------- #
 
 def rebuild_all(conn) -> int:
-    """从全部有日志的对局重算每人 PNPP v1.1,写 player_rank/rank_history。
+    """从全部有日志的对局重算每人 PNPP v1.2,写 player_rank/rank_history。
 
-    按 (game_date, started_at, gid) 时间序逐局累计:
-      经验 PP(局序数阶梯) + 技术 PP(六组件 GQ × 折扣/加成);
+    每局先算单场 PNPP = 经验 PP(局序阶梯) + 技术 PP(六组件 GQ × 折扣/加成),
+    总分 = 历史最佳 50 场按 DECAY^(k-1) 加权的总和(osu! PP 式);
+    滚动加权总分逐局写入 rank_history(供曲线/上分/涨幅)。
     幂等:每次全量重算覆盖,结果只取决于库内数据。
     """
     alias = {r["player_id"]: r["identity"] for r in conn.execute(
@@ -239,12 +267,9 @@ def rebuild_all(conn) -> int:
     def S(ident: str) -> dict:
         return st.setdefault(ident, {
             "score": C["BASE"], "games": 0, "hands": 0, "peak": C["BASE"],
-            "exp": 0.0, "tech": 0.0, "hist": [],
+            "wexp": 0.0, "wtech": 0.0,
+            "gs": [], "hist": [],       # gs: 每局完整单场记录
             "adj_bb": 0.0, "raw_bb": 0.0,
-            # 组件/因子局均值累加器(÷局数 后存 comp_json)
-            "csum": {k: 0.0 for k in C["W"]},
-            "msum": {k: 0.0 for k in ("loose", "station", "sdwin", "aggr")},
-            "gq_sum": 0.0, "ai_eq": 0.0, "ai_n": 0,
         })
 
     for g in games:
@@ -334,26 +359,24 @@ def rebuild_all(conn) -> int:
             tech = C["GAME_PTS"] * (gq / 100.0) * m
             s0["games"] += 1
             exp = _exp_pts(s0["games"])
-            s0["exp"] += exp
-            s0["tech"] += tech
-            s0["score"] += exp + tech
+            s0["gs"].append({
+                "gid": gid, "date": gdate, "exp": exp, "tech": tech,
+                "comp": comp, "mult": mult, "gq": gq,
+                "ai_eq": ai_sum.get(ident, 0.0),
+                "ai_n": ai_n.get(ident, 0),
+            })
+            # osu! 式:截至本局的历史最佳 50 场加权总分(滚动)
+            score, wexp, wtech = _weighted(s0["gs"])
+            s0["score"], s0["wexp"], s0["wtech"] = score, wexp, wtech
             s0["hands"] += nh
             s0["adj_bb"] += adj_g.get(ident, 0.0)
             s0["raw_bb"] += game_raw.get(ident, 0.0)
-            for k in comp:
-                s0["csum"][k] += comp[k]
-            for k in mult:
-                s0["msum"][k] += mult[k]
-            s0["gq_sum"] += gq
-            s0["ai_eq"] += ai_sum.get(ident, 0.0)
-            s0["ai_n"] += ai_n.get(ident, 0)
             if s0["score"] > s0["peak"]:
                 s0["peak"] = s0["score"]
-
-        for ident in gps:     # 每局末快照(供趋势/曲线/稳定性)
-            s0 = S(ident)
+            # 每局末快照:滚动总分 + 本局单场得分(供趋势/曲线/涨幅)
             s0["hist"].append((gid, gdate, round(s0["score"], 1), s0["hands"],
-                               round(game_raw.get(ident, 0.0), 1)))
+                               round(game_raw.get(ident, 0.0), 1),
+                               round(exp + tech, 1)))
     # --- 落库 ---
     now = db.now_str()
     conn.execute("DELETE FROM player_rank")
@@ -368,12 +391,19 @@ def rebuild_all(conn) -> int:
         trend = round(hist[-1][2] - hist[max(0, len(hist) - 6)][2], 1) \
             if len(hist) >= 2 else 0.0
         games, hands = s0["games"], s0["hands"]
-        comp = {k: round(s0["csum"][k] / games, 3) for k in s0["csum"]}
-        comp.update({k: round(s0["msum"][k] / games, 3) for k in s0["msum"]})
-        comp["gq"] = round(s0["gq_sum"] / games, 1)
-        comp["ai_eq"] = round(s0["ai_eq"] / s0["ai_n"], 1) if s0["ai_n"] \
-            else None
-        comp["ai_n"] = s0["ai_n"]
+        # 组件/因子/全下权益:仅统计入选的「最佳 50 场」(与总分口径一致)
+        ranked = sorted(s0["gs"], key=lambda r: r["exp"] + r["tech"],
+                        reverse=True)[:C["TOP_N"]]
+        nsel = len(ranked) or 1
+        comp = {k: round(sum(r["comp"][k] for r in ranked) / nsel, 3)
+                for k in C["W"]}
+        comp.update({k: round(sum(r["mult"][k] for r in ranked) / nsel, 3)
+                     for k in ("loose", "station", "sdwin", "aggr")})
+        comp["gq"] = round(sum(r["gq"] for r in ranked) / nsel, 1)
+        ai_n = sum(r["ai_n"] for r in ranked)
+        comp["ai_n"] = ai_n
+        comp["ai_eq"] = round(
+            sum(r["ai_eq"] for r in ranked) / ai_n, 1) if ai_n else None
         db.upsert(conn, "player_rank", {
             "identity": ident,
             "nick": nick_of.get(ident) or ident,
@@ -386,15 +416,15 @@ def rebuild_all(conn) -> int:
             "adj_bb100": round(s0["adj_bb"] / hands * 100, 1) if hands
             else None,
             "bb100": round(s0["raw_bb"] / hands * 100, 1) if hands else None,
-            "exp_pp": round(s0["exp"], 1),
-            "tech_pp": round(s0["tech"], 1),
+            "exp_pp": round(s0["wexp"], 1),
+            "tech_pp": round(s0["wtech"], 1),
             "comp_json": json.dumps(comp, ensure_ascii=False),
             "updated_at": now,
         }, ["identity"])
-        for gid, gdate, score, hh, net_bb in hist:
-            hist_rows.append((ident, gid, gdate, score, hh, net_bb))
+        for gid, gdate, score, hh, net_bb, gain in hist:
+            hist_rows.append((ident, gid, gdate, score, hh, net_bb, gain))
     conn.executemany(
         "INSERT OR REPLACE INTO rank_history (identity, gid, game_date, score, "
-        "hands, net_bb) VALUES (?,?,?,?,?,?)", hist_rows)
+        "hands, net_bb, gain) VALUES (?,?,?,?,?,?,?)", hist_rows)
     conn.commit()
     return len([1 for s0 in st.values() if s0["games"]])

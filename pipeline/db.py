@@ -245,9 +245,10 @@ CREATE TABLE IF NOT EXISTS rank_history(
   identity     TEXT,
   gid          TEXT,
   game_date    TEXT,
-  score        REAL,
+  score        REAL,               -- 截至本局的滚动 PNPP(最佳50场加权)
   hands        INTEGER,
   net_bb       REAL,               -- 该局原始净盈亏(bb),稳定性=局胜率用
+  gain         REAL,               -- 本局单场 PNPP(经验PP+技术PP,加权前)
   PRIMARY KEY(identity, gid)
 );
 
@@ -326,9 +327,9 @@ def init_db(db_path: str | None = None) -> sqlite3.Connection:
         conn.commit()
     # player_rank 为纯派生数据、每次入库全量重算;v1.1 前的旧列
     # (score_raw/score_nodog)不再读写,缺新列时由下方增量加列补齐
-    # rank_history 同理:缺 net_bb 列(旧结构)时删表重建,重算即恢复
+    # rank_history 同理:缺 net_bb / gain 列(旧结构)时删表重建,重算即恢复
     rh_cols = {r[1] for r in conn.execute("PRAGMA table_info(rank_history)")}
-    if rh_cols and "net_bb" not in rh_cols:
+    if rh_cols and not {"net_bb", "gain"} <= rh_cols:
         conn.execute("DROP TABLE rank_history")
     conn.executescript(SCHEMA)
     conn.executescript(LEGACY_SCHEMA)

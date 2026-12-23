@@ -1060,6 +1060,28 @@
     gotoHand(n, handId);
   }
 
+  /* 跳转到指定对局:切到「本局」页签并刷新数据(玩家档案页的对局链接) */
+  async function gotoGame(gid) {
+    if (!gid) return;
+    GID = gid;
+    paintGidChip();
+    const sel = $("#gameSelect");
+    if (sel) sel.value = gid;
+    REPLAYER_HAND = 0;
+    REPLAYER_HAND_ID = "";
+    syncReplayer();
+    document.querySelectorAll(".tab").forEach((x) =>
+      x.classList.toggle("active", x.dataset.tab === "game"));
+    document.querySelectorAll(".pane").forEach((x) =>
+      x.classList.toggle("active", x.id === "tab-game"));
+    syncCondense();
+    window.scrollTo(0, 0);
+    await loadGame();
+    await refreshAiState();
+    if (aiTabActive()) await loadAiReview();
+    bindExportButtons();
+  }
+
   /* ---------------------------------------------------------------- */
   /* 客户端抓取(经扩展桥接,pokernow 标签页同源代抓)                    */
   /* ---------------------------------------------------------------- */
@@ -1504,6 +1526,19 @@
           <button class="btn outlined sm" data-export="evoNet" data-name="${esc(c.nick)}-逐场盈亏">导出 PNG</button></div>
           <div class="chart" id="evoNet"></div></div>
       </div>
+      <h2>Best Performance(TOP 50 PNPP 对局)</h2>
+      <div class="tbl-wrap"><table>${(d.top_games || []).length ? table(
+        [["#", "l"], ["日期", "l"], ["对局", "l"], ["单场 PNPP"], ["权重"],
+         ["加权贡献"]],
+        d.top_games.map((g) => [
+          g.rank, esc(g.date || "-"),
+          `<a href="#" class="gid-jump" data-goto-gid="${esc(g.gid)}"` +
+          ` title="查看该对局:${esc(g.gid)}">` +
+          `<code>${esc(String(g.gid).slice(0, 12))}…</code></a>`,
+          num(g.gain, 1), `×${num(g.weight, 3)}`,
+          `<b>${num(g.contrib, 1)}</b>`]))
+        : `<tr><td class="l pn-empty">暂无 PNPP 场次(需有手牌日志的对局)</td></tr>`
+      }</table></div>
       <h2>当日 HUD(按日聚合)</h2>
       <div class="tbl-wrap"><table>${(d.daily || []).length ? table(
         [["日期", "l"], ["局数"], ["手数"], ["净盈亏"], ["bb/100"], ["VPIP%"],
@@ -1521,7 +1556,9 @@
         [["日期", "l"], ["对局", "l"], ["手数"], ["净盈亏"], ["bb/100"],
          ["VPIP%"], ["PFR%"], ["3Bet%"], ["WTSD%"], ["形象", "l"]],
         d.per_game.map((g) => [g.game_date,
-          `<code>${esc(String(g.gid).slice(0, 12))}…</code>`,
+          `<a href="#" class="gid-jump" data-goto-gid="${esc(g.gid)}"` +
+          ` title="查看该对局:${esc(g.gid)}">` +
+          `<code>${esc(String(g.gid).slice(0, 12))}…</code></a>`,
           g.hands, signed(g.net_ledger), num(g.bb100),
           pct(g.vpip_pct), pct(g.pfr_pct), pct(g.threebet_pct),
           pct(g.wtsd_pct), esc(g.image || "-")]))}</table></div>`;
@@ -1562,9 +1599,17 @@
   /* ---------------------------------------------------------------- */
   const RANK_DOC = [
     /* 页面卡片头已有「PNPP 水平分」标题,此处不再重复大标题 */
-    "**基础分 0,纯累加、永不扣分**:PNPP = 经验 PP + 技术 PP。经验按**参与的局数**计(不按手数);每局技术分由**六项技术指标 + EV 决策数据**合成,与「打了多少手」「赢了多少」**解耦**——赢最多 ≠ 分最高。只统计**有手牌日志**的局;每局入库后从日志全量重算,结果确定、可回溯。精确分解恒等式:",
+    "**PNPP = 历史最佳 50 场的加权总和(osu! 式 PP)**:每场先按下方规则算出**单场 PNPP**(= 经验 PP + 技术 PP),再把历史所有场次**从高到低排序**,取**前 50 场**,第 k 高场次乘权重 **0.95^(k-1)** 求和——**前 10 场权重最高,之后依次递减**(第 1 场 100%、第 2 场 95%、第 10 场约 63%、第 50 场约 8%)。**50 场以外的场次不参与计数**:堆局数不再线性涨分,只有打出更高分的对局才能提升总分。只统计**有手牌日志**的局;每局入库后从日志全量重算,结果确定、可回溯。",
     "",
-    "> PNPP = 经验 PP(按局阶梯) + 技术 PP(Σ 每局 GQ × 折扣/加成)",
+    "> PNPP = Σ(k=1..min(50, 场数)) 单场 PNPP_k × 0.95^(k-1)",
+    "",
+    "> 单场 PNPP = 经验 PP(按局阶梯) + 技术 PP(GQ × 折扣/加成)",
+    "",
+    "### 最佳场次加权(osu! PP 式)",
+    "",
+    "- 每场得分 = 该局的经验 PP + 技术 PP;按得分降序排列;**前 10 场是权重最高的一档**(权重 100%→63%),第 11~50 场继续依次下降(60%→8%);",
+    "- 超过 50 场的老对局不再计入;新对局只有打进前 50 才会提升总分(可能把旧的低分局挤出去);",
+    "- 「查看详情」列出入选场次的日期、单场分、权重与加权贡献。",
     "",
     "### 经验 PP(出勤,按局计)",
     "",
@@ -1594,11 +1639,12 @@
     "### 表格字段",
     "",
     "- **暂定**:计分局数 < 5 时分数带 ? 号,样本太少仅供参考;",
-    "- 点「查看详情」:分数两项精确分解(可加和)、六组件/四因子局均值、全下时刻平均权益、能力六维多边形图;",
+    "- 点「查看详情」:加权分数两项分解(可加和)、**最佳场次加权明细**(日期/单场分/权重/贡献)、入选场次的六组件/四因子均值、能力六维多边形图;",
     "- 管理员调筹码、无日志的账本局,均不计入分数。",
     "",
     "### 版本 Changelog",
     "",
+    "- **v1.2(2026-12-22)**:改为 **osu! 式最佳场次加权**——不再把所有局线性累加,只取历史最高分的 50 场,按 0.95^(k-1) 从高到低加权求和;50 场以外不计数;",
     "- **v1.1(2026-11-26)**:局本位重构。经验 PP 由「按手数」(每满 10 手 +2)改为**按局阶梯**;废除逐手表现分、K 权重带与狗运折扣,改为**每局六项技术指标 + EV 全下权益**合成;新增 VPIP/WTSD 折扣与 W$SD/PFR 加成因子;净盈亏降为展示列;暂定标记改为 <5 局;",
     "- **v1.0(旧,代码内编号 pnpp-2.0)**:逐手累加制——表现分 = K×max(0, EV 调整净 bb ÷ A)、每满 10 手 +2、狗运手 ×0.8。问题:分数差距被手数放大,且「赢得越多分越高」,技术指标不进分。",
   ].join("\n");
@@ -1614,7 +1660,8 @@
     }
     const cfg = d.config || {};
     $("#rankMeta").textContent =
-      `${cfg.name || "PNPP"} ${cfg.version || ""} · 纯累加不扣分 · ` +
+      `${cfg.name || "PNPP"} ${cfg.version || ""} · 最佳 ` +
+      `${cfg.top_n || 50} 场加权(×${cfg.decay || 0.95}^k) · ` +
       `只统计有手牌日志的局 · 共 ${d.players.length} 人`;
     const medal = ["🥇", "🥈", "🥉"];
     $("#rankTable").innerHTML = d.players.length ? table(
@@ -1751,6 +1798,20 @@
       const hi = arr[i + 1] ? arr[i + 1][0] : null;
       return `第 ${at + 1}~${hi || "∞"} 局 +${p}/局`;
     }).join("、");
+    /* 最佳场次加权明细:展示前 10 场,其余场次给加权合计 */
+    const tg = d.top_games || [];
+    const TOP_SHOW = 10;
+    const topRows = tg.slice(0, TOP_SHOW).map((g) =>
+      `<tr><td class="l">${g.rank}</td>` +
+      `<td class="l">${esc(g.date || "")}</td>` +
+      `<td>${num(g.gain, 1)}</td><td>×${num(g.weight, 3)}</td>` +
+      `<td><b>${num(g.contrib, 1)}</b></td></tr>`).join("");
+    const rest = tg.slice(TOP_SHOW);
+    const restSum = rest.reduce((s, g) => s + (g.contrib || 0), 0);
+    const restNote = rest.length
+      ? `<p class="up-hint">第 ${TOP_SHOW + 1}~${tg.length} 场加权合计 ` +
+        `${num(restSum, 1)}(已计入总分)</p>`
+      : "";
     const compRows = [
       ["入池纪律 VPIP", "vpip"], ["摊牌胜率 W$SD", "wsd"],
       ["EV 决策(全下时刻权益)", "ev"], ["翻前攻击 PFR", "pfr"],
@@ -1764,25 +1825,26 @@
         <div class="rd-radar-wrap">${radarSvg(d.axes || [])}</div>
         <div>
           <div class="pi-sec rd-sec-first">
-            <h3>分数构成(精确分解,两项可加和)</h3>
+            <h3>分数构成(最佳 ${b.top_n || 50} 场加权,两项可加和)</h3>
             <table class="rd-tbl">
-              <tr><td class="l">经验 PP(${tiers},已计 ${b.games ?? 0} 局)</td>
+              <tr><td class="l">加权经验 PP(单场:${tiers})</td>
                 <td>${_sgn(b.exp_pp)}</td></tr>
-              <tr><td class="l">技术 PP(Σ 每局 GQ × 折扣/加成)</td>
+              <tr><td class="l">加权技术 PP(单场 GQ×折扣/加成,按权重求和)</td>
                 <td>${_sgn(b.tech_pp)}</td></tr>
-              <tr class="rd-total"><td class="l">当前 PNPP</td>
+              <tr class="rd-total"><td class="l">当前 PNPP
+                (入选 ${b.counted ?? 0}/${b.games ?? 0} 场)</td>
                 <td><b>${Math.round(b.score || d.score)}</b></td></tr>
             </table>
           </div>
           <div class="pi-sec">
-            <h3>每局均值 · 六组件(0~100)</h3>
+            <h3>入选场次均值 · 六组件(0~100)</h3>
             <table class="rd-tbl">${compRows}
-              <tr class="rd-total"><td class="l">每局均值技术分 GQ</td>
+              <tr class="rd-total"><td class="l">入选场次均值技术分 GQ</td>
                 <td>${num(c.gq, 1)}/100</td></tr>
             </table>
           </div>
           <div class="pi-sec">
-            <h3>每局均值 · 折扣/加成因子</h3>
+            <h3>入选场次均值 · 折扣/加成因子</h3>
             <table class="rd-tbl">
               <tr><td class="l">入池过高折扣(VPIP&gt;50%)</td>
                 <td>×${num(c.loose, 3)}</td></tr>
@@ -1800,6 +1862,14 @@
             </table>
           </div>
         </div>
+      </div>
+      <div class="pi-sec fade-in">
+        <h3>最佳场次加权明细(第 k 场 × ${num(b.decay || 0.95, 2)}^(k-1))</h3>
+        ${tg.length ? `<div class="tbl-wrap"><table class="rd-tbl rd-top">
+          <thead><tr><th class="l">#</th><th class="l">日期</th>
+            <th>单场 PNPP</th><th>权重</th><th>加权贡献</th></tr></thead>
+          <tbody>${topRows}</tbody></table></div>${restNote}`
+          : `<p class="up-empty">暂无可计入的对局</p>`}
       </div>
       <div class="pi-sec fade-in">
         <h3>能力六维(0~100,全部由库内数据客观计算)</h3>
@@ -2535,6 +2605,14 @@
     document.addEventListener("click", (e) => {
       const b = e.target.closest("button[data-rankdetail]");
       if (b) openRankDetail(b.dataset.rankdetail);
+    });
+
+    /* 玩家档案页的对局链接→ 切到「本局」页签查看该局 */
+    document.addEventListener("click", (e) => {
+      const a = e.target.closest("[data-goto-gid]");
+      if (!a) return;
+      e.preventDefault();
+      gotoGame(a.dataset.gotoGid);
     });
     $("#rdClose").addEventListener("click", closeRankDetail);
     $("#rankDetailMask").addEventListener("click", (e) => {
