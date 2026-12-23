@@ -71,6 +71,7 @@ import itertools
 import json
 import logging
 import os
+import queue
 import re
 import secrets
 import shutil
@@ -2011,6 +2012,170 @@ if _game_sock is not None:
                 upstream.close()
             except Exception:                       # noqa: BLE001
                 pass
+
+
+# ---- HTTP 长轮询兜底:某些网络/WebView 会阻断 WebSocket 升级,但 HTTPS 请求正常 ----
+# 每个轮询会话在 Flask 侧保持一条到 8001 的上游 WS;浏览器用 GET /game/poll 取消息、
+# POST /game/send 发消息,复用页面已有的 HTTPS/HTTP2 连接,协议与 WS 完全一致。
+_GAME_POLL_SESSIONS = {}
+_GAME_POLL_LOCK = threading.Lock()
+_GAME_POLL_TTL = 75.0
+_GAME_POLL_WAIT = 20.0
+_GAME_POLL_REAPER_STARTED = False
+
+
+def _game_poll_close(sess):
+    if sess.get("closed"):
+        return
+    sess["closed"] = True
+    sess["stop"].set()
+    up = sess.get("upstream")
+    if up is not None:
+        try:
+            up.close()
+        except Exception:                           # noqa: BLE001
+            pass
+
+
+def _ensure_game_poll_reaper():
+    global _GAME_POLL_REAPER_STARTED
+    with _GAME_POLL_LOCK:
+        if _GAME_POLL_REAPER_STARTED:
+            return
+        _GAME_POLL_REAPER_STARTED = True
+
+    def _loop():
+        while True:
+            time.sleep(15)
+            now = time.time()
+            dead = []
+            with _GAME_POLL_LOCK:
+                for sid, sess in list(_GAME_POLL_SESSIONS.items()):
+                    if sess.get("closed") or now - sess["last"] > _GAME_POLL_TTL:
+                        _GAME_POLL_SESSIONS.pop(sid, None)
+                        dead.append(sess)
+            for sess in dead:
+                _game_poll_close(sess)
+
+    threading.Thread(target=_loop, daemon=True, name="game-poll-reaper").start()
+
+
+def _game_poll_open(user, cookie):
+    from websockets.sync.client import connect as ws_connect
+    qs = request.query_string.decode("utf-8")
+    url = GAME_WS_UPSTREAM + ("?" + qs if qs else "")
+    headers = {"Cookie": cookie} if cookie else None
+    upstream = ws_connect(url, additional_headers=headers, open_timeout=5)
+    q = queue.Queue(maxsize=1000)
+    sid = secrets.token_urlsafe(24)
+    sess = {
+        "sid": sid, "user": user, "q": q, "upstream": upstream,
+        "send_lock": threading.Lock(), "stop": threading.Event(),
+        "closed": False, "last": time.time(),
+    }
+
+    def _reader():
+        try:
+            for msg in upstream:
+                if sess["stop"].is_set():
+                    break
+                if isinstance(msg, bytes):
+                    msg = msg.decode("utf-8", "replace")
+                try:
+                    q.put_nowait(msg)
+                except queue.Full:
+                    try:
+                        q.get_nowait()
+                    except queue.Empty:
+                        pass
+                    try:
+                        q.put_nowait(msg)
+                    except queue.Full:
+                        pass
+        except Exception:                           # noqa: BLE001
+            pass
+        finally:
+            sess["closed"] = True
+            try:
+                q.put_nowait(None)
+            except queue.Full:
+                try:
+                    q.get_nowait()
+                    q.put_nowait(None)
+                except Exception:                   # noqa: BLE001
+                    pass
+
+    threading.Thread(target=_reader, daemon=True,
+                     name="game-poll-" + sid[:6]).start()
+    with _GAME_POLL_LOCK:
+        _GAME_POLL_SESSIONS[sid] = sess
+    return sess
+
+
+def _game_poll_user():
+    row = _session_user(request)
+    return row["username"] if row else None
+
+
+@app.route("/game/poll")
+def game_poll():
+    user = _game_poll_user()
+    if not user:
+        return jsonify({"error": "需要登录", "need_login": True}), 401
+    _ensure_game_poll_reaper()
+    sid = request.args.get("sid", "")
+    sess = None
+    if sid:
+        with _GAME_POLL_LOCK:
+            s = _GAME_POLL_SESSIONS.get(sid)
+            if s and not s.get("closed") and s["user"] == user:
+                s["last"] = time.time()
+                sess = s
+    if sess is None:
+        try:
+            sess = _game_poll_open(user, request.headers.get("Cookie", ""))
+        except Exception as e:                      # noqa: BLE001
+            log.warning("game poll upstream connect failed: %s", e)
+            return jsonify({"error": "牌桌服务连接失败,请重试"}), 503
+    sid = sess["sid"]
+    try:
+        msg = sess["q"].get(timeout=_GAME_POLL_WAIT)
+    except queue.Empty:
+        msg = None
+    sess["last"] = time.time()
+    if msg is None:
+        if sess["closed"]:
+            return jsonify({"sid": sid, "msg": None, "closed": True})
+        return jsonify({"sid": sid, "msg": None, "timeout": True})
+    obj = None
+    try:
+        obj = json.loads(msg)
+    except Exception:                               # noqa: BLE001
+        pass
+    return jsonify({"sid": sid, "msg": obj, "closed": bool(sess["closed"])})
+
+
+@app.route("/game/send", methods=["POST"])
+def game_send():
+    user = _game_poll_user()
+    if not user:
+        return jsonify({"error": "需要登录", "need_login": True}), 401
+    data = request.get_json(silent=True) or {}
+    sid = str(data.get("sid") or "")
+    msg = data.get("msg")
+    if not isinstance(msg, dict):
+        return jsonify({"error": "消息格式错误"}), 400
+    with _GAME_POLL_LOCK:
+        sess = _GAME_POLL_SESSIONS.get(sid)
+        if not sess or sess.get("closed") or sess["user"] != user:
+            return jsonify({"error": "会话已失效", "expired": True}), 410
+        sess["last"] = time.time()
+    try:
+        with sess["send_lock"]:
+            sess["upstream"].send(json.dumps(msg, ensure_ascii=False))
+    except Exception:                               # noqa: BLE001
+        return jsonify({"error": "连接已断开", "expired": True}), 410
+    return jsonify({"ok": True})
 
 
 @app.route("/api/app/manifest")
