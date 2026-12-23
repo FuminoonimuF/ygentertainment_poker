@@ -13,6 +13,7 @@
     ["登录并进入牌桌", "Log in and play", "ログインしてプレイ"],
     ["点击一手查看文字日志;在手牌页可切到「回放」页签查看画面。", "Tap a hand for its text log; switch to the Replay tab for the visual replay.", "ハンドをタップでテキストログ。リプレイタブで映像を表示します。"],
     ["结束后所有玩家剩余筹码自动卖出,记录本场净盈亏,牌桌关闭,所有人回到主页。", "All remaining chips will be cashed out, results recorded, and the table closed.", "全員の残りチップを精算し、結果を記録してテーブルを閉じます。"],
+    ["结束后所有玩家剩余筹码自动卖出,记录本场净盈亏,牌桌关闭,所有人回到主页。对局中结束会取消当前手牌并退还本手已下筹码。", "All remaining chips are cashed out, results recorded, and the table closed. Ending mid-hand cancels the current hand and refunds chips committed in it.", "全員の残りチップを精算し、結果を記録してテーブルを閉じます。ハンド中に終了すると現在のハンドを無効にし、そのハンドで投入したチップを返還します。"],
     ["全下后未发完公共牌。双方都同意才会发两次(每轮各分一半底池)。", "The board is incomplete after all-in. Both players must agree to run it twice.", "オールイン後、ボードが未完成です。両者同意で2回配牌します。"],
     ["选择要亮出的牌(本手结束 5 秒内有效)", "Choose a card to reveal (within 5s after the hand)", "公開するカードを選択(ハンド終了後5秒以内)"],
     ["本手结束 · 可在 5s 内 Show 底牌", "Hand over · You can Show a card for 5s", "ハンド終了 · 5秒以内にカードをShowできます"],

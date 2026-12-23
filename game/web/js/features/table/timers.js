@@ -47,6 +47,8 @@ function tickTimer() {
   if (rt.STATE && (rt.STATE.show_remaining || 0) > 0 && showClockState().until &&
       Date.now() >= showClockState().until) {
     rt.STATE.show_remaining = 0;
+    const sg = document.getElementById("showGroup");
+    if (sg) sg.hidden = true;
     renderActions(rt.STATE);
   }
   const st = rt.STATE;

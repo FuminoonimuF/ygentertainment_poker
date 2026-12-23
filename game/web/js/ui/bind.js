@@ -88,6 +88,12 @@ export function bind() {
     });
   }
   const chatToggle = $("#chatToggleBtn");
+  const closeChat = () => {
+    const tv = $("#tableView");
+    if (!tv || !tv.classList.contains("chat-open")) return;
+    tv.classList.remove("chat-open");
+    if (chatToggle) chatToggle.classList.remove("active");
+  };
   if (chatToggle) {
     chatToggle.onclick = () => {
       const tv = $("#tableView");
@@ -102,6 +108,13 @@ export function bind() {
       }
     };
   }
+  // 点击聊天窗之外的空白区域关闭聊天窗(桌面常驻布局不受影响)
+  document.addEventListener("click", (e) => {
+    const tv = $("#tableView");
+    if (!tv || !tv.classList.contains("chat-open")) return;
+    if (e.target.closest("#pnChat") || e.target.closest("#chatToggleBtn")) return;
+    closeChat();
+  });
   $("#netBanner").onclick = () => location.reload();
   const lobbyLang = $("#lobbyLang");
   if (lobbyLang) {
@@ -222,10 +235,6 @@ export function bind() {
     else send({ t: "start_game" });
   };
   $("#endGameBtn").onclick = () => {
-    if (rt.STATE && (rt.STATE.hand_state === "betting" || rt.STATE.hand_state === "rit")) {
-      toast("请等待本手结束再结束游戏");
-      return;
-    }
     $("#endMask").hidden = false;
   };
   $("#endCancel").onclick = () => ($("#endMask").hidden = true);

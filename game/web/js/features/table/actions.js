@@ -253,7 +253,8 @@ function renderActions(st) {
     const handBusy = st.hand_state === "betting" || st.hand_state === "rit";
     // 对局中暂停时房主仍可点「继续」恢复本手,只有等待开始才需满足人数
     sessionBtn.disabled = st.session === "waiting" && (handBusy || active < 2);
-    endBtn.disabled = handBusy;
+    // 终止游戏随时可用(对局中结束会作废当前手牌并退还本手筹码)
+    endBtn.disabled = false;
     if (st.session === "waiting" && active < 2) {
       $("#waitLabel").textContent = "至少 2 名玩家买入后可开始";
     }

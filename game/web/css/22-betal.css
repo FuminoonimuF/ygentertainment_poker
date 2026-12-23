@@ -149,10 +149,10 @@
   .raise-preset { overflow: hidden; text-overflow: ellipsis; }
 }
 
-/* 待补码 / 下一手加入:与 AWAY 相同位置的状态徽标 */
+/* 待补码 / 下一手加入:与 AWAY 相同位置的状态徽标(铭牌下方) */
 .status-badge {
-  position: absolute; left: 50%; top: -13px; transform: translateX(-50%);
-  z-index: 7; font-size: 9px; font-weight: 800; border-radius: 999px;
+  position: absolute; left: 50%; top: calc(100% + 4px); transform: translateX(-50%);
+  z-index: 24; font-size: 9px; font-weight: 800; border-radius: 999px;
   padding: 1px 6px; white-space: nowrap; color: #1d1d1f;
   box-shadow: 0 0 9px rgba(0,0,0,.45);
 }

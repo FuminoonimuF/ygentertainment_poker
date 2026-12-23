@@ -295,13 +295,16 @@ class Room:
         self.settings = TableSettings(bb=10, buy_cap=10000, min_buy=100)
         self.table = Table(self.settings)
         self.conns: dict[int, Conn] = {}
+        self.broadcast_lock = asyncio.Lock()
         self.keys: dict[str, int] = {}
         self.next_pid = 1
         self.hand = None
+        self.closed = False               # 已结束的牌桌:阻止异步任务再开下一手
         self.session = "waiting"          # waiting|running|paused
         self.turn_task: asyncio.Task | None = None
         self.auto_task: asyncio.Task | None = None
         self.rit_task: asyncio.Task | None = None
+        self.show_task: asyncio.Task | None = None
         self.turn_deadline = 0.0
         self.rit_deadline = 0.0
         self.bots: set[int] = set()
@@ -447,10 +450,8 @@ class Room:
                     # 牌局间隙/已弃牌:直接轮空,避免下一手发给离线玩家
                     p.sitting_out = True
                     self.next_hand_pids.discard(pid)
-                elif pid not in self.away:
-                    self._cancel_disconnect(pid)
-                    self.disconnect_tasks[pid] = asyncio.create_task(
-                        self._disconnect_later(pid))
+                # 对局中掉线只标记离线;不打断/重置当前行动倒计时,也不提前弃牌。
+                # 轮到该玩家且倒计时结束仍未重连时,由 _turn_loop 自动动作并标记 AWAY。
             beta_event("table_leave", table=self.id, pid=pid,
                        name=(p.name if p else ""), session=self.session)
         conn.room = None
@@ -461,21 +462,19 @@ class Room:
         if task:
             task.cancel()
 
-    async def _disconnect_later(self, pid: int) -> None:
-        task = asyncio.current_task()
-        try:
-            await asyncio.sleep(DISCONNECT_GRACE_SECONDS)
-            if pid in self.conns or pid not in self.table.players:
-                return
-            self.disconnect_away.add(pid)
-            await self.set_away(pid, True)
+    def _mark_offline_away(self, pid: int) -> bool:
+        """掉线玩家轮次倒计时结束/本手结束时标记 AWAY;不直接改动牌局动作。"""
+        p = self.table.players.get(pid)
+        if p is None:
+            return False
+        was_away = pid in self.away
+        self.away.add(pid)
+        self.disconnect_away.add(pid)
+        self.next_hand_pids.discard(pid)
+        p.sitting_out = True
+        if not was_away:
             beta_event("disconnect_away", table=self.id, pid=pid)
-            await self.broadcast()
-        except asyncio.CancelledError:
-            pass
-        finally:
-            if self.disconnect_tasks.get(pid) is task:
-                self.disconnect_tasks.pop(pid, None)
+        return not was_away
 
     # ---------- 视图 ----------
     def _chip_pending(self, pid: int):
@@ -533,7 +532,7 @@ class Room:
                 "hole": shown_hole,
                 "in_hand": hp is not None,
                 "is_me": p.pid == pid,
-                "online": p.pid in self.conns,
+                "online": (p.pid in self.conns or p.pid in self.bots),
                 "sitting_out": bool(p.sitting_out),
                 "away": (p.pid in self.away or p.pid in self.pending_leave),
                 "next_hand": p.pid in self.next_hand_pids,
@@ -570,7 +569,8 @@ class Room:
                 "pid": p.pid, "name": p.name, "identity": p.identity,
                 "seat": p.seat, "buyin": p.total_buyin,
                 "buyout": p.total_buyout, "stack": p.stack,
-                "net": net, "online": p.pid in self.conns,
+                "net": net,
+                "online": (p.pid in self.conns or p.pid in self.bots),
                 "is_bot": p.pid in self.bots,
             })
         ledger.sort(key=lambda r: (-r["net"], (r["name"] or "").lower()))
@@ -632,13 +632,16 @@ class Room:
         }
 
     async def broadcast(self):
-        for pid, c in list(self.conns.items()):
-            try:
-                v = self._view(pid)
-                await c.ws.send_json(v)
-            except Exception as e:                     # noqa: BLE001
-                self.leave(c)
-        await LOBBY.broadcast_lobby()
+        # 并发广播(加入/行动/计时器)必须串行,否则旧快照可能晚于新快照到达,
+        # 客户端就会漏掉新加入的玩家或停留在旧状态。
+        async with self.broadcast_lock:
+            for pid, c in list(self.conns.items()):
+                try:
+                    v = self._view(pid)
+                    await c.ws.send_json(v)
+                except Exception as e:                 # noqa: BLE001
+                    self.leave(c)
+            await LOBBY.broadcast_lobby()
 
     async def send_error(self, pid: int, msg: str):
         c = self.conns.get(pid)
@@ -738,10 +741,13 @@ class Room:
         self.turn_task = asyncio.create_task(self._turn_loop())
 
     def _cancel_turn_timer(self):
-        if self.turn_task:
-            self.turn_task.cancel()
-            self.turn_task = None
+        # 计时器任务自己在超时后调用 after_action() -> _start_turn_timer() 时,
+        # 不能 cancel 当前任务,否则会在 broadcast 前被中断,客户端卡在 0 秒。
+        task = self.turn_task
+        self.turn_task = None
         self.turn_deadline = 0
+        if task is not None and task is not asyncio.current_task():
+            task.cancel()
 
     def _ensure_rit_timer(self):
         cfg = TIMING["rit"]
@@ -764,7 +770,7 @@ class Room:
         try:
             while True:
                 hand = self.hand
-                if hand is None or hand.state != "rit":
+                if self.closed or hand is None or hand.state != "rit":
                     return
                 if self.session == "paused":
                     if self.rit_deadline:
@@ -786,6 +792,8 @@ class Room:
         mode = str(TIMING["rit"].get("confirm_timeout_choice", "once")).lower()
         choice = mode == "twice"
         pending = [p for p in hand.active() if p.rit_choice is None]
+        offline_pending = [p.pid for p in pending
+                           if p.pid not in self.conns and p.pid not in self.bots]
         for p in pending:
             if self.hand is None or self.hand.state != "rit":
                 break
@@ -793,6 +801,8 @@ class Room:
                 self.hand.set_rit(p.pid, choice)
             except HandError:
                 pass
+        for pid in offline_pending:
+            self._mark_offline_away(pid)
         beta_event("rit_timeout", table=self.id, choice=choice,
                    pending=[p.pid for p in pending])
         # 当前协程就是倒计时任务时不能 cancel 自己,否则后续 await 会被中断
@@ -807,52 +817,105 @@ class Room:
 
     async def _turn_loop(self):
         try:
-            while self.hand and self.hand.state == "betting":
+            while self.hand and self.hand.state == "betting" and not self.closed:
                 if time.time() >= self.turn_deadline:
                     pid = self.hand.action_on
                     if pid is not None:
+                        offline_actor = (pid not in self.conns
+                                         and pid not in self.bots)
                         legal = self.hand.legal(pid)
-                        act = "check" if legal.get("check") else "fold"
+                        # 掉线玩家倒计时结束仍未重连:直接弃牌并标记 AWAY
+                        act = "fold" if offline_actor else (
+                            "check" if legal.get("check") else "fold")
                         try:
                             self.hand.act(pid, act)
                         except HandError:
                             pass
+                        if offline_actor:
+                            self._mark_offline_away(pid)
                         await self.after_action()
                     return
                 await asyncio.sleep(float(TIMING["turn"]["timeout_poll_ms"]) / 1000.0)
         except asyncio.CancelledError:
             pass
+        except Exception:                              # noqa: BLE001
+            log.exception("turn loop failed table=%s", self.id)
 
     def _cancel_auto(self):
         if self.auto_task:
             self.auto_task.cancel()
             self.auto_task = None
 
+    def _cancel_show_timer(self):
+        task = self.show_task
+        self.show_task = None
+        if task is not None and task is not asyncio.current_task():
+            task.cancel()
+
+    def _start_show_timer(self):
+        self._cancel_show_timer()
+        if self.closed or self.show_deadline <= 0:
+            return
+        self.show_task = asyncio.create_task(self._show_timeout_loop())
+
+    async def _show_timeout_loop(self):
+        """Show 窗口到点必须广播一次(即使当前不足 2 人无法开下一手),
+        否则客户端会一直停在 Show 阶段。"""
+        try:
+            while not self.closed and self.session != "paused":
+                left = self.show_deadline - time.time()
+                if left <= 0:
+                    break
+                await asyncio.sleep(min(left, 0.25))
+            if self.closed:
+                return
+            if self.session == "paused":
+                # 暂停期间不强行收 Show;恢复后再继续计时
+                return
+            self.show_deadline = 0.0
+            if self.show_task is asyncio.current_task():
+                self.show_task = None
+            await self.broadcast()
+            self._schedule_next()
+        except asyncio.CancelledError:
+            pass
+
     def _schedule_next(self):
-        self._cancel_auto()
-        if self.session != "running" or self.hand is not None:
+        if self.closed or self.session != "running" or self.hand is not None:
+            self._cancel_auto()
             return
         active = [p for p in self.table.players.values()
                   if p.seat is not None and p.stack > 0 and not p.sitting_out]
         if len(active) < 2:
+            self._cancel_auto()
             return
-        # 跑马逐张翻牌耗时较长,展示窗口按发牌时长整体延后
+        # 已有下一手计时(例如 Show 阶段玩家重连)时保留原计时,不重置/延长 Show 窗口
+        if self.auto_task and not self.auto_task.done():
+            return
         show_cfg = TIMING["show"]
-        self.auto_delay = max(float(show_cfg["min_next_hand_seconds"]),
-                              float(show_cfg["settle_seconds"]),
-                              float(self.settings.show_seconds),
-                              self.show_delay)
+        base = max(float(show_cfg["min_next_hand_seconds"]),
+                   float(show_cfg["settle_seconds"]),
+                   float(self.settings.show_seconds))
+        now = time.time()
+        if self.show_deadline > now:
+            delay = max(0.05, self.show_deadline - now)
+        else:
+            # 跑马逐张翻牌耗时较长,展示窗口按发牌时长整体延后
+            delay = max(base, float(self.show_delay))
+        self.auto_delay = delay
         self.auto_task = asyncio.create_task(self._auto_next())
 
     async def _auto_next(self):
         try:
             await asyncio.sleep(self.auto_delay)
-            if self.session == "running" and self.hand is None:
+            if not self.closed and self.session == "running" and self.hand is None:
                 # 间隔结束:Show 窗口同时结束,随后开下一手
                 self.show_deadline = 0.0
+                self._cancel_show_timer()
                 try:
                     self.start_hand()
                 except HandError:
+                    await self.broadcast()
                     return
                 await self._after_start()
         except asyncio.CancelledError:
@@ -870,6 +933,7 @@ class Room:
         if self.last_hole and left > 0:
             raise HandError(f"Show 还可进行 {int(left) + 1} 秒")
         self._cancel_rit_timer()
+        self._cancel_show_timer()
         self.last_result = None
         self.last_action = None
         self.action_seq = 0
@@ -1078,6 +1142,7 @@ class Room:
             if river_gap_ms > 0:
                 self.show_delay = river_gap_ms / 1000.0 + show_wait
         self.show_deadline = time.time() + (self.show_delay or show_wait)
+        self._start_show_timer()
         try:
             self.last_text_log = build_text_log(hist, names)
         except Exception:                      # noqa: BLE001
@@ -1161,10 +1226,15 @@ class Room:
         except Exception:                      # noqa: BLE001
             pass
         self.hand = None
-        # 已经离线的人类玩家不再进入下一手;重连时 join 会恢复(机器人始终在线)
+        # 已经离线的人类玩家不再进入下一手并标记 AWAY;重连时 join 会恢复(机器人始终在线)
         for pid, p in self.table.players.items():
             if pid not in self.conns and pid not in self.bots:
                 p.sitting_out = True
+                self.next_hand_pids.discard(pid)
+                if pid not in self.away:
+                    self.away.add(pid)
+                    self.disconnect_away.add(pid)
+                    beta_event("disconnect_away", table=self.id, pid=pid)
         # 离桌玩家在本手结算后自动卖码并移除
         for pid in list(self.pending_leave):
             self._remove_player(pid)
@@ -1179,7 +1249,8 @@ class Room:
                         self.table.buyin(pid, amt)
                     except HandError:
                         pass
-        self._schedule_next()
+        if not self.closed:
+            self._schedule_next()
 
     # ---------- 机器人 ----------
     async def _maybe_bot_turn(self):
@@ -1201,7 +1272,7 @@ class Room:
             while True:
                 await asyncio.sleep(float(TIMING["bot"]["watchdog_poll_seconds"]))
                 hand = self.hand
-                if (hand is None or hand.state != "betting"
+                if (self.closed or hand is None or hand.state != "betting"
                         or self.session != "running"):
                     continue
                 pid = hand.action_on
@@ -1354,6 +1425,11 @@ class Room:
                       if p.seat is not None and p.stack > 0 and not p.sitting_out]
             if len(active) < 2:
                 raise HandError("可行动玩家不足 2 人")
+            if self.show_deadline > time.time():
+                self._start_show_timer()
+                self._schedule_next()
+                await self.broadcast()
+                return
             self.start_hand()
             await self._after_start()
         else:
@@ -1388,37 +1464,59 @@ class Room:
         await self._after_start()
 
     async def end_game(self) -> dict:
+        self.closed = True
+        aborted_hand = None
         if self.hand is not None and self.hand.state in ("betting", "rit"):
-            raise HandError("请等待本手结束再结束游戏")
+            hand = self.hand
+            aborted_hand = hand.hand_id
+            # 对局中随时可终止:当前手牌作废,退还每人本手已投入筹码(盲注/下注)
+            for hp in hand.players.values():
+                sp = self.table.players.get(hp.pid)
+                if sp is not None:
+                    sp.stack = hp.stack + hp.committed
+            beta_event("hand_abort", table=self.id, hand_id=hand.hand_id,
+                       pot=hand.pot_total())
         self._cancel_auto()
         self._cancel_turn_timer()
         self._cancel_rit_timer()
+        self._cancel_show_timer()
+        if self.bot_task:
+            self.bot_task.cancel()
+            self.bot_task = None
+        self.bot_task_pid = None
+        if self.watchdog_task:
+            self.watchdog_task.cancel()
+            self.watchdog_task = None
         for pid in list(self.disconnect_tasks):
             self._cancel_disconnect(pid)
         self.disconnect_away.clear()
         self.next_hand_pids.clear()
+        self.away.clear()
+        self.pending_leave.clear()
         self.throw_credits.clear()
         self.last_credit_pid = None
         self.throw_events = []
+        self.hand = None
         rows = self.table.settlement(cash_out=True)
         settlement = [{"pid": pid, **row} for pid, row in rows.items()]
         beta_event("game_end", table=self.id, settlement=settlement,
                    settings=self._settings_dict(),
-                   hands=self.table.hand_seq)
+                   hands=self.table.hand_seq,
+                   aborted_hand=aborted_hand)
         conns = list(self.conns.values())
-        for c in conns:
-            try:
-                await c.ws.send_json({
-                    "t": "table_closed", "table": self.id,
-                    "settlement": settlement,
-                })
-            except Exception:                      # noqa: BLE001
-                pass
-            c.room = None
-            c.pid = None
-        self.conns.clear()
-        self.hand = None
         LOBBY.rooms.pop(self.id, None)
+        async with self.broadcast_lock:
+            for c in conns:
+                try:
+                    await c.ws.send_json({
+                        "t": "table_closed", "table": self.id,
+                        "settlement": settlement,
+                    })
+                except Exception:                  # noqa: BLE001
+                    pass
+                c.room = None
+                c.pid = None
+            self.conns.clear()
         for c in conns:
             await LOBBY.send_lobby(c)
         return {"t": "table_closed", "table": self.id,
@@ -1698,6 +1796,7 @@ class Lobby:
         self.rooms: dict[str, Room] = {}
         self.conns: dict[int, Conn] = {}
         self.seq = 0
+        self.broadcast_lock: asyncio.Lock | None = None
 
     async def connect(self, ws: WebSocket) -> Conn | None:
         cookie = ws.headers.get("cookie", "")
@@ -1761,9 +1860,12 @@ class Lobby:
             pass
 
     async def broadcast_lobby(self):
-        for conn in list(self.conns.values()):
-            if conn.room is None:
-                await self.send_lobby(conn)
+        if self.broadcast_lock is None:
+            self.broadcast_lock = asyncio.Lock()
+        async with self.broadcast_lock:
+            for conn in list(self.conns.values()):
+                if conn.room is None:
+                    await self.send_lobby(conn)
 
     async def handle(self, conn: Conn, msg: dict):
         kind = msg.get("t")

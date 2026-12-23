@@ -1,6 +1,6 @@
 /* 旧版座位/下注/状态 — 自 style.css 第 222-307 行拆出,保持原有级联顺序 */
 /* 座位(固定 1..10 号,空座占位) */
-.seats { position: absolute; inset: 0; pointer-events: none; }
+.seats { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
 .seat {
   position: absolute; transform: translate(-50%, -50%) scale(var(--ui, 1));
   width: 70px; pointer-events: auto; text-align: center;

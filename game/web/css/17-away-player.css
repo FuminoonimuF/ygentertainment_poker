@@ -5,12 +5,14 @@
 .table-left-actions .tbtn { padding: 5px 6px; font-size: 11px; }
 .table-left-actions .tbtn.active { border-color: var(--gold); color: var(--gold); }
 .seat.away .pbox, .seat.away .av { opacity: .5; }
-.away-badge {
-  position: absolute; left: 50%; top: -9px; transform: translateX(-50%);
-  z-index: 6; font-size: 9px; font-weight: 800; border-radius: 999px;
+.away-badge,
+.offline-badge {
+  position: absolute; left: 50%; top: calc(100% + 4px); transform: translateX(-50%);
+  z-index: 25; font-size: 9px; font-weight: 800; border-radius: 999px;
   padding: 1px 6px; background: #6b7280; color: #fff;
-  box-shadow: 0 0 8px rgba(0,0,0,.4);
+  box-shadow: 0 0 8px rgba(0,0,0,.4); white-space: nowrap;
 }
+.offline-badge { background: #374151; color: #d1d5db; border: 1px solid rgba(255,255,255,.12); }
 .seat .av { cursor: pointer; }
 .act.pre {
   outline: 2px solid var(--gold);

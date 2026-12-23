@@ -251,9 +251,14 @@
     min-width: 15px; height: 15px; line-height: 13px; font-size: 8.5px;
     left: -5px; top: -5px;
   }
+  #seats .seat .badge { top: -12px; font-size: 8.5px; padding: 1px 6px; }
   #seats .seat .status-badge,
-  #seats .seat .badge,
-  #seats .seat .away-badge { top: -12px; font-size: 8.5px; padding: 1px 6px; }
+  #seats .seat .away-badge,
+  #seats .seat .offline-badge { top: calc(100% + 4px); font-size: 8.5px; padding: 1px 6px; }
+  /* 顶部居中座位的底牌在铭牌下方,标识继续下移避免被牌面遮挡 */
+  #seats .seat.topmost .status-badge,
+  #seats .seat.topmost .away-badge,
+  #seats .seat.topmost .offline-badge { top: calc(100% + var(--pn-m-mini-h) + 6px); }
   #seats .seat .chip-pending { top: calc(100% + 3px); font-size: 8.5px; padding: 2px 6px; }
   #seats .seat.has-pending:not(.upper) .hole-wrap { margin-top: 0; margin-bottom: 20px; }
   #seats .seat .turn-timer span { font-size: 9px; }

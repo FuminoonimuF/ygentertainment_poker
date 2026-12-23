@@ -332,7 +332,8 @@ try{var t=localStorage.getItem("ygepn_ui_theme");if(t==="kanban")t="kanban-light
 <div class="dlg-mask" id="adminMask" hidden>
   <div class="dlg">
     <h2>设置</h2>
-    <div class="cfg-sec">
+    <!-- 周榜入口暂时屏蔽;恢复时去掉 hidden 即可 -->
+    <div class="cfg-sec" id="weeklyEntrySec" hidden>
       <h3>排行榜</h3>
       <button type="button" class="btn outlined block" id="openWeeklyBtn">查看周榜</button>
     </div>
@@ -458,7 +459,7 @@ try{var t=localStorage.getItem("ygepn_ui_theme");if(t==="kanban")t="kanban-light
 <div class="dlg-mask" id="endMask" hidden>
   <div class="dlg dlg-sm">
     <h2>结束游戏?</h2>
-    <p class="dlg-sub">结束后所有玩家剩余筹码自动卖出,记录本场净盈亏,牌桌关闭,所有人回到主页。</p>
+    <p class="dlg-sub">结束后所有玩家剩余筹码自动卖出,记录本场净盈亏,牌桌关闭,所有人回到主页。对局中结束会取消当前手牌并退还本手已下筹码。</p>
     <div class="dlg-row">
       <button class="btn text" id="endCancel">取消</button>
       <button class="btn danger" id="endConfirm">确认结束</button>

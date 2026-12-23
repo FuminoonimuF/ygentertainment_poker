@@ -160,11 +160,15 @@ function renderSeats(st) {
       ? `<div class="hole-wrap">${hole}${typesHtml}</div>` : "";
     const shownStack = stackOf(s);
     const needsRebuy = !revealing && shownStack <= 0 && !s.in_hand;
-    const statusBadge = needsRebuy
-      ? '<span class="status-badge rebuy-badge">待补码</span>'
-      : (s.next_hand
-        ? '<span class="status-badge next-hand-badge">下一手加入</span>'
-        : (s.away ? '<span class="away-badge">AWAY</span>' : ""));
+    const statusBadge = s.away
+      ? '<span class="away-badge">AWAY</span>'
+      : (!s.online
+        ? '<span class="offline-badge">OFFLINE</span>'
+        : (needsRebuy
+          ? '<span class="status-badge rebuy-badge">待补码</span>'
+          : (s.next_hand
+            ? '<span class="status-badge next-hand-badge">下一手加入</span>'
+            : "")));
     let pendHtml = "";
     if (pend && (pend.buyin || pend.buyout)) {
       const rows = [];
