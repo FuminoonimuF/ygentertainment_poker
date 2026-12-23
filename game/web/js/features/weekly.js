@@ -56,6 +56,7 @@ function render(d) {
   const list = $("#weeklyList");
   const label = $("#weeklyWeek");
   if (label) label.textContent = d.week || "";
+  renderTitles(d);
   const rows = d.rows || [];
   if (!rows.length) {
     list.innerHTML = `<p class="weekly-empty">${tt("这周还没有战绩,先打几手吧")}</p>`;
@@ -72,15 +73,34 @@ function render(d) {
     const net = Number(r.net) || 0;
     const cls = net > 0 ? "up" : net < 0 ? "down" : "";
     const medal = r.rank <= 3 ? ` m${r.rank}` : "";
+    const badges = (r.titles || [])
+      .map((t) => `<span class="wk-badge">${escapeHtml(t)}</span>`).join("");
     return `<div class="weekly-row${medal}">
       <span class="wk-rank">${r.rank}</span>
-      <span class="wk-name">${escapeHtml(r.name)}</span>
+      <span class="wk-name"><b class="wk-nick">${escapeHtml(r.name)}</b>${badges}</span>
       <span class="wk-num">${r.hands}</span>
       <span class="wk-num">${r.wins}</span>
       <span class="wk-net ${cls}">${fmtNet(net)}</span>
     </div>`;
   }).join("");
   list.innerHTML = head + body;
+}
+
+/* 称号:本周看上周结算结果,上周则把称号挂到对应行上 */
+function renderTitles(d) {
+  const box = $("#weeklyTitles");
+  if (!box) return;
+  const list = d.titles || [];
+  if (!list.length) {
+    box.hidden = true;
+    box.innerHTML = "";
+    return;
+  }
+  box.hidden = false;
+  const head = d.current ? tt("上周称号") : tt("本周称号");
+  box.innerHTML = `<span class="weekly-titles-label">${head}</span>` +
+    list.map((t) => `<span class="wk-chip" title="${escapeHtml(t.detail)}">` +
+      `${escapeHtml(t.name)} · ${escapeHtml(t.title)}</span>`).join("");
 }
 
 function escapeHtml(s) {

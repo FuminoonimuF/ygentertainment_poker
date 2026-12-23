@@ -76,5 +76,81 @@ class WeeklyTest(unittest.TestCase):
         self.assertEqual(shifted, "2025-W52")
 
 
+class WeeklyTitlesTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="weekly-t-")
+        weekly.DB_PATH = os.path.join(self.tmp, "w.db")
+        weekly.ensure_db()
+        now = dt.datetime.now()
+        self.last_week = weekly.shift_week(weekly.week_key(now), -1)
+        y, w = self.last_week.split("-W")
+        base = dt.datetime.combine(
+            dt.date.fromisocalendar(int(y), int(w), 1), dt.time(20, 0))
+        self.at = base
+        self._seed()
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _seed(self):
+        """上周:三个玩家各有所长。"""
+        for i in range(10):
+            weekly.record_hand(f"t-{i}", "T", [
+                {"pid": 1, "name": "Mia", "net": 500, "win": True,
+                 "river_win": i < 3, "allin": i < 2, "streak": 4 if i >= 3 else i + 1},
+                {"pid": 2, "name": "Leo", "net": -400, "win": False,
+                 "river_loss": i < 3, "allin": i < 5, "streak": 1},
+                {"pid": 3, "name": "Zoe", "net": -100, "win": False,
+                 "river_win": i < 1, "streak": 2},
+            ], pot=1000, when=self.at)
+        for i in range(10):
+            weekly.record_hand(f"z-{i}", "T", [
+                {"pid": 3, "name": "Zoe", "net": 50, "win": True, "streak": 2},
+            ], pot=200, when=self.at)
+
+    def _titles(self):
+        return {t["title"]: t["name"] for t in weekly.titles_for(self.last_week)}
+
+    def test_title_winners(self):
+        t = self._titles()
+        self.assertEqual(t["赌神"], "Mia")       # +5000
+        self.assertEqual(t["河神"], "Mia")       # 3 次河杀
+        self.assertEqual(t["卷王"], "Zoe")       # 20 手
+        self.assertEqual(t["梭哈狂魔"], "Leo")   # 5 次全下
+        self.assertEqual(t["大冤种"], "Leo")     # 3 次被河杀
+        self.assertEqual(t["散财童子"], "Leo")   # 亏损第一
+        self.assertEqual(t["锦鲤"], "Mia")       # 最长连胜 4
+
+    def test_titles_idempotent(self):
+        first = weekly.titles_for(self.last_week)
+        second = weekly.titles_for(self.last_week)
+        self.assertEqual(first, second)
+        self.assertEqual(len(first), 7)
+
+    def test_leaderboard_attaches_titles(self):
+        data = weekly.leaderboard(self.last_week)
+        self.assertFalse(data["current"])
+        mia = next(r for r in data["rows"] if r["name"] == "Mia")
+        self.assertIn("赌神", mia.get("titles", []))
+        cur = weekly.leaderboard("cur")
+        self.assertTrue(cur["current"])
+        self.assertEqual({t["title"] for t in cur["titles"]},
+                         {t["title"] for t in weekly.titles_for(self.last_week)})
+        self.assertFalse(any("titles" in r for r in cur["rows"]))
+
+    def test_no_title_without_positive_value(self):
+        weekly.DB_PATH = os.path.join(self.tmp, "neg.db")
+        weekly.ensure_db()
+        when = self.at - dt.timedelta(days=7)
+        weekly.record_hand("n-1", "T", [
+            {"pid": 9, "name": "Solo", "net": -100, "win": False},
+        ], pot=100, when=when)
+        week = weekly.week_key(when)
+        titles = {t["title"] for t in weekly.titles_for(week)}
+        self.assertNotIn("赌神", titles)
+        self.assertIn("散财童子", titles)
+
+
 if __name__ == "__main__":
     unittest.main()

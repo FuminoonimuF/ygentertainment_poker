@@ -1096,6 +1096,7 @@ class Room:
             self.event_queue.append(bb)
         # ---- 周榜:本手盈亏入库(异步、失败不影响牌局)
         try:
+            comeback = entertainment.river_comeback(hand, winner_pids)
             rows = []
             for p in hand.players.values():
                 rows.append({
@@ -1103,6 +1104,10 @@ class Room:
                     "name": names_map.get(p.pid, str(p.pid)),
                     "net": int(p.stack - p.stack_before),
                     "win": awards.get(p.pid, 0) > 0,
+                    "river_win": bool(comeback and comeback["winner"] == p.pid),
+                    "river_loss": bool(comeback and comeback["loser"] == p.pid),
+                    "allin": bool(getattr(p, "all_in", False)),
+                    "streak": int(self.win_streak.get(p.pid, 0)),
                 })
             await asyncio.to_thread(
                 weekly.record_hand, hist["hand_id"], self.id, rows,

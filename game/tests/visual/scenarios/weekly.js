@@ -16,6 +16,8 @@ export default {
     step("first is Mia", /Mia/.test(first) && /9/.test(first));
     const netCls = await rows.nth(0).locator(".wk-net").getAttribute("class");
     step("net colored up", /up/.test(netCls || ""));
+    step("titles chips", await page.locator("#weeklyTitles .wk-chip").count() === 7);
+    step("title text", /赌神/.test(await page.locator("#weeklyTitles").innerText()));
     step("down colored",
       /down/.test(await rows.nth(2).locator(".wk-net").getAttribute("class") || ""));
     await page.waitForTimeout(350);   // 等弹窗完成首帧绘制再截图
@@ -28,6 +30,8 @@ export default {
     });
     const week = await page.locator("#weeklyWeek").textContent();
     step("last week switch", /2026-W51/.test(week || ""));
+    step("row badge",
+      /卷王/.test(await page.locator("#weeklyList .wk-badge").first().innerText()));
     await page.waitForTimeout(250);
     await shot("02-weekly-last");
 
