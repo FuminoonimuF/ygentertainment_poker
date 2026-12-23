@@ -150,8 +150,9 @@ function renderSeats(st) {
         `<div class="pbox">` +
         `<div class="av">${av}</div>` +
         `<div class="info"><div class="nm" title="${escapeHtml(s.name)}">` +
-        `${escapeHtml(s.name)}${titleHtml(s)}</div>` +
+        `${escapeHtml(s.name)}</div>` +
         `<div class="st">${fmtChips(shownStack)}</div></div>` +
+        titleHtml(s) +
         `</div>` +
         pendHtml +
         holeHtml;
