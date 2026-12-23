@@ -9,6 +9,7 @@ window.PN_CHANGELOG_MD = `
 
 ## 2026-12-23
 
+- 安卓 1.9.9:域名备案期间服务地址切回 IP 模式 http://101.34.67.45:8787;保留 PokerNow 与「自研牌桌」双入口
 - 安卓 1.9.8:服务地址切换至 https://ygentertainment.top;恢复 PokerNow 默认开局页与「新游戏 / 加入游戏」入口;菜单新增「自研牌桌」入口,可与 PokerNow 并行使用
 
 ## 2026-12-15

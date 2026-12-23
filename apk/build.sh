@@ -19,12 +19,12 @@ BUILD="$ROOT/build"
 DIST="$ROOT/dist"
 KS="$ROOT/keystore/pokernow.keystore"
 KS_PASS="${KS_PASS:-pokernow123}"
-VER_NAME="${VER_NAME:-1.9.8}"
-VER_CODE="${VER_CODE:-37}"
+VER_NAME="${VER_NAME:-1.9.9}"
+VER_CODE="${VER_CODE:-38}"
 VER_NOTES="${VER_NOTES:-}"
 LOCAL="${LOCAL:-0}"        # 1 = 只出本地产物,不发布
 # 客户端自动升级拉取点;SERVER_HOST 仅用于清单里的绝对地址提示
-SERVER_HOST="${SERVER_HOST:-ygentertainment.top}"
+SERVER_HOST="${SERVER_HOST:-101.34.67.45:8787}"
 # 只保留真机 ABI(x86 系仅模拟器用,裁掉减小体积)
 ABIS="${ABIS:-arm64-v8a armeabi-v7a}"
 
@@ -137,7 +137,7 @@ else
   URL_FIELD="/api/app/download"
   if [ -n "${BIN_BASE:-}" ]; then URL_FIELD="${BIN_BASE%/}/YGEPN.apk"; fi
   cat > "$DIST/version.json" <<JSON
-{"version_code": $VER_CODE, "version_name": "$VER_NAME", "file": "YGEPN.apk", "sha256": "$SHA", "size": $SIZE, "url": "$URL_FIELD", "server": "https://$SERVER_HOST", "notes": "$VER_NOTES"}
+{"version_code": $VER_CODE, "version_name": "$VER_NAME", "file": "YGEPN.apk", "sha256": "$SHA", "size": $SIZE, "url": "$URL_FIELD", "server": "http://$SERVER_HOST", "notes": "$VER_NOTES"}
 JSON
   echo "    已发布:dist/YGEPN.apk + version.json(versionCode=$VER_CODE sha256=${SHA:0:12}…)"
 fi

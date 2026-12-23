@@ -20,7 +20,7 @@
     <string name="set_update">检查更新</string>
     <string name="set_changelog">更新日志</string>
     <string name="changelog_title">更新日志</string>
-    <string name="changelog_text">v1.9.8:服务地址切换至 https://ygentertainment.top;恢复 PokerNow 开局与加入游戏入口;菜单新增「自研牌桌」入口。\nv1.7.1:修复创建游戏后麦按钮不亮(SPA 路由监听);语音房花名册(登录名+圆形头像+说话中标记),uid 改用登录名;检查更新移入设置并新增更新日志;首屏文案改为 YGEntertainment PokerNow / 绿色竞技。\nv1.7.0:启动首屏动画;登录页(看板账号+记住用户);设置页(修改密码/登出);start-game 昵称代填。\nv1.6.3:游戏保活(拦截自重定向、回前台自愈、游戏页持久化)。\nv1.6.2:修复入房无声(扬声器路由);麦按钮声波;语音房详情面板;麦按钮可拖动。\nv1.6.1:修复 Agora 110(服务端签 Token007)。\nv1.6.0:集成 Agora 桌内语音。\nv1.5.0:悬浮菜单按钮可拖动。\nv1.4.0:看板页「返回游戏」按钮。\nv1.3.0:自动升级;菜单「加入游戏」;看板 http 修复。\nv1.2.0:顶部进度条;菜单「新游戏」;看板地址更正。\nv1.1.0:更名 YGEPN;悬浮菜单;全屏;剪贴板检测。\nv1.0.0:初版 WebView 壳。</string>
+    <string name="changelog_text">v1.9.9:域名备案期间服务地址切回 IP 模式 http://101.34.67.45:8787;保留 PokerNow 与自研牌桌双入口。\nv1.9.8:服务地址切换至 https://ygentertainment.top;恢复 PokerNow 开局与加入游戏入口;菜单新增「自研牌桌」入口。\nv1.7.1:修复创建游戏后麦按钮不亮(SPA 路由监听);语音房花名册(登录名+圆形头像+说话中标记),uid 改用登录名;检查更新移入设置并新增更新日志;首屏文案改为 YGEntertainment PokerNow / 绿色竞技。\nv1.7.0:启动首屏动画;登录页(看板账号+记住用户);设置页(修改密码/登出);start-game 昵称代填。\nv1.6.3:游戏保活(拦截自重定向、回前台自愈、游戏页持久化)。\nv1.6.2:修复入房无声(扬声器路由);麦按钮声波;语音房详情面板;麦按钮可拖动。\nv1.6.1:修复 Agora 110(服务端签 Token007)。\nv1.6.0:集成 Agora 桌内语音。\nv1.5.0:悬浮菜单按钮可拖动。\nv1.4.0:看板页「返回游戏」按钮。\nv1.3.0:自动升级;菜单「加入游戏」;看板 http 修复。\nv1.2.0:顶部进度条;菜单「新游戏」;看板地址更正。\nv1.1.0:更名 YGEPN;悬浮菜单;全屏;剪贴板检测。\nv1.0.0:初版 WebView 壳。</string>
     <string name="splash_title">YGEntertainment PokerNow</string>
     <string name="splash_sub">绿色竞技</string>
     <string name="login_sub">使用看板账号登录(与网页看板同一套账号)</string>

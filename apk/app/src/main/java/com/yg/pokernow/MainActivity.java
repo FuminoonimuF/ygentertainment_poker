@@ -51,8 +51,8 @@ import java.util.regex.Pattern;
 public class MainActivity extends Activity {
 
     public static final String HOME = "https://www.pokernow.com/start-game";
-    /** 自建服务器(看板 + 自研牌桌 + 自动升级发布点) */
-    public static final String SERVER = "https://ygentertainment.top";
+    /** 自建服务器(IP 模式,域名备案期间临时使用) */
+    public static final String SERVER = "http://101.34.67.45:8787";
     public static final String DASHBOARD_URL = SERVER + "/ui/";
     /** 自研德州牌桌:独立实时服务 */
     public static final String TABLE_URL = SERVER + "/game/";

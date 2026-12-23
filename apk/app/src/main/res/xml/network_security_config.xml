@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 自建服务(看板/自研牌桌/升级)与 pokernow.com 均走 HTTPS,默认禁止明文 http。 -->
+<!-- 域名备案期间切回 IP 模式:仅对自建服务器 IP 放行明文 http;
+     pokernow.com 仍走 https 不受影响。 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">101.34.67.45</domain>
+    </domain-config>
 </network-security-config>

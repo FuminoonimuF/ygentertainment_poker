@@ -15,7 +15,7 @@ VER="${2:?缺少版本名}"
 CODE="${3:?缺少 versionCode}"
 TAG="${4:-}"
 GITEE_REPO="${GITEE_REPO:-fumino/ygentertainment_pokernow}"
-SERVER_HOST="${SERVER_HOST:-ygentertainment.top}"
+SERVER_HOST="${SERVER_HOST:-101.34.67.45:8787}"
 NOTES="${NOTES:-}"
 
 [ -f "$APK" ] || { echo "文件不存在: $APK" >&2; exit 1; }
@@ -28,7 +28,7 @@ else
   URL="/api/app/download"
 fi
 cat > "$ROOT/dist/version.json" <<JSON
-{"version_code": $CODE, "version_name": "$VER", "file": "YGEPN.apk", "sha256": "$SHA", "size": $SIZE, "url": "$URL", "server": "https://$SERVER_HOST", "notes": "$NOTES"}
+{"version_code": $CODE, "version_name": "$VER", "file": "YGEPN.apk", "sha256": "$SHA", "size": $SIZE, "url": "$URL", "server": "http://$SERVER_HOST", "notes": "$NOTES"}
 JSON
 echo "已切换发布清单:"
 python3 -m json.tool "$ROOT/dist/version.json"
