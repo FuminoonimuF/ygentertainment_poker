@@ -34,7 +34,7 @@ export default {
         (i === 0 ? { ...s, titles: ["赌神", "河神"] } : s)),
     }));
     await page.waitForTimeout(250);
-    step("seat title badge", await page.locator(".seat-title svg").count() >= 1);
+    step("seat title badge", await page.locator(".seat-title").count() >= 1);
     step("no plus-one text", !/\+1/.test(await page.locator(".seat-title").innerText()));
     step("down colored",
       /down/.test(await rows.nth(2).locator(".wk-net").getAttribute("class") || ""));

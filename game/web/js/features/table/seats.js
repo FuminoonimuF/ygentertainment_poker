@@ -18,23 +18,12 @@ let showClock = { key: "", until: 0 };
 export function getShowChoices() { return showChoices; }
 export function showClockState() { return showClock; }
 
-/* 每个称号一个专属图标;牌桌上只挂图标,数量只在周榜里体现 */
-const TITLE_ICONS = {
-  "赌神": '<path d="M4 18h16l2-10-5 3-5-6-5 6-5-3z"/>',
-  "河神": '<path d="M3 8c3 0 3 3 6 3s3-3 6-3 3 3 6 3" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M3 15c3 0 3 3 6 3s3-3 6-3 3 3 6 3" fill="none" stroke="currentColor" stroke-width="2.2"/>',
-  "卷王": '<path d="M6 3h8l4 4v14H6z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14 3v4h4" fill="none" stroke="currentColor" stroke-width="2"/>',
-  "梭哈狂魔": '<path d="M12 2c3 4 7 6 7 10a4 4 0 01-7 2c0 2-1 4-3 6h6v2H9v-2c2-2 3-4 3-6a4 4 0 01-7-2c0-4 4-6 7-10z"/>',
-  "大冤种": '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="1.2"/><circle cx="15" cy="10" r="1.2"/><path d="M8 16c3-2 5-2 8 0" fill="none" stroke="currentColor" stroke-width="2"/>',
-  "散财童子": '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 8l3 4 3-4M12 12v5M9 15h6" fill="none" stroke="currentColor" stroke-width="1.8"/>',
-  "锦鲤": '<path d="M3 12c4-5 10-5 13 0-3 5-9 5-13 0z"/><path d="M16 12l5-3.5v7z"/><circle cx="7" cy="11" r="1" fill="#fff"/>',
-};
-
+/* 名牌上挂称号文字;多个称号并排显示,过长自动换行 */
 function titleHtml(s) {
   const list = s.titles || [];
   if (!list.length) return "";
-  const icons = list.slice(0, 3).map((t) =>
-    `<svg viewBox="0 0 24 24" aria-hidden="true">${TITLE_ICONS[t] || ""}</svg>`).join("");
-  return `<i class="seat-title" title="${escapeHtml(list.join(" · "))}">${icons}</i>`;
+  return `<i class="seat-title" title="${escapeHtml(list.join(" · "))}">` +
+    `${escapeHtml(list.join(" "))}</i>`;
 }
 
 function renderSeats(st) {
