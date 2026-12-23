@@ -5,7 +5,7 @@
 - 牌桌:固定 1..10 号座位(顺时针,1 号位于 Dealer 位),按前一日盈亏自动排座
 - 仅房主:开始/结束/暂停游戏、买入上限、盲注、跑马模式(发一次/发两次/询问)、排座
 - 服务端权威:发牌/结算/边池/跑马;客户端只拿自己的底牌与合法动作
-- Beta 数据:所有牌桌事件与手牌写入 game/data/beta/(清理见 tools/beta_cleanup.py)
+- 数据:内测写入 game/data/beta(GAME_DATA_MODE=beta,默认);正式设置 GAME_DATA_MODE=live 写入 game/data/live
 
 启动:
     python3 -m uvicorn game.server:app --host 0.0.0.0 --port 8001
@@ -39,12 +39,13 @@ from game.engine.table import Table, TableSettings
 from game.interactions import THROW_COOLDOWN_SECONDS, ThrowError, ThrowTracker
 from game.textlog import build_text_log, fmt_card
 from game.timing_config import TIMING, TIMING_FILE
+from game.data_paths import DATA_DIR, IS_BETA
 
 log = logging.getLogger("ygepn.game")
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.path.join(ROOT, "web")
-BETA_DIR = os.path.join(ROOT, "data", "beta")
+BETA_DIR = DATA_DIR
 FLASK = "http://127.0.0.1:8787"
 BETA_VERSION = "2.0_Beta1.0"
 TURN_SECONDS = int(TIMING["turn"]["default_turn_seconds"])
@@ -56,7 +57,9 @@ os.makedirs(BETA_DIR, exist_ok=True)
 
 
 def _init_beta_marker():
-    """Beta 数据起点标记:测试结束后按该目录整体清理。"""
+    """Beta 数据起点标记:测试结束后按该目录整体清理。正式 live 模式不写标记。"""
+    if not IS_BETA:
+        return
     path = os.path.join(BETA_DIR, "BETA_START.json")
     if os.path.exists(path):
         return
@@ -77,8 +80,9 @@ def _jsonl(name: str, rec: dict) -> None:
     day = time.strftime("%Y%m%d")
     path = os.path.join(BETA_DIR, f"{name}-{day}.jsonl")
     rec.setdefault("at", time.strftime("%Y-%m-%dT%H:%M:%S"))
-    rec.setdefault("beta", True)
-    rec.setdefault("beta_version", BETA_VERSION)
+    if IS_BETA:
+        rec.setdefault("beta", True)
+        rec.setdefault("beta_version", BETA_VERSION)
     with open(path, "a", encoding="utf-8") as f:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 

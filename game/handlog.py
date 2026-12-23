@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Beta 手牌日志查询:供回放页/历史列表使用。
 
-日志由 game/server.py 追加写入 game/data/beta/hands-YYYYMMDD.jsonl,
+日志由 game/server.py 追加写入 GAME_DATA_MODE 对应目录(data/beta 或 data/live),
 一行一手,包含完整动作、公共牌、底池与结算。
 """
 from __future__ import annotations
@@ -11,8 +11,10 @@ import glob
 import json
 import os
 
+from game.data_paths import DATA_DIR
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
-BETA_DIR = os.path.join(ROOT, "data", "beta")
+BETA_DIR = DATA_DIR
 
 
 def _iter_records():

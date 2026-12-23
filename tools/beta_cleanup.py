@@ -97,6 +97,8 @@ def main() -> int:
             shutil.rmtree(path)
             print("已删除:", os.path.relpath(path, ROOT))
     print("Beta 测试数据已清理。")
+    print("正式上线请先用 GAME_DATA_MODE=live 同时重启 8001 与 8787;")
+    print("之后新数据写入 game/data/live,本脚本不会删除 live 数据。")
     return 0
 
 

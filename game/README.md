@@ -351,3 +351,14 @@ pnpm preview:rocket    # 只录火箭
 - 代码:game/entertainment.py、game/web/js/features/entertainment.js、
   game/web/css/33-entertainment.css;说明见 docs/entertainment-pack.md。
 - **未做**:每周 MVP 榜单(需要持久化周统计与本周是否看过,暂缓)。
+
+## 内测数据与正式数据隔离
+
+- 默认 `GAME_DATA_MODE=beta`:事件/手牌/Show 写入 `game/data/beta/`，
+  `python3 tools/beta_cleanup.py --yes` 只删除该目录与旧 `game/data/rooms/`，
+  不触碰正式 `poker_ledger.db`、`ledger/`、`reports/`。
+- 正式上线时：先执行清理，再用 `GAME_DATA_MODE=live` **同时重启 8001 与 8787**。
+  此后数据写入 `game/data/live/`，清理脚本不会删除 live 数据。
+- 两个服务必须使用相同的 `GAME_DATA_MODE`（或相同的 `GAME_DATA_DIR`），
+  这样历史/回放读取与牌桌写入才一致。
+- 当前已部署的 1.9.8 内测数据仍保留在 `beta`，后续正式上线时统一清除。
