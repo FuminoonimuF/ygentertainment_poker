@@ -16,6 +16,8 @@ const SFX_VOL = {
   "throw-whoosh": 0.45, "rocket-launch": 0.8, streak: 0.6, badbeat: 0.7,
 };
 let lastSfx = { name: "", t: 0 };
+// 音频也加版本号,避免 WebView 缓存住旧音效
+const SFX_VER = "20261224";
 let ready = false;
 let master = 1;
 
@@ -36,7 +38,8 @@ export function playSfxNow(name, delay, vol) {
     if (name === lastSfx.name && now - lastSfx.t < 80) return;
     lastSfx = { name, t: now };
     try {
-      const a = new Audio("sfx/" + (SFX_FILES[name] || SFX_FILES.deal));
+      const a = new Audio("sfx/" + (SFX_FILES[name] || SFX_FILES.deal)
+        + "?v=" + SFX_VER);
       const base = vol || SFX_VOL[name] || 0.5;
       a.volume = Math.min(1, Math.max(0, base * master));
       const p = a.play();
