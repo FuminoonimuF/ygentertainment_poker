@@ -6,12 +6,13 @@
 <title>YGEPN 牌桌</title>
 <script>
 try{
-var s=localStorage.getItem("ygepn_theme"),t="";
-if(s==="light"||s==="dark")t=s;
-else{var p=localStorage.getItem("pn_theme");if(p==="light"||p==="dark")t=p;}
-if(!t){var o=localStorage.getItem("ygepn_ui_theme");if(o)t=(o==="kanban-light")?"light":"dark";}
-if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";
-document.documentElement.dataset.uiTheme=t==="light"?"kanban-light":"kanban-dark";
+var ok=["dark","discord","telegram","x","pornhub"],t="";
+var s=localStorage.getItem("ygepn_theme");
+if(ok.indexOf(s)>=0)t=s;
+if(!t){var p=localStorage.getItem("pn_theme");if(ok.indexOf(p)>=0)t=p;else if(p==="dark")t="dark";}
+if(!t){var o=localStorage.getItem("ygepn_ui_theme");if(ok.indexOf(o)>=0)t=o;else if(o==="kanban-dark")t="dark";}
+if(!t)t="dark";
+document.documentElement.dataset.uiTheme=t==="dark"?"kanban-dark":t;
 }catch(e){}
 </script>
 <link rel="stylesheet" href="style.css?v=2.0_Beta1.0">
@@ -30,8 +31,11 @@ document.documentElement.dataset.uiTheme=t==="light"?"kanban-light":"kanban-dark
       <option value="ja">日</option>
     </select>
     <select id="lobbyTheme" class="lang-mini theme-mini" aria-label="界面风格" title="界面风格">
-      <option value="light">浅色</option>
       <option value="dark">深色</option>
+      <option value="discord">Discord</option>
+      <option value="telegram">Telegram</option>
+      <option value="x">X</option>
+      <option value="pornhub">Pornhub</option>
     </select>
     <div id="lobbyUser" class="lobby-user"></div>
     <button class="tbtn" id="refreshBtn" hidden>刷新</button>
@@ -355,8 +359,11 @@ document.documentElement.dataset.uiTheme=t==="light"?"kanban-light":"kanban-dark
     <div class="cfg-sec">
       <h3>界面风格</h3>
       <select id="uiThemeSelect" class="field" aria-label="界面风格">
-        <option value="light">浅色</option>
         <option value="dark">深色</option>
+        <option value="discord">Discord</option>
+        <option value="telegram">Telegram</option>
+        <option value="x">X</option>
+        <option value="pornhub">Pornhub</option>
       </select>
     </div>
     <div class="cfg-sec">
@@ -366,8 +373,20 @@ document.documentElement.dataset.uiTheme=t==="light"?"kanban-light":"kanban-dark
         <input type="checkbox" id="fxDeal" checked aria-label="发牌特效">
       </label>
       <label class="fx-toggle">
-        <span>底池特效<small>收池动画、底池突破庆祝</small></span>
+        <span>底池特效<small>收池动画、大底池特效</small></span>
         <input type="checkbox" id="fxPot" checked aria-label="底池特效">
+      </label>
+      <label class="fld fx-pot-style"><span>大底池特效</span>
+        <select id="fxPotStyle" class="field">
+          <option value="rocket">火箭升空</option>
+          <option value="volcano">火山爆发</option>
+          <option value="earthquake">地震</option>
+          <option value="tsunami">海啸</option>
+          <option value="blackhole">黑洞</option>
+        </select>
+      </label>
+      <label class="fld fx-volume"><span>音效音量 <b id="fxVolVal">80%</b></span>
+        <input type="range" id="fxVolume" min="0" max="100" step="5" value="80">
       </label>
       <label class="fx-toggle">
         <span>连胜特效<small>连胜火焰与光环动画</small></span>

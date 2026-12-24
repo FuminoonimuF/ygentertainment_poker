@@ -52,20 +52,38 @@ export function removeClothPrefs(name) {
   try { localStorage.removeItem(keyFor("cloth", name)); } catch (e) { /* ignore */ }
 }
 
+export const POT_FX_STYLES = ["rocket", "volcano", "earthquake", "tsunami", "blackhole"];
+
 export function loadFxPrefs(name) {
-  const prefs = { deal: true, pot: true, streak: true };
+  const prefs = { deal: true, pot: true, streak: true, potStyle: "rocket", volume: 80 };
   if (!name) return prefs;
   try {
     for (const k of ["deal", "pot", "streak"]) {
       if (localStorage.getItem(keyFor("fx_" + k, name)) === "0") prefs[k] = false;
     }
+    const ps = localStorage.getItem(keyFor("fx_pot_style", name));
+    if (POT_FX_STYLES.includes(ps)) prefs.potStyle = ps;
+    const raw = localStorage.getItem(keyFor("fx_volume", name));
+    if (raw !== null && raw !== "") {
+      const v = Number(raw);
+      if (Number.isFinite(v)) prefs.volume = Math.max(0, Math.min(100, Math.round(v)));
+    }
   } catch (e) { /* ignore */ }
   return prefs;
 }
 
-export function saveFxPref(name, kind, on) {
+export function saveFxPref(name, kind, value) {
   if (!name) return;
   try {
-    localStorage.setItem(keyFor("fx_" + kind, name), on ? "1" : "0");
+    if (kind === "potStyle") {
+      if (POT_FX_STYLES.includes(value)) {
+        localStorage.setItem(keyFor("fx_pot_style", name), value);
+      }
+    } else if (kind === "volume") {
+      const v = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+      localStorage.setItem(keyFor("fx_volume", name), String(v));
+    } else {
+      localStorage.setItem(keyFor("fx_" + kind, name), value ? "1" : "0");
+    }
   } catch (e) { /* ignore */ }
 }

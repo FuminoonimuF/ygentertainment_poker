@@ -1204,12 +1204,12 @@ class Room:
             wait_s = float(r_cfg["back_wait_ms"]) / 1000.0
             hold_s = float(r_cfg["back_hold_ms"]) / 1000.0
             iris_s = float(r_cfg.get("iris_duration_ms", 1600)) / 1000.0
-            # 河牌揭晓比普通街更久(前端 RIVER_SLOW_HOLD/IRIS_MS),估算也要用这个停留
-            slow_hold_s = max(hold_s, iris_s)
+            # 仅发两次的跑马河牌使用慢揭晓与中心扩散特效;单轮按普通翻牌时长
+            slow_hold_s = max(hold_s, iris_s) if two_runs else hold_s
             gap_s = float(r_cfg["run_gap_ms"]) / 1000.0
             # 河牌翻完后等待 rit.river_to_show_ms(=3s) 才进入结算画面
             river_wait_s = float(r_cfg.get("river_to_show_ms", 3000)) / 1000.0
-            reveal_s = max(flip_s, iris_s)
+            reveal_s = max(flip_s, iris_s) if two_runs else flip_s
             show_gap_s = reveal_s + river_wait_s
             if common >= 5:
                 runout = river_wait_s

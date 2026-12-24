@@ -219,9 +219,10 @@ function scheduleRunout() {
   const events = [];
   const push = (at, kind, which, idx, slow = false) =>
     events.push({ at, kind, which, idx, slow });
-  // 全下跑马的河牌(第 5 张)放慢:牌背多停一会,翻牌用中心扩散动画
+  // 仅发两次(跑马)的河牌放慢并用中心扩散特效;普通单轮河牌按普通翻牌
   const IRIS_MS = Number(rCfg.iris_duration_ms) || 1600;
   const RIVER_SLOW_HOLD = IRIS_MS;
+  const twoRuns = target2 > 0;
 
   /* 某一张跑的揭晓时间线,返回最后一张开始翻转的时刻 */
   const addRun = (which, from, target, startAt) => {
@@ -231,8 +232,8 @@ function scheduleRunout() {
     for (let i = from; i < target; i++) pending.push(i);
     if (!pending.length) return null;
     // 河牌揭晓节奏固定,保证多端与服务端结算开始时间一致;
-    // 是否播放中心扩散特效只由 dealFxOn() 决定(见 applyEvent)
-    const slowIdx = (target === 5 && pending.includes(4)) ? 4 : -1;
+    // 中心扩散特效仅用于发两次的跑马河牌,且受 dealFxOn() 开关控制
+    const slowIdx = (twoRuns && target === 5 && pending.includes(4)) ? 4 : -1;
     const flop = pending.filter((i) => i < 3);
     if (flop.length) {
       flop.forEach((idx, k) => push(t + k * FLOP_STAGGER, "flip", which, idx));

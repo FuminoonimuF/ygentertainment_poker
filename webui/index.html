@@ -10,21 +10,23 @@
 <link rel="icon" type="image/png" href="favicon-dark.png?v=20261116a"
       media="(prefers-color-scheme: dark)">
 <script>
-/* 首屏渲染前应用已保存的主题(浅色/深色)与布局(上下/左右),避免闪屏 */
+/* 首屏渲染前应用已保存的主题与布局(上下/左右),避免闪屏 */
 (function () {
   try {
+    var themes = ["dark", "discord", "telegram", "x", "pornhub"];
     var t = localStorage.getItem("ygepn_theme");
-    if (t !== "light" && t !== "dark") {
+    if (themes.indexOf(t) < 0) t = "";
+    if (!t) {
       var pn = localStorage.getItem("pn_theme");
-      if (pn === "light" || pn === "dark") t = pn;
+      if (themes.indexOf(pn) >= 0) t = pn;
+      else if (pn === "dark") t = "dark";
     }
-    if (t !== "light" && t !== "dark") {
+    if (!t) {
       var old = localStorage.getItem("ygepn_ui_theme");
-      if (old) t = old === "kanban-light" ? "light" : "dark";
+      if (themes.indexOf(old) >= 0) t = old;
+      else if (old === "kanban-dark") t = "dark";
     }
-    if (t !== "light" && t !== "dark") {
-      t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-    }
+    if (!t) t = "dark";
     document.documentElement.dataset.theme = t;
     if (localStorage.getItem("pn_layout") === "side") {
       document.documentElement.dataset.layout = "side";
@@ -37,7 +39,7 @@
   } catch (e) { /* noop */ }
 })();
 </script>
-<link rel="stylesheet" href="app.css?v=20261224a">
+<link rel="stylesheet" href="app.css?v=20261224b">
 </head>
 <body>
 <!-- 全局接口加载指示条(Material 线性进度,防闪烁:慢请求才显现) -->
@@ -394,7 +396,13 @@
       <section class="up-sec">
         <h3>外观</h3>
         <div class="set-actions">
-          <button id="themeBtn" class="btn outlined" title="切换深色/浅色主题"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>切换深色/浅色主题</button>
+          <select id="themeSelect" class="sel lang-select" aria-label="主题" title="主题">
+            <option value="dark">深色</option>
+            <option value="discord">Discord</option>
+            <option value="telegram">Telegram</option>
+            <option value="x">X</option>
+            <option value="pornhub">Pornhub</option>
+          </select>
         </div>
       </section>
       <section class="up-sec">
@@ -542,12 +550,12 @@
 <!-- 全局提示条(Material Snackbar) -->
 <div class="snackbar" id="snackbar" hidden><span id="snackText"></span></div>
 
-<script src="lib/charts.js?v=20261021k"></script>
+<script src="lib/charts.js?v=20261225a"></script>
 <script src="lib/helpdoc.js?v=20261224a"></script>
 <script src="lib/gtodoc.js?v=20261224a"></script>
 <script src="lib/gto.js?v=20261224a"></script>
 <script src="lib/changelog.js?v=20261224a"></script>
 <script src="/shared/i18n.js?v=20261224b"></script>
-<script src="app.js?v=20261224d"></script>
+<script src="app.js?v=20261225a"></script>
 </body>
 </html>

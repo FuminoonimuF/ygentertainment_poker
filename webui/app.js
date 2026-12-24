@@ -1,7 +1,7 @@
 /* PokerNow 数据复盘看板(服务端托管版,Material Design 3 风格)
  * - 鉴权:与 /game/ 共用独立登录页 /login 及会话 Cookie(7 天);
  *   页面入口由服务端守卫,会话失效时前端自动跳转统一登录页
- * - 主题:浅色/深色手动切换,偏好存 localStorage,未设置时跟随系统
+ * - 主题:深色 / Discord / Telegram / X / Pornhub,偏好存 localStorage 并在看板与牌桌间同步
  * - 布局:上下(页签吸顶)/ 左右(可收起侧边栏)切换,偏好存 localStorage
  * - 客户端抓取经扩展桥接(pokernow 标签页同源代抓),无扩展时回退服务端抓取
  * - 图表导出 PNG(SVG→canvas)
@@ -701,58 +701,52 @@
   }
 
   /* ---------------------------------------------------------------- */
-  /* 主题(浅色/深色,偏好持久化;未设置时跟随系统)                     */
+  /* 主题(深色 / Discord / Telegram / X / Pornhub,偏好持久化)          */
   /* ---------------------------------------------------------------- */
-  function curTheme() {
-    return document.documentElement.dataset.theme === "dark"
-      ? "dark" : "light";
+  const THEMES = ["dark", "discord", "telegram", "x", "pornhub"];
+  const THEME_META = {
+    dark: "#1c1e23", discord: "#313338", telegram: "#17212b",
+    x: "#000000", pornhub: "#000000",
+  };
+  function normTheme(v) {
+    if (THEMES.includes(v)) return v;
+    if (v === "kanban-dark" || v === "kanban-light" || v === "kanban" || v === "light") return "dark";
+    return "";
   }
-
-  /* 空心线性图标:主题按钮(月亮/太阳) */
-  const ICO_SUN = '<svg class="ico" viewBox="0 0 24 24" fill="none" ' +
-    'stroke="currentColor" stroke-width="1.7" stroke-linecap="round" ' +
-    'stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/>' +
-    '<line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/>' +
-    '<line x1="4.9" y1="4.9" x2="6.3" y2="6.3"/><line x1="17.7" y1="17.7" x2="19.1" y2="19.1"/>' +
-    '<line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/>' +
-    '<line x1="4.9" y1="19.1" x2="6.3" y2="17.7"/><line x1="17.7" y1="6.3" x2="19.1" y2="4.9"/></svg>';
-  const ICO_MOON = '<svg class="ico" viewBox="0 0 24 24" fill="none" ' +
-    'stroke="currentColor" stroke-width="1.7" stroke-linecap="round" ' +
-    'stroke-linejoin="round" aria-hidden="true">' +
-    '<path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>';
+  function curTheme() {
+    return normTheme(document.documentElement.dataset.theme) || "dark";
+  }
 
   function paintTheme() {
     const t = curTheme();
-    const label = t === "dark" ? "切换到浅色主题" : "切换到深色主题";
-    $("#themeBtn").innerHTML = (t === "dark" ? ICO_SUN : ICO_MOON) + label;
-    $("#themeBtn").title = label;
+    const sel = $("#themeSelect");
+    if (sel) sel.value = t;
     const mc = document.querySelector('meta[name="theme-color"]');
-    if (mc) mc.setAttribute("content", t === "dark" ? "#1c1e23" : "#ffffff");
+    if (mc) mc.setAttribute("content", THEME_META[t] || "#1c1e23");
   }
 
   function setTheme(t, redraw) {
-    document.documentElement.dataset.theme = t;
+    const theme = normTheme(t) || "dark";
+    document.documentElement.dataset.theme = theme;
     try {
-      localStorage.setItem("ygepn_theme", t);
-      localStorage.setItem("pn_theme", t);
-      localStorage.setItem("ygepn_ui_theme", t === "light" ? "kanban-light" : "kanban-dark");
+      localStorage.setItem("ygepn_theme", theme);
+      localStorage.setItem("pn_theme", theme);
+      localStorage.setItem("ygepn_ui_theme", theme === "dark" ? "kanban-dark" : theme);
     } catch (e) { /* noop */ }
     paintTheme();
     if (redraw) redrawActiveTab();
   }
 
-  function toggleTheme() {
-    setTheme(curTheme() === "dark" ? "light" : "dark", true);
-  }
-
   function storedSharedTheme() {
     try {
       const t = localStorage.getItem("ygepn_theme");
-      if (t === "light" || t === "dark") return t;
+      if (THEMES.includes(t)) return t;
       const pn = localStorage.getItem("pn_theme");
-      if (pn === "light" || pn === "dark") return pn;
+      let v = normTheme(pn);
+      if (v) return v;
       const old = localStorage.getItem("ygepn_ui_theme");
-      if (old) return old === "kanban-light" ? "light" : "dark";
+      v = normTheme(old);
+      if (v) return v;
     } catch (e) { /* noop */ }
     return "";
   }
@@ -766,17 +760,6 @@
     paintTheme();
     redrawActiveTab();
   });
-
-  /* 系统主题变化时,若用户没手动选过,则跟随 */
-  try {
-    matchMedia("(prefers-color-scheme: dark)")
-      .addEventListener("change", (e) => {
-        if (storedSharedTheme()) return;
-        document.documentElement.dataset.theme = e.matches ? "dark" : "light";
-        paintTheme();
-        redrawActiveTab();
-      });
-  } catch (e) { /* 老浏览器不支持 addEventListener on MediaQueryList */ }
 
   /* ---------------------------------------------------------------- */
   /* 布局:上下(top,页签吸顶)/ 左右(side,侧边栏),偏好存 localStorage。 */
@@ -2275,7 +2258,11 @@
       }));
 
     /* 主题切换 + 全站共享语言切换 */
-    $("#themeBtn").addEventListener("click", toggleTheme);
+    const themeSel = $("#themeSelect");
+    if (themeSel) {
+      themeSel.value = curTheme();
+      themeSel.addEventListener("change", () => setTheme(themeSel.value, true));
+    }
     const langSels = [$("#langSelect"), $("#langSelect2")].filter(Boolean);
     langSels.forEach((sel) => {
       if (window.I18N) sel.value = I18N.lang;

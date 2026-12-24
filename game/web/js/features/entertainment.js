@@ -52,8 +52,10 @@ const FLAME_SVG =
   'C6.2 6.5 7 3.8 8 1z" fill="currentColor"/></svg>';
 
 /* 每次获胜:给火焰环加一次"蹿高"的脉冲,并让名牌闪一下 */
-export function playStreak(ev) {
-  if (!ev || !rt.STATE || !streakFxOn()) return;
+let pendingStreaks = [];
+let entHandKey = "";
+
+function applyStreak(ev) {
   const fx = streakFx.get(ev.pid);
   if (fx) fx.boost = performance.now();
   const s = (rt.STATE.seats || []).find((x) => x.pid === ev.pid);
@@ -67,6 +69,23 @@ export function playStreak(ev) {
   playSfx("streak", 0, 0.6);
   // 「+N」只在牌局结束时露一下(2.6s),不再常驻
   showStreakTag(ev.pid, Number(ev.streak) || 3);
+}
+
+/* 跑马/结算揭晓完成前先挂起连胜事件,避免火焰与音效提前泄露结果 */
+export function playStreak(ev) {
+  if (!ev || !rt.STATE || !streakFxOn()) return;
+  if (boardsRevealing(rt.STATE)) {
+    pendingStreaks.push(ev);
+    return;
+  }
+  applyStreak(ev);
+}
+
+function flushPendingStreaks(st) {
+  if (!pendingStreaks.length || boardsRevealing(st)) return;
+  const list = pendingStreaks;
+  pendingStreaks = [];
+  list.forEach(applyStreak);
 }
 
 /* 短暂显示「+N」:复用火焰环的跟随逻辑定位,2.6s 后淡出 */
@@ -443,8 +462,8 @@ function syncStreakTags(st) {
   if (!layer || !stage || !st || !st.seats) return;
   const sr = stage.getBoundingClientRect();
   const alive = new Set();
-  // 关闭连胜特效时不再生成火焰环;alive 保持为空,下方清理会移除已有环
-  const off = !streakFxOn();
+  // 关闭连胜特效或公共牌/结算揭晓中:不显示火焰,避免提前暴露本手结果
+  const off = !streakFxOn() || boardsRevealing(st);
 
   st.seats.forEach((s) => {
     if (off) return;
@@ -567,8 +586,15 @@ function flyChips(res) {
 }
 
 /* ---------------- Bad Beat 特效 ---------------- */
+let pendingBadBeat = null;
+
 export function playBadBeat(ev) {
   if (!ev) return;
+  if (rt.STATE && boardsRevealing(rt.STATE)) { pendingBadBeat = ev; return; }
+  applyBadBeat(ev);
+}
+
+function applyBadBeat(ev) {
   const layer = $("#badbeatLayer");
   if (!layer) return;
   const pot = Number(ev.pot || 0).toLocaleString("en-US");
@@ -823,7 +849,19 @@ export function saveShareImage() {
 /* ---------------- 渲染入口 ---------------- */
 export function renderEntertainment(st) {
   if (!st) return;
+  const handKey = st.hand_id || "";
+  if (entHandKey && handKey && handKey !== entHandKey) {
+    pendingStreaks = [];
+    pendingBadBeat = null;
+  }
+  if (handKey) entHandKey = handKey;
   syncStreakTags(st);
+  flushPendingStreaks(st);
+  if (pendingBadBeat && !boardsRevealing(st)) {
+    const ev = pendingBadBeat;
+    pendingBadBeat = null;
+    applyBadBeat(ev);
+  }
   const btn = $("#shareBtn");
   if (btn) btn.classList.toggle("ready", !!st.result);
   if (!st.result) {

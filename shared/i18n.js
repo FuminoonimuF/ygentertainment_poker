@@ -1035,6 +1035,17 @@
     ["、", ", ", "、", "d"],
     [" 权重 ", " weight ", " 重み ", "d"],
     ["分 / ", " pts / ", " 点 / ", "d"],
+    ["大底池特效", "Big pot effect", "大型ポット演出", "g"],
+    ["火箭升空", "Rocket launch", "ロケット打ち上げ", "g"],
+    ["火山爆发", "Volcano eruption", "火山噴火", "g"],
+    ["地震", "Earthquake", "地震", "g"],
+    ["海啸", "Tsunami", "津波", "g"],
+    ["黑洞", "Black hole", "ブラックホール", "g"],
+    ["音效音量", "Sound volume", "効果音音量", "g"],
+    ["收池动画、大底池特效", "Pot collection and big-pot effects", "ポット回収・大型ポット演出", "g"],
+    ["主题", "Theme", "テーマ", "a"],
+    ["仅影响本机显示，其他玩家不受影响。", "Affects your display only; other players are unaffected.", "自分の表示にのみ反映され、他のプレイヤーには影響しません。", "g"],
+
   ];
 
   const PAGE_SCOPE = (location.pathname === "/game" || location.pathname.startsWith("/game/")) ? "g" : "d";

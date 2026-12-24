@@ -7,12 +7,13 @@
 <title>YGEPN 手牌回放</title>
 <script>
 try{
-var s=localStorage.getItem("ygepn_theme"),t="";
-if(s==="light"||s==="dark")t=s;
-else{var p=localStorage.getItem("pn_theme");if(p==="light"||p==="dark")t=p;}
-if(!t){var o=localStorage.getItem("ygepn_ui_theme");if(o)t=(o==="kanban-light")?"light":"dark";}
-if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";
-document.documentElement.dataset.uiTheme=t==="light"?"kanban-light":"kanban-dark";
+var ok=["dark","discord","telegram","x","pornhub"],t="";
+var s=localStorage.getItem("ygepn_theme");
+if(ok.indexOf(s)>=0)t=s;
+if(!t){var p=localStorage.getItem("pn_theme");if(ok.indexOf(p)>=0)t=p;else if(p==="dark")t="dark";}
+if(!t){var o=localStorage.getItem("ygepn_ui_theme");if(ok.indexOf(o)>=0)t=o;else if(o==="kanban-dark")t="dark";}
+if(!t)t="dark";
+document.documentElement.dataset.uiTheme=t==="dark"?"kanban-dark":t;
 }catch(e){}
 </script>
 <link rel="stylesheet" href="style.css?v=2.0_Beta1.0">

@@ -20,9 +20,7 @@
   function theme() {
     const root = document.documentElement;
     const attr = root.getAttribute("data-theme");
-    const dark = attr ? attr === "dark"
-      : !!(global.matchMedia &&
-           global.matchMedia("(prefers-color-scheme: dark)").matches);
+    const dark = attr ? attr !== "light" : true;
     let cs = null;
     try { cs = global.getComputedStyle(root); } catch (e) { /* noop */ }
     const v = (name, fb) => {

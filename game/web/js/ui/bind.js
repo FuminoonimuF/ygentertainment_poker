@@ -27,46 +27,45 @@ import {
   setCardFace, setCardBack, pickClothColor, setClothOpacity, saveCloth,
   pickClothImage, resetCloth,
 } from "../features/appearance.js";
-import { setFxPref } from "../core/fx.js";
+import { setFxPref, potFxStyle } from "../core/fx.js";
+import { playBigPotSound } from "../core/sfx.js";
 
 /* ---------------- 事件绑定 ---------------- */
 const SHARED_THEME_KEY = "ygepn_theme";
+const THEMES = ["dark", "discord", "telegram", "x", "pornhub"];
 function normTheme(v) {
-  if (v === "light" || v === "kanban-light") return "kanban-light";
-  if (v === "dark" || v === "kanban-dark") return "kanban-dark";
+  if (THEMES.includes(v)) return v;
+  if (v === "kanban-dark" || v === "kanban-light" || v === "kanban" || v === "light") return "dark";
   return "";
 }
-function themeMode(theme) { return theme === "kanban-light" ? "light" : "dark"; }
+function gameTheme(theme) { return theme === "dark" ? "kanban-dark" : theme; }
 function storedUiTheme() {
   try {
     const shared = localStorage.getItem(SHARED_THEME_KEY);
-    if (shared === "light" || shared === "dark") {
-      return shared === "light" ? "kanban-light" : "kanban-dark";
-    }
+    if (THEMES.includes(shared)) return shared;
     const legacy = localStorage.getItem("ygepn_ui_theme");
-    if (legacy) return normTheme(legacy) || "kanban-dark";
+    if (legacy) return normTheme(legacy) || "dark";
     const pn = localStorage.getItem("pn_theme");
-    if (pn === "light" || pn === "dark") return pn === "light" ? "kanban-light" : "kanban-dark";
-    return matchMedia("(prefers-color-scheme: dark)").matches ? "kanban-dark" : "kanban-light";
+    if (pn) return normTheme(pn) || "dark";
+    return "dark";
   } catch (e) {
-    return "kanban-dark";
+    return "dark";
   }
 }
 export function applyUiTheme(value, persist = true) {
-  const theme = normTheme(value) || "kanban-dark";
-  document.documentElement.dataset.uiTheme = theme;
-  const mode = themeMode(theme);
+  const theme = normTheme(value) || "dark";
+  document.documentElement.dataset.uiTheme = gameTheme(theme);
   if (persist) {
     try {
-      localStorage.setItem(SHARED_THEME_KEY, mode);
-      localStorage.setItem("pn_theme", mode);
-      localStorage.setItem("ygepn_ui_theme", theme);
+      localStorage.setItem(SHARED_THEME_KEY, theme);
+      localStorage.setItem("pn_theme", theme);
+      localStorage.setItem("ygepn_ui_theme", gameTheme(theme));
     } catch (e) { /* ignore */ }
   }
   const lb = $("#lobbyTheme");
-  if (lb) lb.value = mode;
+  if (lb) lb.value = theme;
   const st = $("#uiThemeSelect");
-  if (st) st.value = mode;
+  if (st) st.value = theme;
 }
 
 export function bind() {
@@ -86,6 +85,30 @@ export function bind() {
   if (fxPot) fxPot.onchange = (e) => setFxPref("pot", e.target.checked);
   const fxStreak = $("#fxStreak");
   if (fxStreak) fxStreak.onchange = (e) => setFxPref("streak", e.target.checked);
+  const fxPotStyle = $("#fxPotStyle");
+  if (fxPotStyle) {
+    fxPotStyle.onchange = (e) => {
+      setFxPref("potStyle", e.target.value);
+      const potBox = $("#fxPot");
+      if (!potBox || potBox.checked) playBigPotSound(e.target.value);
+    };
+  }
+  const fxVolume = $("#fxVolume");
+  if (fxVolume) {
+    const paintVol = () => {
+      const lbl = $("#fxVolVal");
+      if (lbl) lbl.textContent = fxVolume.value + "%";
+    };
+    fxVolume.addEventListener("input", () => {
+      setFxPref("volume", fxVolume.value);
+      paintVol();
+    });
+    fxVolume.addEventListener("change", () => {
+      setFxPref("volume", fxVolume.value);
+      paintVol();
+      playBigPotSound(potFxStyle());
+    });
+  }
   $("#refreshBtn").onclick = () => send({ t: "list" });
   const chatForm = $("#pnChatForm");
   if (chatForm) {
