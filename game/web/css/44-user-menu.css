@@ -1,0 +1,64 @@
+/* 顶栏用户头像与登出菜单(大厅与牌桌共用) */
+.g-user-menu { position: relative; display: inline-flex; align-items: center; flex: 0 0 auto; }
+.g-avatar-btn {
+  width: 32px; height: 32px; padding: 0; border-radius: 50%;
+  border: 1px solid var(--ui-border-strong, var(--line));
+  background: linear-gradient(160deg, var(--ui-avatar-1), var(--ui-avatar-2));
+  color: #fff; cursor: pointer; overflow: hidden;
+  display: inline-flex; align-items: center; justify-content: center;
+  font: 700 13px/1 var(--ui-font, inherit);
+  box-shadow: var(--ui-shadow-card);
+  transition: filter .15s ease, transform .15s ease;
+}
+.g-avatar-btn:hover { filter: brightness(1.08); }
+.g-avatar-btn:active { transform: scale(.96); }
+.g-avatar-btn:focus-visible { outline: 2px solid var(--ui-focus, var(--primary)); outline-offset: 2px; }
+.g-avatar-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.g-avatar-initial { text-transform: uppercase; line-height: 1; }
+.g-user-dropdown {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 60;
+  min-width: 168px; padding: 6px;
+  border-radius: var(--ui-card-radius, 12px);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border-strong, var(--line));
+  box-shadow: var(--ui-shadow-dialog);
+}
+.g-user-name {
+  padding: 7px 10px 8px; margin-bottom: 4px;
+  border-bottom: 1px solid var(--ui-border);
+  color: var(--ui-text-2); font-size: 12px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.g-menu-item {
+  width: 100%; border: 0; background: transparent; cursor: pointer;
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 10px; border-radius: var(--ui-btn-radius, 8px);
+  color: var(--ui-text); font: 600 12.5px/1.2 var(--ui-font, inherit); text-align: left;
+  text-decoration: none; box-sizing: border-box;
+}
+.g-dash-btn:hover { background: var(--ui-ghost-hover, rgba(255, 255, 255, .1)); color: var(--ui-text); }
+.g-logout-btn:hover { background: var(--ui-bad-soft, rgba(242, 63, 67, .12)); color: var(--ui-bad, #f23f43); }
+
+/* 牌桌布局:头像固定右上角,避让房主信息/房主控制 */
+@media (min-width: 900px) and (orientation: landscape) {
+  #tableView .g-user-menu {
+    position: absolute; top: 10px; right: var(--pn-edge); z-index: 32;
+  }
+  #tableView .table-controls .table-meta {
+    right: calc(var(--pn-edge) + 42px);
+  }
+}
+@media (max-width: 899px) and (orientation: portrait) {
+  #tableView .g-user-menu {
+    position: absolute; top: 4px; right: 8px; z-index: 32;
+  }
+  #tableView .table-controls .tc-right { right: 46px; }
+}
+
+/* 日文动作按钮较长,收一点字号避免换行 */
+html[lang="ja"] #tableView #actFold,
+html[lang="ja"] #tableView #actCheck,
+html[lang="ja"] #tableView #actCall,
+html[lang="ja"] #tableView #actRaise {
+  font-size: 12px; letter-spacing: 0;
+}

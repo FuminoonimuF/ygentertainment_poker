@@ -30,7 +30,7 @@ function renderLobby() {
       </div>
       <div class="tc-main">${escapeHtml(t.host)} 的牌桌</div>
       <div class="tc-meta">${t.active} 人可行动 / ${t.players} 人在座 ·
-        BB ${fmtChips(t.bb)}/${fmtChips(t.sb)} · 买入上限 ${fmtChips(t.buy_cap)}</div>
+        BB ${fmtChips(t.bb)}/${fmtChips(t.sb)} · 后手上限 ${fmtChips(t.buy_cap)}</div>
       <span class="tc-join">点击加入 →</span>
     </button>`).join("");
   loc($("#lobbyView"));

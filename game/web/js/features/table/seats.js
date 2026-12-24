@@ -6,12 +6,12 @@ import {
 import { escapeHtml, fmtChips } from "../../core/format.js";
 import { absFlask } from "../../core/env.js";
 import { tt } from "../../core/i18n.js";
-import { emptySeatSlots, seatPositionsFor, viewerOrder } from "../../core/geometry.js";
+import { seatPositionsFor } from "../../core/geometry.js";
 import { rt } from "../../state/rt.js";
 import { boardsRevealing, showHoldActive } from "./board.js";
 
 export const seatEls = new Map();
-let emptyEls = [];
+const emptyEls = new Map();
 let showChoices = [];
 let showClock = { key: "", until: 0 };
 
@@ -71,7 +71,9 @@ function renderSeats(st) {
   const wrap = $("#seats");
   const list = st.seats || [];
   wrap.classList.toggle("many", list.length >= 9);
-  const posMap = seatPositionsFor(viewerOrder(list, st.you));
+  const meSeat = list.find((s) => s.is_me);
+  const youSeat = meSeat ? Number(meSeat.seat) : 1;
+  const posMap = seatPositionsFor(list, youSeat);
   const seen = new Set();
   const revealing = boardsRevealing(st);
   // 揭晓(跑马/Show 停驻)结束前沿用派彩前筹码,不能提前从筹码数看出赢家
@@ -122,7 +124,7 @@ function renderSeats(st) {
     el.classList.toggle("me", !!s.is_me);
     el.classList.toggle("out", !!s.sitting_out && !s.in_hand);
     el.classList.toggle("has-cards",
-      !!s.in_hand || !!(s.hole && s.hole.length));
+      !!s.in_hand || !!s.folded || !!(s.hole && s.hole.length));
     el.classList.toggle("winner", winPids.has(s.pid));
     el.classList.toggle("away", !!s.away);
     // 手牌已翻开(明牌/Show/跑马摊牌)时用 faces-up 类,移动端把牌从铭牌后提起来
@@ -138,11 +140,13 @@ function renderSeats(st) {
       escapeHtml((s.name || "?").slice(0, 1).toUpperCase());
     // 弃牌后不清空底牌:自己仍看到自己的牌,其他人保留牌背,统一置灰
     // 普通摊牌的 river_to_show 停留期间:对手底牌先用牌背,停留结束后再翻开
+    // 弃牌玩家也保留牌位(牌背/自己的牌),只随铭牌一起置灰半透明,不再直接消失
     const hole = s.hole && s.hole.length
       ? (showHoldActive() && !s.is_me
         ? `<div class="hole">${backCards(2, true)}</div>`
         : `<div class="hole">${sortHole(s.hole).map((c) => cardHtml(c, true, false)).join("")}</div>`)
-      : (s.in_hand ? `<div class="hole">${backCards(2, true)}</div>` : "");
+      : ((s.in_hand || s.folded)
+        ? `<div class="hole">${backCards(2, true)}</div>` : "");
     const types = typesMap.get(s.pid) || [];
     const multiRun = types.some((h) => h.run === 2);
     const typesHtml = types.length
@@ -156,8 +160,7 @@ function renderSeats(st) {
         return `<span class="ht ${cls}">` +
           `${multiRun ? `#${run} ` : ""}${escapeHtml(h.cat)}</span>`;
       }).join("")}</div>` : "";
-    const holeHtml = (hole || typesHtml)
-      ? `<div class="hole-wrap">${hole}${typesHtml}</div>` : "";
+    const holeHtml = hole ? `<div class="hole-wrap">${hole}</div>` : "";
     const shownStack = stackOf(s);
     const needsRebuy = !revealing && shownStack <= 0 && !s.in_hand;
     const statusBadge = s.away
@@ -169,6 +172,7 @@ function renderSeats(st) {
           : (s.next_hand
             ? '<span class="status-badge next-hand-badge">下一手加入</span>'
             : "")));
+    el.classList.toggle("has-status", !!statusBadge);
     let pendHtml = "";
     if (pend && (pend.buyin || pend.buyout)) {
       const rows = [];
@@ -199,7 +203,8 @@ function renderSeats(st) {
         titleHtml(s) +
         `</div>` +
         pendHtml +
-        holeHtml;
+        holeHtml +
+        typesHtml;
       placeTitleBadge(el);
       // 座位有 0.25s 位移过渡,等动画结束后再按最终位置校正一次
       requestAnimationFrame(() => setTimeout(() => {
@@ -219,30 +224,34 @@ function renderSeats(st) {
     if (!seen.has(seat)) { el.remove(); seatEls.delete(seat); }
   });
 
-  // 未坐人的槽位保留一个浅色「空座」占位(竖屏由几何模块按已占座位避让)
-  const emptySlots = emptySeatSlots(list.length);
-  for (let j = 0; j < emptySlots.length; j++) {
-    const i = list.length + j;
-    let ph = emptyEls[i];
+  // 固定的 1..10 座位槽:未坐人的真实座位号按同一顺时针几何显示空座
+  const occupied = new Set(list.map((s) => Number(s.seat)));
+  const emptySeats = [];
+  for (let seat = 1; seat <= 10; seat++) {
+    if (!occupied.has(seat)) emptySeats.push({ seat });
+  }
+  const emptyPos = seatPositionsFor(emptySeats, youSeat);
+  const emptySeen = new Set();
+  for (const { seat } of emptySeats) {
+    let ph = emptyEls.get(seat);
     if (!ph) {
       ph = document.createElement("div");
       ph.className = "seat empty";
-      ph.innerHTML = `<div class="pbox"><div class="av">${i + 1}</div></div>`;
+      ph.dataset.seat = String(seat);
+      ph.innerHTML = `<div class="pbox"><div class="av">${seat}</div></div>`;
       wrap.appendChild(ph);
-      emptyEls[i] = ph;
+      emptyEls.set(seat, ph);
     }
-    ph.style.left = emptySlots[j].left + "%";
-    ph.style.top = emptySlots[j].top + "%";
-    ph.classList.toggle("upper", emptySlots[j].top < 50);
+    emptySeen.add(seat);
+    const pos = emptyPos.get(seat) || { left: 50, top: 50 };
+    ph.style.left = pos.left + "%";
+    ph.style.top = pos.top + "%";
+    ph.classList.toggle("upper", pos.top < 50);
+    ph.classList.toggle("topmost", pos.top < 12);
   }
-  for (let i = 0; i < Math.min(list.length, emptyEls.length); i++) {
-    const ph = emptyEls[i];
-    if (ph) { ph.remove(); emptyEls[i] = null; }
-  }
-  for (let i = list.length + emptySlots.length; i < emptyEls.length; i++) {
-    const ph = emptyEls[i];
-    if (ph) { ph.remove(); emptyEls[i] = null; }
-  }
+  emptyEls.forEach((ph, seat) => {
+    if (!emptySeen.has(seat)) { ph.remove(); emptyEls.delete(seat); }
+  });
 }
 
 function renderShowGroup(st) {

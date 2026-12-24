@@ -1,0 +1,60 @@
+/* 座位下方标签统一排布:牌型、状态徽标、待生效提示分行显示,互不遮挡手牌与铭牌 */
+#tableView #seats .seat > .hand-types,
+#tableView #seats .seat > .hand-types.own {
+  position: absolute; left: 50%; right: auto; bottom: auto;
+  top: calc(100% + 4px);
+  transform: translateX(-50%);
+  margin: 0; z-index: 24;
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  font-size: 9px; line-height: 1.2; font-weight: 700;
+  white-space: nowrap; pointer-events: none;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .85);
+}
+#tableView #seats .seat > .hand-types .ht { padding: 0 7px; }
+
+/* 状态徽标(待补码/下一手加入/AWAY/OFFLINE)在铭牌下方第一行 */
+#tableView #seats .seat.has-status > .hand-types { top: calc(100% + 24px); }
+#tableView #seats .seat.has-status > .chip-pending { top: calc(100% + 24px); }
+/* 待生效买卖提示占用第一行时,牌型标签继续下移 */
+#tableView #seats .seat.has-pending > .hand-types { top: calc(100% + 42px); }
+#tableView #seats .seat.has-status.has-pending > .hand-types { top: calc(100% + 64px); }
+
+@media (min-width: 900px) and (orientation: landscape) {
+  #tableView #seats .seat > .hand-types,
+  #tableView #seats .seat > .hand-types.own {
+    top: calc(100% + 5px);
+    font-size: clamp(10px, .75vw, 12px);
+  }
+  #tableView #seats .seat.has-status > .hand-types { top: calc(100% + 32px); }
+  #tableView #seats .seat.has-status > .chip-pending { top: calc(100% + 32px); }
+  #tableView #seats .seat.has-pending > .hand-types { top: calc(100% + 50px); }
+  #tableView #seats .seat.has-status.has-pending > .hand-types { top: calc(100% + 74px); }
+}
+
+@media (max-width: 899px) and (orientation: portrait) {
+  #tableView #seats .seat.topmost > .hand-types,
+  #tableView #seats .seat.topmost .hand-types.own,
+  #tableView #seats .seat.topmost.faces-up > .hand-types,
+  #tableView #seats .seat.topmost.faces-up .hand-types.own {
+    top: calc(100% + var(--pn-m-mini-h) + 6px);
+    bottom: auto; margin: 0;
+  }
+  #tableView #seats .seat.topmost.has-status > .hand-types,
+  #tableView #seats .seat.topmost.faces-up.has-status > .hand-types {
+    top: calc(100% + var(--pn-m-mini-h) + 28px);
+  }
+  #tableView #seats .seat.topmost.has-pending > .chip-pending {
+    top: calc(100% + var(--pn-m-mini-h) + 6px);
+  }
+  #tableView #seats .seat.topmost.has-status > .chip-pending {
+    top: calc(100% + var(--pn-m-mini-h) + 28px);
+  }
+  #tableView #seats .seat.topmost.has-pending > .hand-types,
+  #tableView #seats .seat.topmost.faces-up.has-pending > .hand-types {
+    top: calc(100% + var(--pn-m-mini-h) + 44px);
+  }
+  #tableView #seats .seat.topmost.has-status.has-pending > .hand-types,
+  #tableView #seats .seat.topmost.faces-up.has-status.has-pending > .hand-types {
+    top: calc(100% + var(--pn-m-mini-h) + 68px);
+  }
+}

@@ -220,17 +220,88 @@ class TestTable(unittest.TestCase):
 
     def test_buyin_cap_and_buyout(self):
         t = self._table(cap=1000)
+        with self.assertRaises(HandError):
+            t.buyin(2, 1001)                     # 单次买入不得超过后手上限
         t.buyin(1, 600)
         self.assertEqual(t.players[1].stack, 600)
         t.buyin(1, 400)
         self.assertEqual(t.players[1].stack, 1000)
         with self.assertRaises(HandError):
-            t.buyin(1, 1)
+            t.buyin(1, 1)                        # 当前后手已达上限
         t.buyout(1, 300)
         self.assertEqual(t.players[1].stack, 700)
         self.assertEqual(t.players[1].total_buyout, 300)
+        # 累计买入可超过 buy_cap;只限制当前后手不超过上限
+        t.buyin(1, 300)
+        self.assertEqual(t.players[1].stack, 1000)
+        self.assertEqual(t.players[1].total_buyin, 1300)
         with self.assertRaises(HandError):
-            t.buyout(1, 800)                     # 超出当前筹码
+            t.buyin(1, 100)                      # 后手再次到顶
+        with self.assertRaises(HandError):
+            t.buyout(1, 1001)                    # 超出当前筹码
+
+    def test_blinds_and_action_order_clockwise(self):
+        # 6 人桌:按钮位 1 -> 小盲 2、大盲 3、枪口(大盲+1) 4
+        players = [HandPlayer(pid=i, seat=i, stack=2000) for i in range(1, 7)]
+        h = Hand(players, button_seat=1, sb=5, bb=10, seed=1)
+        h.start()
+        self.assertEqual((h.sb_seat, h.bb_seat), (2, 3))
+        self.assertEqual(h.players[h.action_on].seat, 4)
+        order = []
+        guard = 0
+        while h.street == 0 and h.state == "betting" and guard < 20:
+            guard += 1
+            pid = h.action_on
+            order.append(h.players[pid].seat)
+            legal = h.legal(pid)
+            h.act(pid, "call" if legal.get("call") else "check")
+        self.assertEqual(order, [4, 5, 6, 1, 2, 3])
+        # 翻牌后从 SB(2) 开始顺时针行动
+        self.assertEqual(h.street, 1)
+        self.assertEqual(h.players[h.action_on].seat, 2)
+        flop_order = []
+        guard = 0
+        while h.street == 1 and h.state == "betting" and guard < 20:
+            guard += 1
+            pid = h.action_on
+            flop_order.append(h.players[pid].seat)
+            h.act(pid, "check")
+        self.assertEqual(flop_order, [2, 3, 4, 5, 6, 1])
+
+        # 有空位时也按座位号顺时针绕 10 座循环:8 -> 小盲 10、大盲 2、枪口 5
+        players2 = [HandPlayer(pid=i, seat=s, stack=2000)
+                    for i, s in enumerate([2, 5, 8, 10], 1)]
+        h2 = Hand(players2, button_seat=8, sb=5, bb=10, seed=2)
+        h2.start()
+        self.assertEqual((h2.sb_seat, h2.bb_seat), (10, 2))
+        pid_to_seat = {p.pid: p.seat for p in h2.players.values()}
+        self.assertEqual(pid_to_seat[h2.action_on], 5)
+
+    def test_deferred_street_keeps_final_bets_until_finish(self):
+        players = [HandPlayer(pid=i, seat=i, stack=2000) for i in range(1, 4)]
+        h = Hand(players, button_seat=1, sb=5, bb=10, seed=3)
+        h.start()
+        # 1:SB 补齐,2:BB 过牌前先 3:UTG call,随后 SB/BB 依次补齐;最后一家 defer
+        while h.action_on is not None and not (h.street_pending):
+            pid = h.action_on
+            p = h.players[pid]
+            legal = h.legal(pid)
+            if legal.get("call"):
+                h.act(pid, "call", defer_street=True)
+            else:
+                h.act(pid, "check", defer_street=True)
+        # 本街最后行动后进入短暂停顿:公共牌未发,下注仍保留,无行动人
+        self.assertEqual(h.street, 0)
+        self.assertEqual(len(h.board), 0)
+        self.assertTrue(h.street_pending)
+        self.assertIsNone(h.action_on)
+        self.assertTrue(all(p.bet == 10 for p in h.players.values()))
+        self.assertTrue(h.finish_pending_street())
+        self.assertFalse(h.street_pending)
+        self.assertEqual(h.street, 1)
+        self.assertEqual(len(h.board), 3)
+        self.assertTrue(all(p.bet == 0 for p in h.players.values()))
+        self.assertEqual(h.players[h.action_on].seat, 2)   # 翻牌后 SB 先行动
 
     def test_buyin_below_min(self):
         t = self._table()

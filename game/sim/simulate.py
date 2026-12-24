@@ -73,9 +73,9 @@ def main():
         if len([p for p in t.players.values() if p.stack > 0]) < 2:
             for i in range(1, args.players + 1):
                 p = t.players[i]
-                if (p.total_buyin + args.bb * args.stack_bb
+                if (p.stack + args.bb * args.stack_bb
                         <= t.settings.buy_cap):
-                    t.buyin(i, args.bb * args.stack_bb)   # 破产自动补码(受上限约束)
+                    t.buyin(i, args.bb * args.stack_bb)   # 破产自动补码(受后手上限约束)
             if len([p for p in t.players.values() if p.stack > 0]) < 2:
                 break
         hand = t.start_hand()

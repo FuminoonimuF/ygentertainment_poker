@@ -1,14 +1,15 @@
 /* 下注筹码展示:按座位复用元素,金额变化时轻弹一下。 */
 import { $ } from "../../core/dom.js";
 import { fmtChips } from "../../core/format.js";
-import { betPositions, viewerOrder } from "../../core/geometry.js";
+import { betPositions } from "../../core/geometry.js";
 import { rt } from "../../state/rt.js";
 
 const chipEls = new Map();
 
 function renderBets(st) {
   const box = $("#bets");
-  const posMap = betPositions(viewerOrder(st.seats || [], st.you));
+  const me = (st.seats || []).find((s) => s.is_me);
+  const posMap = betPositions(st.seats || [], me ? me.seat : 1);
   const seen = new Set();
   (st.seats || []).forEach((s) => {
     const bet = Number(s.bet) || 0;

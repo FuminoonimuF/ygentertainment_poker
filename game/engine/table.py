@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""牌桌/房间层:座位分配(前一日收益排序,≤12)、房主设置(BB/买入上限)、
+"""牌桌/房间层:座位分配(前一日收益排序,≤12)、房主设置(BB/后手上限)、
 自助买入(buyin)/卖出(buyout)、账本事件与手牌历史归档。
 
 账务沿用现有 ledger 口径:净盈亏 = 累计卖出 + 离桌筹码 - 累计买入。
@@ -16,7 +16,7 @@ from game.timing_config import TIMING
 @dataclass
 class TableSettings:
     bb: int = 100
-    buy_cap: int = 10000       # 每人**累计买入上限**(房主设置,含补码)
+    buy_cap: int = 10000       # 每人**后手上限**(同时为单次买入上限;累计买入不限)
     min_buy: int = 100         # 单次买入下限(默认 1BB)
     rit_enabled: bool = True   # 兼容旧字段: False 等价于 rit_mode="once"
     rit_mode: str = "ask"      # once=发一次 / twice=发两次 / ask=询问全下玩家
@@ -100,9 +100,13 @@ class Table:
             raise HandError("买入金额需 > 0")
         if amount < self.settings.min_buy:
             raise HandError(f"单次买入不得低于 {self.settings.min_buy}")
-        if p.total_buyin + amount > self.settings.buy_cap:
+        if amount > self.settings.buy_cap:
             raise HandError(
-                f"超出买入上限:累计已买 {p.total_buyin},上限 {self.settings.buy_cap}")
+                f"单次买入不得超过后手上限 {self.settings.buy_cap}")
+        room = self.settings.buy_cap - p.stack
+        if amount > room:
+            raise HandError(
+                f"超出后手上限:当前后手 {p.stack},最多还可买 {max(0, room)}")
         p.stack += amount
         p.total_buyin += amount
         p.sitting_out = False

@@ -13,7 +13,15 @@
 /* 首屏渲染前应用已保存的主题(浅色/深色)与布局(上下/左右),避免闪屏 */
 (function () {
   try {
-    var t = localStorage.getItem("pn_theme");
+    var t = localStorage.getItem("ygepn_theme");
+    if (t !== "light" && t !== "dark") {
+      var pn = localStorage.getItem("pn_theme");
+      if (pn === "light" || pn === "dark") t = pn;
+    }
+    if (t !== "light" && t !== "dark") {
+      var old = localStorage.getItem("ygepn_ui_theme");
+      if (old) t = old === "kanban-light" ? "light" : "dark";
+    }
     if (t !== "light" && t !== "dark") {
       t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
     }
@@ -54,10 +62,14 @@
       <span class="pill" id="jobPill" hidden></span>
     </div>
     <div class="top-tools">
+      <select id="langSelect" class="btn sel lang-top" aria-label="语言" title="语言">
+        <option value="zh">中</option>
+        <option value="en">EN</option>
+        <option value="ja">日</option>
+      </select>
       <button id="seatsBtn" class="btn outlined" title="今日位次:按最近统计日净盈亏大小分配座次,点击玩家名屏蔽/取消屏蔽并重排"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11V7a5 5 0 0 1 10 0v4"/><rect x="4" y="11" width="16" height="6" rx="2"/><path d="M6 17v3"/><path d="M18 17v3"/></svg><span class="label">今日位次</span></button>
-      <a id="startGameBtn" class="btn primary" href="https://www.pokernow.com/start-game"
-         target="_blank" rel="noopener" title="在 PokerNow 开一局新对局"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3C10 6 5.6 8.6 5.6 12.4c0 2.2 1.7 3.8 3.8 3.8.8 0 1.5-.2 2.1-.6-.1 2-.9 3.6-2.5 4.8h6c-1.6-1.2-2.4-2.8-2.5-4.8.6.4 1.3.6 2.1.6 2.1 0 3.8-1.6 3.8-3.8C18.4 8.6 14 6 12 3z"/></svg><span class="label">开一局Poker!</span></a>
-      <button id="adminBtn" class="btn outlined" title="登录后可上传数据/发起 AI 分析;管理员可管理用户"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span class="label">登录</span></button>
+      <a id="startGameBtn" class="btn primary" href="/game/"
+         title="进入 YGEPN 牌桌"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3C10 6 5.6 8.6 5.6 12.4c0 2.2 1.7 3.8 3.8 3.8.8 0 1.5-.2 2.1-.6-.1 2-.9 3.6-2.5 4.8h6c-1.6-1.2-2.4-2.8-2.5-4.8.6.4 1.3.6 2.1.6 2.1 0 3.8-1.6 3.8-3.8C18.4 8.6 14 6 12 3z"/></svg><span class="label">开一局Poker!</span></a>
       <div class="user-menu" id="userMenu" hidden>
         <button id="avatarBtn" class="avatar-btn" title="用户菜单" aria-haspopup="menu" aria-expanded="false">
           <img id="avatarImg" alt="" hidden><span id="avatarInitial"></span>
@@ -255,29 +267,6 @@
   </section>
 </main>
 
-<!-- 管理员登录对话框(Material 风格) -->
-<div class="dlg-mask" id="loginMask" hidden>
-  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
-    <h2 id="loginTitle">登录</h2>
-    <p class="dlg-sub">玩家账号:用户名为玩家昵称,初始密码 ygentertainment;<br>
-      登录后可上传数据、发起 AI 分析、设置头像签名。管理员额外可<br>
-      管理用户与清空当日数据。浏览数据无需登录。</p>
-    <label class="fld"><span>用户名</span>
-      <input id="loginUser" autocomplete="username" placeholder="admin"></label>
-    <label class="fld"><span>密码</span>
-      <span class="pass-wrap">
-        <input id="loginPass" type="password" autocomplete="current-password" placeholder="请输入密码">
-        <button type="button" class="pass-eye" data-eye="loginPass"
-                title="显示密码" aria-label="显示密码">👁</button>
-      </span></label>
-    <div class="dlg-err" id="loginErr" hidden></div>
-    <div class="dlg-row">
-      <button class="btn text" id="loginCancel">取消</button>
-      <button class="btn primary" id="loginOk">登录</button>
-    </div>
-  </div>
-</div>
-
 <!-- 手动上传 ledger CSV / Full Log 对话框(Material 风格,双模式复用) -->
 <div class="dlg-mask" id="uploadMask" hidden>
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="uploadTitle">
@@ -407,6 +396,14 @@
         <div class="set-actions">
           <button id="themeBtn" class="btn outlined" title="切换深色/浅色主题"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>切换深色/浅色主题</button>
         </div>
+      </section>
+      <section class="up-sec">
+        <h3>语言</h3>
+        <select id="langSelect2" class="sel lang-select" aria-label="语言" title="语言">
+          <option value="zh">中</option>
+          <option value="en">EN</option>
+          <option value="ja">日</option>
+        </select>
       </section>
       <section class="up-sec">
         <h3>布局</h3>
@@ -550,6 +547,7 @@
 <script src="lib/gtodoc.js?v=20261207a"></script>
 <script src="lib/gto.js?v=20261207b"></script>
 <script src="lib/changelog.js?v=20261223a"></script>
-<script src="app.js?v=20261222c"></script>
+<script src="/shared/i18n.js?v=20261224a"></script>
+<script src="app.js?v=20261224c"></script>
 </body>
 </html>

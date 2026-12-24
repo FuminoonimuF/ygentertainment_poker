@@ -16,8 +16,11 @@
       service/admin.json(忘记密码删文件重启重新生成);玩家账号按
       player_career 现有玩家自动预置(用户名=玩家昵称,初始密码
       POKER_DEFAULT_PASS,默认 ygentertainment),新玩家入库后自动补建;
-    - 登录 POST /api/login,会话存签名 Cookie(7 天);看板右上角头像
-      下拉菜单:个性信息(用户面板)/ 登出。
+    - 统一认证入口:看板 `/ui/`、牌桌 `/game/` 与回放页未登录均 302 到
+      独立登录页 `/login`(静态资源 `/auth/*`,不缓存),一处登录同时进入
+      两个系统;`next` 仅允许回跳 /ui/ 或 /game/ 同源路径,防止开放重定向;
+    - 登录 POST /api/login,会话存签名 Cookie(7 天,Path=/);
+      看板右上角头像下拉菜单:个人信息(用户面板)/ 登出(登出后回 /login)。
 
 接口:
     GET  /api/health                服务与库状态
@@ -81,6 +84,7 @@ import threading
 import time
 import traceback
 from datetime import datetime
+from urllib.parse import quote, urlsplit
 from logging.handlers import RotatingFileHandler
 
 from itsdangerous import BadSignature, SignatureExpired, \
@@ -378,7 +382,7 @@ def login():
         return jsonify({"error": "用户名或密码错误"}), 401
     resp = jsonify({"ok": True, "username": user, "role": role})
     resp.set_cookie(SESSION_COOKIE, _serializer.dumps({"u": user}),
-                    max_age=SESSION_MAX_AGE, httponly=True,
+                    max_age=SESSION_MAX_AGE, httponly=True, path="/",
                     samesite="Lax", secure=request.is_secure)
     log.info("login ok user=%s role=%s from %s", user, role, ip)
     return resp
@@ -389,7 +393,7 @@ def logout():
     if request.method == "OPTIONS":
         return "", 204
     resp = jsonify({"ok": True})
-    resp.delete_cookie(SESSION_COOKIE)
+    resp.delete_cookie(SESSION_COOKIE, path="/")
     return resp
 
 
@@ -1800,17 +1804,96 @@ def player(identity):
 
 
 WEBUI_DIR = os.path.join(ROOT, "webui")
+AUTH_DIR = os.path.join(ROOT, "auth")
+SHARED_DIR = os.path.join(ROOT, "shared")
 EXT_DIR = os.path.join(ROOT, "extension")
+
+
+def _safe_login_next(raw, default="/ui/"):
+    """统一登录后的回跳地址:仅允许同源 /ui 与 /game 路径,防止开放重定向。"""
+    raw = (raw or "").strip()
+    if not raw:
+        return default
+    if any(ord(c) < 32 or ord(c) == 127 or c == "\\" for c in raw):
+        return default
+    try:
+        u = urlsplit(raw)
+    except ValueError:
+        return default
+    if u.scheme or u.netloc:
+        return default
+    path = u.path or ""
+    if not path.startswith("/") or path.startswith("//"):
+        return default
+    if "%" in path or ".." in path.split("/"):
+        return default
+    if path in ("/login", "/login/") or path.startswith("/auth/"):
+        return default
+    if not (path == "/ui" or path.startswith("/ui/")
+            or path == "/game" or path.startswith("/game/")):
+        return default
+    return path + (("?" + u.query) if u.query else "")
+
+
+def _login_redirect_target():
+    return request.path + (("?" + request.query_string.decode("utf-8"))
+                           if request.query_string else "")
+
+
+def _page_login_redirect():
+    """页面级统一认证守卫:未登录跳转独立登录页,登录后回到原页面。"""
+    if _session_user(request) is not None:
+        return None
+    target = _safe_login_next(_login_redirect_target())
+    return redirect("/login?next=" + quote(target, safe="/"))
+
+
+@app.after_request
+def _auth_assets_no_store(resp):
+    if (request.path in ("/login", "/login/") or request.path.startswith("/auth/")
+            or request.path.startswith("/shared/")):
+        resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        resp.headers["Pragma"] = "no-cache"
+        resp.headers["Expires"] = "0"
+    return resp
+
+
+@app.route("/login")
+@app.route("/login/")
+def login_page():
+    """独立统一登录入口:看板与自研牌桌共用同一会话。"""
+    nxt = _safe_login_next(request.args.get("next"))
+    if _session_user(request) is not None:
+        return redirect(nxt, code=302)
+    return send_from_directory(AUTH_DIR, "login.html")
+
+
+@app.route("/auth/<path:p>")
+def auth_static(p):
+    resp = send_from_directory(AUTH_DIR, p)
+    if p.lower().endswith(".webp"):
+        resp.headers["Content-Type"] = "image/webp"
+    return resp
+
+
+@app.route("/shared/<path:p>")
+def shared_static(p):
+    return send_from_directory(SHARED_DIR, p)
 
 
 @app.route("/ui")
 def ui_root():
-    return redirect("/ui/", code=302)
+    qs = request.query_string.decode("utf-8")
+    return redirect("/ui/" + (("?" + qs) if qs else ""), code=302)
 
 
 @app.route("/ui/")
 @app.route("/ui/<path:p>")
 def ui(p="index.html"):
+    if p in ("", "index.html"):
+        denied = _page_login_redirect()
+        if denied is not None:
+            return denied
     return send_from_directory(WEBUI_DIR, p)
 
 
@@ -1991,17 +2074,25 @@ def game_title_pref():
 @app.route("/game/hand-replayer/game/<table>/hand/<hand>")
 @app.route("/game/replayer")
 def game_replayer(table=None, hand=None):
+    denied = _page_login_redirect()
+    if denied is not None:
+        return denied
     return _game_replayer_html("/game/")
 
 
 @app.route("/game")
 def game_root():
-    return redirect("/game/", code=302)
+    qs = request.query_string.decode("utf-8")
+    return redirect("/game/" + (("?" + qs) if qs else ""), code=302)
 
 
 @app.route("/game/")
 @app.route("/game/<path:p>")
 def game_static(p="index.html"):
+    if p in ("", "index.html"):
+        denied = _page_login_redirect()
+        if denied is not None:
+            return denied
     return send_from_directory(GAME_WEB_DIR, p)
 
 

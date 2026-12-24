@@ -5,7 +5,7 @@ import { tsec } from "../core/timing.js";
 import { fmtChips } from "../core/format.js";
 import { rt } from "../state/rt.js";
 import { send, setTableUrl } from "../net/ws.js";
-import { doLogin } from "../features/boot.js";
+import { doLogout } from "../features/boot.js";
 import { showLobby, renderLobby } from "../features/lobby.js";
 import { copyTableLink } from "../features/header.js";
 import {
@@ -30,30 +30,52 @@ import {
 import { setFxPref } from "../core/fx.js";
 
 /* ---------------- 事件绑定 ---------------- */
-const UI_THEMES = ["discord", "kanban-light", "kanban-dark", "telegram", "x"];
-const LEGACY_THEMES = { kanban: "kanban-light" };
+const SHARED_THEME_KEY = "ygepn_theme";
 function normTheme(v) {
-  const t = LEGACY_THEMES[v] || v;
-  return UI_THEMES.includes(t) ? t : "discord";
+  if (v === "light" || v === "kanban-light") return "kanban-light";
+  if (v === "dark" || v === "kanban-dark") return "kanban-dark";
+  return "";
 }
+function themeMode(theme) { return theme === "kanban-light" ? "light" : "dark"; }
 function storedUiTheme() {
-  try { return normTheme(localStorage.getItem("ygepn_ui_theme")); }
-  catch (e) { return "discord"; }
+  try {
+    const shared = localStorage.getItem(SHARED_THEME_KEY);
+    if (shared === "light" || shared === "dark") {
+      return shared === "light" ? "kanban-light" : "kanban-dark";
+    }
+    const legacy = localStorage.getItem("ygepn_ui_theme");
+    if (legacy) return normTheme(legacy) || "kanban-dark";
+    const pn = localStorage.getItem("pn_theme");
+    if (pn === "light" || pn === "dark") return pn === "light" ? "kanban-light" : "kanban-dark";
+    return matchMedia("(prefers-color-scheme: dark)").matches ? "kanban-dark" : "kanban-light";
+  } catch (e) {
+    return "kanban-dark";
+  }
 }
 export function applyUiTheme(value, persist = true) {
-  const theme = normTheme(value);
+  const theme = normTheme(value) || "kanban-dark";
   document.documentElement.dataset.uiTheme = theme;
+  const mode = themeMode(theme);
   if (persist) {
-    try { localStorage.setItem("ygepn_ui_theme", theme); } catch (e) { /* ignore */ }
+    try {
+      localStorage.setItem(SHARED_THEME_KEY, mode);
+      localStorage.setItem("pn_theme", mode);
+      localStorage.setItem("ygepn_ui_theme", theme);
+    } catch (e) { /* ignore */ }
   }
   const lb = $("#lobbyTheme");
-  if (lb) lb.value = theme;
+  if (lb) lb.value = mode;
   const st = $("#uiThemeSelect");
-  if (st) st.value = theme;
+  if (st) st.value = mode;
 }
 
 export function bind() {
   applyUiTheme(storedUiTheme(), false);
+  window.addEventListener("storage", (e) => {
+    if (e.key === SHARED_THEME_KEY || e.key === "pn_theme" || e.key === "ygepn_ui_theme") {
+      applyUiTheme(storedUiTheme(), false);
+    }
+  });
   const lobbyTheme = $("#lobbyTheme");
   if (lobbyTheme) lobbyTheme.onchange = (e) => applyUiTheme(e.target.value);
   const uiThemeSelect = $("#uiThemeSelect");
@@ -64,10 +86,6 @@ export function bind() {
   if (fxPot) fxPot.onchange = (e) => setFxPref("pot", e.target.checked);
   const fxStreak = $("#fxStreak");
   if (fxStreak) fxStreak.onchange = (e) => setFxPref("streak", e.target.checked);
-  $("#loginBtn").onclick = doLogin;
-  $("#loginPass").addEventListener("keydown", (e) => {
-    if (e.key === "Enter") doLogin();
-  });
   $("#refreshBtn").onclick = () => send({ t: "list" });
   const chatForm = $("#pnChatForm");
   if (chatForm) {
@@ -369,6 +387,43 @@ export function bind() {
       copyTableLink();
     }
   });
+  /* 顶栏头像:点击展开登出菜单(大厅/牌桌共用) */
+  const closeUserMenus = () => {
+    document.querySelectorAll(".g-user-dropdown").forEach((dd) => { dd.hidden = true; });
+    document.querySelectorAll(".g-avatar-btn").forEach((b) => b.setAttribute("aria-expanded", "false"));
+  };
+  document.querySelectorAll(".g-avatar-img").forEach((img) => {
+    img.addEventListener("error", () => {
+      img.hidden = true;
+      const ini = img.parentElement && img.parentElement.querySelector(".g-avatar-initial");
+      if (ini) ini.hidden = false;
+    });
+  });
+  document.querySelectorAll(".g-avatar-btn").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const dd = btn.parentElement && btn.parentElement.querySelector(".g-user-dropdown");
+      if (!dd) return;
+      const open = dd.hidden;
+      closeUserMenus();
+      dd.hidden = !open;
+      btn.setAttribute("aria-expanded", String(open));
+    });
+  });
+  document.querySelectorAll(".g-logout-btn").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      closeUserMenus();
+      doLogout();
+    });
+  });
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".g-user-menu")) closeUserMenus();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeUserMenus();
+  });
+
   window.addEventListener("resize", () => {
     if (!rt.STATE) return;
     renderSeats(rt.STATE);

@@ -162,10 +162,9 @@ function runHands(players, board) {
 }
 
 function paintLiveTypes(rows) {
-  document.querySelectorAll("#seats .seat").forEach((seatEl) => {
+  document.querySelectorAll("#seats .seat:not(.empty)").forEach((seatEl) => {
     const pid = Number(seatEl.dataset.pid);
-    const wrap = seatEl.querySelector(".hole-wrap");
-    let ht = seatEl.querySelector(".hand-types.live");
+    let ht = seatEl.querySelector(":scope > .hand-types.live");
     const html = rows.filter((r) => r.evs.has(pid)).map((r) => {
       const ev = r.evs.get(pid);
       const won = cmpEv(ev, r.best) === 0;
@@ -174,11 +173,10 @@ function paintLiveTypes(rows) {
       return `<span class="ht ${cls}">${prefix}${catLabel(ev)}</span>`;
     }).join("");
     if (!html) { if (ht) ht.remove(); return; }
-    if (!wrap) return;
     if (!ht) {
       ht = document.createElement("div");
       ht.className = "hand-types live";
-      wrap.appendChild(ht);
+      seatEl.appendChild(ht);
     }
     ht.innerHTML = html;
   });
@@ -192,7 +190,7 @@ function paintOwnType(st) {
   const cards = me ? (me.hole || []).map(parseCard).filter(Boolean) : [];
   const show = !!seatEl && !!me && !me.folded && st.hand_state === "betting" &&
     !st.result && cards.length === 2 && board.length >= 3;
-  let box = seatEl && seatEl.querySelector(".hand-types.own");
+  let box = seatEl && seatEl.querySelector(":scope > .hand-types.own");
   if (!show) {
     if (box) {
       const span = box.firstElementChild;
@@ -201,8 +199,7 @@ function paintOwnType(st) {
     }
     return;
   }
-  const wrap = seatEl.querySelector(".hole-wrap");
-  if (!wrap) return;
+  if (!seatEl) return;
   const ev = bestEv(cards.concat(board));
   if (!ev) return;
   const text = catLabel(ev);
@@ -214,7 +211,7 @@ function paintOwnType(st) {
     const span = box.firstElementChild;
     span.textContent = text;
     span._txt = text;
-    wrap.appendChild(box);
+    seatEl.appendChild(box);
     // 座位因筹码变化重建时不重复淡入,只有真正换牌型才播动画
     if (seatEl.dataset.ownKey !== key) {
       seatEl.dataset.ownKey = key;

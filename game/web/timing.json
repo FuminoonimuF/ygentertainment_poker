@@ -2,6 +2,7 @@
   "_readme": "所有时长配置集中在此文件。_ms=毫秒,_seconds=秒。修改后请重启本地开发服务(后端会读取新值并下发给前端);前端刷新页面即可。",
   "deal": {
     "street_wait_ms": 1000,
+    "street_end_pause_ms": 700,
     "flop_first_delay_ms": 1000,
     "flop_card_interval_ms": 300,
     "turn_reveal_delay_ms": 1000,
@@ -14,7 +15,7 @@
     "back_wait_ms": 3000,
     "back_hold_ms": 1000,
     "run_gap_ms": 3000,
-    "river_to_show_ms": 2500,
+    "river_to_show_ms": 3000,
     "iris_duration_ms": 1600,
     "confirm_seconds": 10,
     "confirm_timeout_choice": "once"
@@ -26,7 +27,7 @@
     "settle_seconds": 5.0,
     "min_next_hand_seconds": 5.0,
     "auto_next_seconds": 5.5,
-    "river_to_show_ms": 2500
+    "river_to_show_ms": 1000
   },
   "turn": {
     "default_turn_seconds": 50,

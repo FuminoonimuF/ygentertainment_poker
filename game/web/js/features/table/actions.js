@@ -279,6 +279,8 @@ function renderActions(st) {
     $("#waitLabel").textContent = "预输入不可用,请选择行动";
   } else if (st.hand_state === "betting" && dealing) {
     $("#waitLabel").textContent = "发牌中…";
+  } else if (st.hand_state === "betting" && !st.actor && !paused) {
+    $("#waitLabel").textContent = "等待发牌…";
   } else if (st.hand_state === "betting" && st.actor && st.actor !== st.you) {
     const who = st.seats.find((s) => s.pid === st.actor);
     $("#waitLabel").textContent = who
@@ -293,8 +295,12 @@ function renderActions(st) {
     $("#waitLabel").textContent = msg;
   } else if (st.hand_state === "idle") {
     if (!st.is_host) {
-      const msg = st.session === "waiting" ? "等待房主开始游戏" :
+      let msg = st.session === "waiting" ? "等待房主开始游戏" :
         (st.session === "paused" ? "游戏已暂停,等待房主继续" : "等待下一手…");
+      if (st.session === "waiting" && activeCount < 2) {
+        msg = awayWaiting && bustedWaiting ? "等待玩家回座或补码…"
+          : (awayWaiting ? "等待玩家回座…" : "等待玩家补码…");
+      }
       $("#waitLabel").textContent = msg;
     } else if (st.session === "running") {
       $("#waitLabel").textContent = "即将开始下一手…";

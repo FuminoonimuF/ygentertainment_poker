@@ -17,23 +17,30 @@ BADBEAT_MIN_CAT = 2
 
 
 # ---------------------------------------------------------------- 连胜
-def update_streaks(streaks: dict[int, int], winner_pids, all_pids) -> dict[int, int]:
-    """赢家连胜 +1,其他人清零;返回新的字典(不修改入参)。"""
+def update_streaks(streaks: dict[int, int], winner_pids, all_pids,
+                   protected_pids=()) -> dict[int, int]:
+    """赢家连胜 +1;protected_pids(未投入筹码弃牌/未参与)保留原连胜,其余清零。"""
     winners = {int(p) for p in (winner_pids or ())}
+    protected = {int(p) for p in (protected_pids or ())}
     out: dict[int, int] = {}
     for pid in {int(p) for p in (all_pids or ())} | winners:
         if pid in winners:
             out[pid] = int(streaks.get(pid, 0)) + 1
+        elif pid in protected:
+            out[pid] = int(streaks.get(pid, 0))
         else:
             out[pid] = 0
     return out
 
 
 def streak_events(streaks: dict[int, int], names: dict[int, str],
-                  step: int = STREAK_STEP) -> list[dict]:
+                  step: int = STREAK_STEP, only_pids=None) -> list[dict]:
     """连胜达到 step 之后,每赢一手都发一条事件(3、4、5…都会播报)。"""
+    only = {int(p) for p in only_pids} if only_pids is not None else None
     out = []
     for pid, n in sorted(streaks.items()):
+        if only is not None and int(pid) not in only:
+            continue
         if n and step > 0 and n >= step:
             out.append({
                 "t": "streak",

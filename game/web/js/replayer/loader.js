@@ -1,6 +1,7 @@
 /* 复局器数据加载:URL 解析、手牌记录、手牌列表与本机外观。 */
 import { $ } from "../core/dom.js";
 import { tt, loc } from "../common/i18n.js";
+import { absFlask } from "../core/env.js";
 import { rp } from "./state.js";
 
 const params = new URLSearchParams(location.search);
@@ -10,8 +11,9 @@ rp.table = mm ? decodeURIComponent(mm[1]) : (params.get("table") || "");
 rp.handId = mm ? decodeURIComponent(mm[2]) : (params.get("hand") || "");
 rp.currentTab = params.get("tab") === "replay" ? "replay" : "log";
 
-function showLogin() {
-  $("#loginMask").hidden = false;
+function goLogin() {
+  const here = location.pathname + location.search + location.hash;
+  location.replace(absFlask("/login") + "?next=" + encodeURIComponent(here));
 }
 function showError(msg) {
   $("#errorText").textContent = tt(msg);
@@ -28,7 +30,7 @@ export async function loadRecord() {
   try {
     const r = await fetch("api/hand/" + encodeURIComponent(rp.table) +
       "/" + encodeURIComponent(rp.handId), { credentials: "same-origin" });
-    if (r.status === 401) { showLogin(); return null; }
+    if (r.status === 401) { goLogin(); return null; }
     if (!r.ok) { showError("这手牌不存在,可能已随 Beta 测试数据清理。"); return null; }
     const d = await r.json();
     return d.record;
@@ -47,6 +49,7 @@ export async function loadHands() {
   try {
     const r = await fetch("api/hands?table=" + encodeURIComponent(rp.table) +
       "&limit=100", { credentials: "same-origin" });
+    if (r.status === 401) { goLogin(); return; }
     if (!r.ok) return;
     const d = await r.json();
     rp.hands = d.hands || [];

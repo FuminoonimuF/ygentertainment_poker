@@ -1,6 +1,6 @@
-/* 入口:加载登录态、登录、会话应用。 */
+/* 入口:加载登录态、会话应用;未登录统一跳转独立登录页 /login。 */
 import { $ } from "../core/dom.js";
-import { tt, loc } from "../core/i18n.js";
+import { loc } from "../core/i18n.js";
 import { escapeHtml } from "../core/format.js";
 import { IN_GAME_PATH, absFlask } from "../core/env.js";
 import { rt } from "../state/rt.js";
@@ -11,17 +11,13 @@ import { loadTiming } from "../core/timing.js";
 import { initFxPrefs } from "../core/fx.js";
 
 /* ---------------- 身份/入口 ---------------- */
-function safeNext() {
-  const next = new URLSearchParams(location.search).get("next");
-  if (!next) return null;
-  try {
-    const u = new URL(next, location.origin);
-    if (u.origin === location.origin &&
-        (u.pathname.startsWith("/game/hand-replayer/") ||
-         u.pathname === "/game/replayer")) return u.href;
-  } catch (e) { /* ignore */ }
-  return null;
+function goLogin() {
+  const here = IN_GAME_PATH
+    ? location.pathname + location.search + location.hash
+    : "/game/" + location.search + location.hash;
+  location.replace(absFlask("/login") + "?next=" + encodeURIComponent(here));
 }
+
 export async function boot() {
   await loadTiming();
   try {
@@ -32,13 +28,46 @@ export async function boot() {
   applySession();
 }
 
+function applyUserUi() {
+  const name = rt.NAME || "";
+  const avatar = rt.ME && rt.ME.avatar_url ? absFlask(rt.ME.avatar_url) : "";
+  const initial = Array.from(name.trim())[0] || "?";
+  document.querySelectorAll(".g-avatar-btn").forEach((btn) => {
+    if (name) {
+      btn.title = name;
+      btn.setAttribute("aria-label", name);
+    }
+    const img = btn.querySelector(".g-avatar-img");
+    const ini = btn.querySelector(".g-avatar-initial");
+    if (img) {
+      if (avatar) {
+        if (img.getAttribute("src") !== avatar) img.src = avatar;
+        img.hidden = false;
+      } else {
+        img.hidden = true;
+        img.removeAttribute("src");
+      }
+    }
+    if (ini) {
+      ini.textContent = initial.toUpperCase();
+      ini.hidden = !!avatar;
+    }
+  });
+  document.querySelectorAll(".g-user-name").forEach((el) => { el.textContent = name; });
+}
+
+export async function doLogout() {
+  try {
+    await fetch("/api/logout", { method: "POST", credentials: "same-origin" });
+  } catch (e) { /* 网络失败也回登录页 */ }
+  location.replace(absFlask("/login") + "?logout=1");
+}
 
 export function applySession() {
   if (rt.ME && rt.ME.logged_in) {
     rt.NAME = rt.ME.username;
-    $("#lobbyUser").innerHTML = `已登录:<b>${escapeHtml(rt.NAME)}</b>` +
-      (rt.ME.avatar_url ? ` <img src="${absFlask(rt.ME.avatar_url)}">` : "");
-    $("#loginBox").hidden = true;
+    $("#lobbyUser").innerHTML = `已登录:<b>${escapeHtml(rt.NAME)}</b>`;
+    applyUserUi();
     $("#refreshBtn").hidden = false;
     loadCloth();
     loadCardAppearance();
@@ -50,14 +79,14 @@ export function applySession() {
     if (!rt.ws || rt.ws.readyState > 1) connect("");
     return;
   }
+  /* 未登录 / 会话失效:关闭连接并跳转统一登录页,登录后回跳当前页面 */
   rt.NAME = "";
   rt.inTable = false;
   rt.STATE = null;
   rt.currentTable = null;
   initFxPrefs("");
-  $("#lobbyUser").textContent = "未登录";
+  $("#lobbyUser").textContent = "正在跳转登录…";
   $("#refreshBtn").hidden = true;
-  $("#loginBox").hidden = false;
   $("#emptyBox").hidden = true;
   $("#listBox").hidden = true;
   showLobby();
@@ -66,42 +95,5 @@ export function applySession() {
     rt.ws = null;
     try { old.close(); } catch (e) { /* ignore */ }
   }
-}
-
-export async function doLogin() {
-  const u = ($("#loginUser").value || "").trim();
-  const p = $("#loginPass").value || "";
-  const err = $("#loginErr");
-  err.textContent = "";
-  if (!u || !p) { err.textContent = "请输入用户名和密码"; return; }
-  const btn = $("#loginBtn");
-  btn.disabled = true;
-  btn.textContent = "登录中…";
-  try {
-    const r = await fetch("/api/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: u, password: p }),
-    });
-    let d = {};
-    try { d = await r.json(); } catch (e) { /* ignore */ }
-    if (!r.ok) {
-      err.textContent = tt(d.error || ("登录失败 (HTTP " + r.status + ")"));
-      return;
-    }
-    rt.ME = await (await fetch("/api/me")).json();
-    if (!rt.ME || !rt.ME.logged_in) {
-      err.textContent = tt("登录状态异常,请重试");
-      return;
-    }
-    $("#loginPass").value = "";
-    const next = safeNext();
-    if (next) { location.replace(next); return; }
-    applySession();
-  } catch (e) {
-    err.textContent = tt("网络错误,请重试");
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "登录并进入牌桌";
-  }
+  goLogin();
 }

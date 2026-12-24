@@ -249,7 +249,7 @@
   }
   #seats .seat .seat-no {
     min-width: 15px; height: 15px; line-height: 13px; font-size: 8.5px;
-    left: -5px; top: -5px;
+    left: auto; right: -5px; top: -5px;
   }
   #seats .seat .badge { top: -12px; font-size: 8.5px; padding: 1px 6px; }
   #seats .seat .status-badge,

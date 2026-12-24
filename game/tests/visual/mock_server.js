@@ -12,6 +12,7 @@ import { createHash } from "node:crypto";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const WEB_DIR = path.resolve(HERE, "../../web");
+const SHARED_DIR = path.resolve(WEB_DIR, "../../shared");
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -197,6 +198,15 @@ export async function startMock({ port = 0, state } = {}) {
       return;
     }
     let rel = decodeURIComponent(url.pathname);
+    if (rel.startsWith("/shared/")) {
+      const sf = path.normalize(path.join(SHARED_DIR, rel.slice("/shared/".length)));
+      if (!sf.startsWith(SHARED_DIR)) { send(403, "forbidden"); return; }
+      fs.readFile(sf, (err, buf) => {
+        if (err) { send(404, "not found " + rel); return; }
+        send(200, buf, MIME[path.extname(sf).toLowerCase()] || "application/octet-stream");
+      });
+      return;
+    }
     // Flask 线上路径:页面与素材都挂在 /game/ 下(index.html 以 /game/ 访问,
     // 前端据此把素材解析为 /game/throw/*.svg),mock 也按同样前缀托管
     if (rel === "/" || rel === "/game" || rel === "/game/") {

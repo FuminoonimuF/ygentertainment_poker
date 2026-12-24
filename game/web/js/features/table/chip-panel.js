@@ -8,14 +8,23 @@ import { boardsRevealing } from "./board.js";
 let autoBuyinHand = "";
 
 /* ---------------- 筹码面板 ---------------- */
-function chipAmounts(st, me) {
+function shownStackOf(st, me) {
+  // 揭晓结束前先显示派彩前筹码,避免面板提前暴露输赢
+  const pre = boardsRevealing(st) && st.result ? (st.result.pre_stacks || null) : null;
+  return pre && pre[String(me.pid)] != null
+    ? Number(pre[String(me.pid)]) : (Number(me.stack) || 0);
+}
+
+function chipAmounts(st, me, stack) {
   const pc = me.chip_pending;
   const pendingIn = (pc && !pc.applied) ? (Number(pc.buyin) || 0) : 0;
-  const remaining = Math.max(0, (Number(st.settings.buy_cap) || 0) -
-    (Number(me.buyin) || 0) - pendingIn);
+  const cap = Number(st.settings.buy_cap) || 0;
+  const cur = stack == null ? (Number(me.stack) || 0) : Number(stack);
+  // 后手上限:当前后手 + 待生效买入都不能超过上限;累计买入不设上限
+  const remaining = Math.max(0, cap - cur - pendingIn);
   const min = Number(st.settings.min_buy) || 1;
   const standard = Math.min(remaining, (Number(st.settings.bb) || 10) * 100);
-  return { remaining, min, standard };
+  return { remaining, min, standard, cap };
 }
 
 function openChipPanel(auto) {
@@ -23,8 +32,9 @@ function openChipPanel(auto) {
   const me = rt.STATE.seats.find((s) => s.pid === rt.STATE.you);
   if (!me) return;
   $("#chipMask").hidden = false;
-  const amounts = chipAmounts(rt.STATE, me);
+  const amounts = chipAmounts(rt.STATE, me, shownStackOf(rt.STATE, me));
   const input = $("#chipAmount");
+  input.max = String(Math.max(0, amounts.cap));
   if ((auto || !input.value) && amounts.standard >= amounts.min) {
     input.value = amounts.standard;
   }
@@ -35,22 +45,20 @@ function renderChipPanel(st) {
   if ($("#chipMask").hidden) return;
   const me = st.seats.find((s) => s.pid === st.you);
   if (!me) return;
-  const amounts = chipAmounts(st, me);
+  const shownStack = shownStackOf(st, me);
+  const amounts = chipAmounts(st, me, shownStack);
   const pend = me.chip_pending;
-  // 揭晓结束前先显示派彩前筹码,避免面板提前暴露输赢
-  const pre = boardsRevealing(st) && st.result ? (st.result.pre_stacks || null) : null;
-  const shownStack = pre && pre[String(me.pid)] != null
-    ? Number(pre[String(me.pid)]) : me.stack;
   $("#chipBig").innerHTML =
     `<span>当前筹码</span><b>${fmtChips(shownStack)}</b>`;
   $("#chipRows").innerHTML =
-    `累计买入:<b>${fmtChips(me.buyin)}</b> / 上限 <b>${fmtChips(st.settings.buy_cap)}</b>` +
-    ` · 累计卖出:<b>${fmtChips(me.buyout)}</b>`;
+    `累计买入:<b>${fmtChips(me.buyin)}</b>` +
+    ` · 累计卖出:<b>${fmtChips(me.buyout)}</b>` +
+    ` · 后手上限:<b>${fmtChips(amounts.cap)}</b>`;
   const notice = $("#chipNotice");
   notice.hidden = shownStack > 0;
   if (shownStack <= 0) {
     notice.textContent = amounts.remaining < amounts.min
-      ? "已达累计买入上限,请联系房主调整或结束本场"
+      ? "已达后手上限,请联系房主调整或结束本场"
       : "筹码已清空,请补码后继续";
   }
   $("#chipLimit").textContent = `还可买入 ${fmtChips(amounts.remaining)}`;
@@ -69,7 +77,7 @@ function renderChipPanel(st) {
   $("#chipIn").disabled = amounts.remaining < amounts.min;
   $("#chipOut").disabled = shownStack <= 0;
   let hint = `单次买入 ≥ ${fmtChips(st.settings.min_buy)}; ` +
-    "补齐/卖出均受房主设置约束; 对局中买入/卖出将在下一手生效。";
+    "单次买入不超过后手上限,累计买入不设上限; 对局中买入/卖出将在下一手生效。";
   if (pend && (pend.buyin || pend.buyout)) {
     const bits = [];
     if (pend.buyin) bits.push(`Buy in ${fmtChips(pend.buyin)}`);
@@ -85,10 +93,12 @@ function maybeAutoBuyin(st) {
   const me = st.seats.find((s) => s.pid === st.you);
   if (!me) return;
   if (me.stack > 0) { autoBuyinHand = ""; return; }
-  if (me.away || st.hand_state !== "idle" || !st.result) return;
+  if (me.away || st.hand_state !== "idle") return;
   // 跑马逐张翻牌结束前不要用补码弹窗盖住牌桌
   if (boardsRevealing(st)) return;
-  const key = st.result.hand_id || "";
+  // 待开始界面(结算展示已回收、result 已清空)同样提示补码,每桌只弹一次
+  const key = st.result ? (st.result.hand_id || "")
+    : (st.session === "waiting" ? `waiting:${st.table}` : "");
   if (!key || autoBuyinHand === key) return;
   autoBuyinHand = key;
   openChipPanel(true);

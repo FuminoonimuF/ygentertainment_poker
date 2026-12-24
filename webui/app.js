@@ -1,6 +1,6 @@
 /* PokerNow 数据复盘看板(服务端托管版,Material Design 3 风格)
- * - 鉴权:token 已移除。读接口公开(玩家直接浏览);
- *   写操作(运行分析/抓取日志/AI 复盘)需管理员登录(会话 Cookie,7 天)
+ * - 鉴权:与 /game/ 共用独立登录页 /login 及会话 Cookie(7 天);
+ *   页面入口由服务端守卫,会话失效时前端自动跳转统一登录页
  * - 主题:浅色/深色手动切换,偏好存 localStorage,未设置时跟随系统
  * - 布局:上下(页签吸顶)/ 左右(可收起侧边栏)切换,偏好存 localStorage
  * - 客户端抓取经扩展桥接(pokernow 标签页同源代抓),无扩展时回退服务端抓取
@@ -56,8 +56,15 @@
   }
 
   /* ---------------------------------------------------------------- */
-  /* API 封装:同源 Cookie 会话;401 时弹登录框并重试一次;自动加载指示     */
+  /* 统一认证:看板与 /game/ 共用独立登录页 /login 及同一会话 Cookie       */
   /* ---------------------------------------------------------------- */
+  function goLogin() {
+    const here = location.pathname + location.search + location.hash;
+    const next = here.startsWith("/ui/") ? here : "/ui/";
+    location.replace("/login?next=" + encodeURIComponent(next));
+  }
+
+  /* API 封装:同源 Cookie 会话;401 时跳转统一登录页;自动加载指示 */
   async function api(path, opts) {
     opts = opts || {};
     opts.credentials = "same-origin";
@@ -69,17 +76,22 @@
       loadEnd();
       throw e;
     }
-    if (r.status === 401 && !opts._retried) {
-      let needAdmin = false;
-      try { needAdmin = !!(await r.clone().json()).need_admin; }
-      catch (e) { /* noop */ }
-      if (needAdmin) {
+    if (r.status === 401) {
+      let d = {};
+      try { d = await r.clone().json(); } catch (e) { /* noop */ }
+      if (d.need_admin || d.need_login) {
         loadEnd();
-        if (await openLogin()) {
-          opts._retried = true;
-          return api(path, opts);
+        let me = null;
+        try {
+          me = await fetch(SERVICE + "/api/me",
+            { credentials: "same-origin" }).then((x) => x.json());
+        } catch (e) { /* noop */ }
+        if (me && me.logged_in) {
+          throw new Error(d.need_admin && me.role !== "admin"
+            ? "需要管理员权限" : (d.error || "没有权限执行此操作"));
         }
-        throw new Error("需要登录");
+        goLogin();
+        throw new Error("请重新登录");
       }
     }
     loadEnd();
@@ -91,19 +103,12 @@
     return r.json();
   }
 
-  /* ---------------------------------------------------------------- */
-  /* 管理员登录                                                         */
-  /* ---------------------------------------------------------------- */
-  let LOGIN_RESOLVE = null;
-  let LOGIN_PROMISE = null;
-
-  /* 会话应用:未登录显示「登录」按钮;登录后显示头像(点击出下拉菜单) */
+  /* 会话应用:登录后显示头像(点击出下拉菜单) */
   function applySession(me) {
     SESSION = (me && me.logged_in) ? me : null;
     IS_ADMIN = !!(SESSION && SESSION.role === "admin");
     document.body.classList.toggle("is-user", !!SESSION);
     document.body.classList.toggle("is-admin", IS_ADMIN);
-    $("#adminBtn").hidden = !!SESSION;
     $("#userMenu").hidden = !SESSION;
     if (SESSION) {
       paintAvatar($("#avatarImg"), $("#avatarInitial"),
@@ -119,78 +124,37 @@
   async function refreshSession() {
     loadStart();
     try {
-      const me = await fetch(SERVICE + "/api/me",
-        { credentials: "same-origin" }).then((r) => r.json());
+      const r = await fetch(SERVICE + "/api/me",
+        { credentials: "same-origin" });
+      const me = await r.json();
+      if (!me || !me.logged_in) {
+        applySession(null);
+        loadEnd();
+        goLogin();
+        return false;
+      }
       applySession(me);
+      loadEnd();
+      return true;
     } catch (e) { applySession(null); }
     loadEnd();
+    return false;
   }
 
-  /* 依赖登录态的按钮可见性:登录/退出后立即刷新,不必切换页签 */
+  /* 依赖登录态的按钮可见性 */
   function syncAdminUi() {
     $("#aiRerunWrap").hidden = !(IS_ADMIN && LAST_AI_STATUS === "done");
   }
 
-  function closeLogin(ok) {
-    $("#loginMask").hidden = true;
-    $("#loginErr").hidden = true;
-    $("#loginPass").value = "";
-    $("#loginOk").disabled = false;
-    const r = LOGIN_RESOLVE;
-    LOGIN_RESOLVE = null;
-    LOGIN_PROMISE = null;
-    if (r) r(ok);   /* 并发等待的调用共享同一结果 */
-  }
-
-  function loginErr(msg) {
-    const box = $("#loginErr");
-    box.textContent = msg;
-    box.hidden = false;
-  }
-
-  async function submitLogin() {
-    const user = $("#loginUser").value.trim();
-    const pass = $("#loginPass").value;
-    if (!user || !pass) { loginErr("请输入用户名和密码"); return; }
-    $("#loginOk").disabled = true;
-    loadStart();
-    try {
-      const r = await fetch(SERVICE + "/api/login", {
-        method: "POST", credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: user, password: pass }),
-      });
-      const d = await r.json().catch(() => ({}));
-      loadEnd();
-      if (r.ok && d.ok) {
-        await refreshSession();
-        closeLogin(true);
-        return;
-      }
-      loginErr(d.error || ("登录失败 (HTTP " + r.status + ")"));
-    } catch (e) {
-      loadEnd();
-      loginErr("网络错误: " + e.message);
-    }
-    $("#loginOk").disabled = false;
-  }
-
-  function openLogin() {
-    if (LOGIN_PROMISE) return LOGIN_PROMISE;   /* 已打开:共享同一 Promise */
-    $("#loginMask").hidden = false;
-    setTimeout(() => $("#loginPass").focus(), 60);
-    LOGIN_PROMISE = new Promise((resolve) => { LOGIN_RESOLVE = resolve; });
-    return LOGIN_PROMISE;
-  }
-
-  /* 登录即可(玩家/管理员);未登录时弹登录框,成功后返回 true */
+  /* 会话已失效时跳转统一登录页 */
   async function ensureLogin() {
     if (SESSION) return true;
-    return await openLogin();
+    goLogin();
+    return false;
   }
 
   async function checkAuth() {
-    await refreshSession();
+    return await refreshSession();
   }
 
   async function doLogout() {
@@ -198,12 +162,7 @@
       await fetch(SERVICE + "/api/logout", {
         method: "POST", credentials: "same-origin" });
     } catch (e) { /* noop */ }
-    applySession(null);
-    const pill = $("#jobPill");
-    pill.hidden = false;
-    pill.className = "pill";
-    pill.textContent = "已登出";
-    setTimeout(() => { pill.hidden = true; }, 2500);
+    location.replace("/login?logout=1");
   }
 
   /* ---------------------------------------------------------------- */
@@ -693,8 +652,18 @@
         { method: "POST", credentials: "same-origin", body: fd });
       const d = await r.json().catch(() => ({}));
       loadEnd();
-      if (r.status === 401 && d.need_admin && await openLogin()) {
-        return submitUpload();                /* 登录后重试一次 */
+      if (r.status === 401 && (d.need_admin || d.need_login)) {
+        let me = null;
+        try {
+          me = await fetch(SERVICE + "/api/me",
+            { credentials: "same-origin" }).then((x) => x.json());
+        } catch (e) { /* noop */ }
+        if (me && me.logged_in) {
+          uploadErr(d.error || "没有权限执行此操作");
+          return;
+        }
+        goLogin();
+        return;
       }
       if (!r.ok) {
         uploadErr(d.error || ("上传失败 (HTTP " + r.status + ")"));
@@ -757,7 +726,11 @@
 
   function setTheme(t, redraw) {
     document.documentElement.dataset.theme = t;
-    try { localStorage.setItem("pn_theme", t); } catch (e) { /* noop */ }
+    try {
+      localStorage.setItem("ygepn_theme", t);
+      localStorage.setItem("pn_theme", t);
+      localStorage.setItem("ygepn_ui_theme", t === "light" ? "kanban-light" : "kanban-dark");
+    } catch (e) { /* noop */ }
     paintTheme();
     if (redraw) redrawActiveTab();
   }
@@ -766,11 +739,33 @@
     setTheme(curTheme() === "dark" ? "light" : "dark", true);
   }
 
+  function storedSharedTheme() {
+    try {
+      const t = localStorage.getItem("ygepn_theme");
+      if (t === "light" || t === "dark") return t;
+      const pn = localStorage.getItem("pn_theme");
+      if (pn === "light" || pn === "dark") return pn;
+      const old = localStorage.getItem("ygepn_ui_theme");
+      if (old) return old === "kanban-light" ? "light" : "dark";
+    } catch (e) { /* noop */ }
+    return "";
+  }
+
+  /* 另一页签(看板/牌桌)切换主题时实时同步 */
+  window.addEventListener("storage", (e) => {
+    if (e.key !== "ygepn_theme" && e.key !== "pn_theme" && e.key !== "ygepn_ui_theme") return;
+    const t = storedSharedTheme();
+    if (!t || t === curTheme()) return;
+    document.documentElement.dataset.theme = t;
+    paintTheme();
+    redrawActiveTab();
+  });
+
   /* 系统主题变化时,若用户没手动选过,则跟随 */
   try {
     matchMedia("(prefers-color-scheme: dark)")
       .addEventListener("change", (e) => {
-        if (localStorage.getItem("pn_theme")) return;
+        if (storedSharedTheme()) return;
         document.documentElement.dataset.theme = e.matches ? "dark" : "light";
         paintTheme();
         redrawActiveTab();
@@ -2319,8 +2314,15 @@
         bindExportButtons();
       }));
 
-    /* 主题切换 */
+    /* 主题切换 + 全站共享语言切换 */
     $("#themeBtn").addEventListener("click", toggleTheme);
+    const langSels = [$("#langSelect"), $("#langSelect2")].filter(Boolean);
+    langSels.forEach((sel) => {
+      if (window.I18N) sel.value = I18N.lang;
+      sel.addEventListener("change", () => {
+        if (window.I18N) I18N.set(sel.value);
+      });
+    });
 
     /* 今日位次模态框 */
     $("#seatsBtn").addEventListener("click", openSeats);
@@ -2330,9 +2332,7 @@
       renderSeats();
     });
 
-    /* 登录 + 用户菜单(头像下拉:个人信息/设置/登出)+ 抽屉面板 */
-    $("#adminBtn").addEventListener("click", openLogin);
-    $("#loginOk").addEventListener("click", submitLogin);
+    /* 用户菜单(头像下拉:个人信息/设置/登出)+ 抽屉面板 */
     $("#avatarBtn").addEventListener("click", (e) => {
       e.stopPropagation();
       toggleUserDropdown();
@@ -2546,17 +2546,6 @@
       } catch (e) { toast(e.message, "err"); }
       btn.disabled = false;
     });
-    $("#loginCancel").addEventListener("click", () => closeLogin(false));
-    $("#loginMask").addEventListener("click", (e) => {
-      if (e.target === e.currentTarget) closeLogin(false);
-    });
-    $("#loginPass").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") submitLogin();
-    });
-    $("#loginUser").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") $("#loginPass").focus();
-    });
-
     /* 手动上传 ledger CSV / Full Log(双模式复用同一对话框) */
     $("#uploadLedgerBtn").addEventListener("click", () => openUpload("ledger"));
     $("#uploadLogsBtn").addEventListener("click", () => openUpload("logs"));
@@ -2633,12 +2622,12 @@
     bindExportButtons();
 
     (async () => {
-      await checkAuth();               /* 恢复管理员会话(签名 Cookie) */
+      if (!await checkAuth()) return;  /* 恢复会话;未登录跳转统一登录页 */
       const ok = await refreshHealth();
       if (ok) {
         await loadAll();
         if (new URLSearchParams(location.search).get("auto") === "1") {
-          runAnalyze();                /* 未登录会自动弹登录框 */
+          runAnalyze();                /* 未登录会跳转统一登录页 */
         }
       }
     })();

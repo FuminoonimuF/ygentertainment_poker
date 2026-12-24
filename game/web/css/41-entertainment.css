@@ -13,8 +13,9 @@
   color: #2a1206; font-size: 10px; font-weight: 800; line-height: 14px;
   white-space: nowrap;
   transform: translate(-100%, -100%);
-  transition: opacity .3s ease;
+  opacity: 0; transition: opacity .45s ease;
 }
+.streak-tag.show { opacity: 1; }
 /* 浮在名牌外侧上角:左侧座位右对齐、右侧座位左对齐,避开下注筹码 */
 .streak-tag.tag-left { transform: translate(0, -100%); }
 .streak-tag.tag-right { transform: translate(-100%, -100%); }
@@ -31,12 +32,25 @@
 }
 .streak-tag.fade { opacity: 0; }
 
+/* 火焰层独立于交互层,压在手牌/铭牌之下,只在桌布上作环绕燃烧 */
+.streak-layer {
+  position: absolute; inset: 0; pointer-events: none;
+  z-index: 2; overflow: visible;
+}
 /* 围绕名牌四边燃烧的火焰环(canvas 绘制) */
 .streak-ring {
   position: absolute; z-index: 14; pointer-events: none;
-  transition: opacity .32s ease;
+  opacity: 0; transition: opacity .65s ease;
 }
-.streak-ring.fade { opacity: 0; }
+.streak-ring.show { opacity: 1; }
+.streak-ring.fade { opacity: 0; transition-duration: .32s; }
+/* 火星在牌面层级之上,增强飞溅观感 */
+.streak-sparks {
+  position: absolute; z-index: 16; pointer-events: none;
+  opacity: 0; transition: opacity .75s ease;
+}
+.streak-sparks.show { opacity: 1; }
+.streak-sparks.fade { opacity: 0; transition-duration: .32s; }
 
 .streak-badge {
   position: absolute; z-index: 14; pointer-events: none;
@@ -54,8 +68,48 @@
   to   { opacity: 1; transform: translate(-50%, -100%) scale(1); }
 }
 .seat.streak-hot .pbox {
-  box-shadow: 0 0 0 2px rgba(255, 170, 60, .75), 0 0 22px rgba(255, 140, 40, .55);
+  box-shadow: 0 0 0 2px rgba(255, 186, 70, .9), 0 0 26px rgba(255, 132, 32, .75), 0 0 46px rgba(255, 90, 20, .35);
   animation: streakSeat 1.2s ease-in-out 2;
+}
+/* 持续连胜:铭牌偏红 + 低对比火焰纹理(内层在头像/文字之下,整体手牌之下) */
+#tableView #seats .seat.streak-burning .pbox {
+  background-color: var(--ui-surface);
+  border-color: rgba(255, 128, 66, .68);
+  box-shadow: 0 0 0 1px rgba(255, 120, 55, .35), 0 0 15px rgba(255, 84, 24, .34), var(--ui-shadow-seat);
+  transition: background-color .6s ease, border-color .6s ease, box-shadow .6s ease;
+}
+/* 偏红底色单独用伪元素淡入,避免背景突然变红 */
+#tableView #seats .seat.streak-burning .pbox::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  border-radius: inherit; opacity: 1;
+  background: linear-gradient(180deg, rgba(158, 34, 14, .62), rgba(80, 16, 10, .74));
+  animation: streakPlateTintIn .75s ease-out both;
+}
+#tableView #seats .seat.streak-burning .pbox::after {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  border-radius: inherit; opacity: .52;
+  background-image:
+    radial-gradient(ellipse 62% 86% at 16% 116%, rgba(255, 176, 76, .4), transparent 70%),
+    radial-gradient(ellipse 50% 78% at 52% 120%, rgba(255, 108, 30, .32), transparent 72%),
+    radial-gradient(ellipse 56% 75% at 86% 116%, rgba(255, 144, 46, .3), transparent 72%),
+    repeating-linear-gradient(104deg, transparent 0 11px, rgba(255, 136, 54, .11) 11px 14px, transparent 14px 23px);
+  background-size: 170% 100%, 160% 110%, 150% 100%, 160% 100%;
+  background-position: 0 0, 30% 0, 70% 0, 0 0;
+  animation: streakPlateFadeIn .85s ease-out both,
+             streakPlateTexture 3.8s ease-in-out .85s infinite alternate;
+}
+#tableView #seats .seat.streak-burning .pbox > .av,
+#tableView #seats .seat.streak-burning .pbox > .info { position: relative; z-index: 1; }
+#tableView #seats .seat.streak-burning .pbox > .seat-title { z-index: 2; }
+@keyframes streakPlateTintIn {
+  from { opacity: 0; } to { opacity: 1; }
+}
+@keyframes streakPlateFadeIn {
+  from { opacity: 0; } to { opacity: .52; }
+}
+@keyframes streakPlateTexture {
+  0% { background-position: 0 7%, 30% 4%, 70% 5%, 0 0; }
+  100% { background-position: 0 -6%, 26% -7%, 74% -5%, 8px 0; }
 }
 @keyframes streakSeat {
   0%, 100% { transform: translateY(0); }
@@ -151,6 +205,7 @@
   .streak-ring, .fly-chip { display: none; }
   .streak-badge, .bb-card { animation-duration: .12s; }
   .table-stage.badbeat-shake, .seat.streak-hot .pbox { animation: none; }
+  #tableView #seats .seat.streak-burning .pbox::after { animation: none; opacity: .52; }
 }
 /* ---------- 战绩按钮:桌面跟随顶栏,竖屏并入左侧按钮列 ---------- */
 @media (max-width: 899px) and (orientation: portrait) {

@@ -24,9 +24,6 @@ $("#backBtn").onclick = () => {
     rp.BASE + (rp.table ? "?table=" + encodeURIComponent(rp.table) : "");
 };
 $("#errorBack").onclick = () => $("#backBtn").click();
-$("#loginBtn").onclick = () => {
-  location.href = rp.BASE + "?next=" + encodeURIComponent(location.href);
-};
 $("#prevStep").onclick = () => go(-1);
 $("#nextStep").onclick = () => go(1);
 $("#playBtn").onclick = () => (rp.playing ? stopPlay() : startPlay());

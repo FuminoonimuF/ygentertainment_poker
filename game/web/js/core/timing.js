@@ -3,17 +3,17 @@ import { BASE_PATH } from "./env.js";
 
 const DEFAULTS = {
   deal: {
-    street_wait_ms: 1000, flop_first_delay_ms: 1000, flop_card_interval_ms: 300,
+    street_wait_ms: 1000, street_end_pause_ms: 700, flop_first_delay_ms: 1000, flop_card_interval_ms: 300,
     turn_reveal_delay_ms: 1000, river_reveal_delay_ms: 1000, flip_duration_ms: 400,
   },
   rit: {
     start_wait_ms: 2000, flop_stagger_ms: 300, back_wait_ms: 3000,
-    back_hold_ms: 1000, run_gap_ms: 3000, river_to_show_ms: 400,
+    back_hold_ms: 1000, run_gap_ms: 3000, river_to_show_ms: 3000,
     confirm_seconds: 10, confirm_timeout_choice: "once",
   },
   show: {
     default_show_seconds: 5, min_show_seconds: 5, max_show_seconds: 30,
-    river_to_show_ms: 2500,
+    river_to_show_ms: 1000,
     settle_seconds: 5.0, min_next_hand_seconds: 5.0, auto_next_seconds: 5.5,
   },
   turn: {

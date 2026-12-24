@@ -17,63 +17,50 @@ function clearLiveTimers() {
   boardView.liveTimers = [];
 }
 
-/* 普通(非跑马)河牌摊牌:先隐藏结果/对手底牌 river_to_show_ms 再亮牌 */
-let showHold = { key: "", until: 0, timer: null };
-/* 摊牌/跑马结算停驻:从服务器 show_deadline 计算,牌翻完+最后等待结束才显示结算码量 */
-let settleHold = { key: "", until: 0, timer: null };
+/* 结算时钟:最后一个玩家行动后等待 settle_remaining(常规 1s / 跑马河牌发完后 3s)
+   才进入结算画面;结算画面开始时立即显示结果并触发筹码归属动画。 */
+let settleClock = { key: "", until: 0, timer: null, mode: "normal" };
 
-function settleHoldActive(st) {
-  if (!st || !st.result) return false;
-  const key = st.result.hand_id || st.hand_id || "";
-  return settleHold.key === key && performance.now() < settleHold.until;
+function resultKey(st) {
+  if (!st || !st.result) return "";
+  return st.result.hand_id || st.hand_id || "";
 }
 
-function clearSettleHold() {
-  if (settleHold.timer) { clearTimeout(settleHold.timer); settleHold.timer = null; }
-  settleHold = { key: "", until: 0, timer: null };
+function settleClockActive(st) {
+  if (!st || st.hand_state !== "idle" || !st.result) return false;
+  const key = resultKey(st);
+  return !!key && settleClock.key === key && performance.now() < settleClock.until;
 }
 
-function maybeStartSettleHold(st) {
-  if (!st || st.hand_state !== "idle" || !st.result || !st.result.showdown) return;
-  const key = st.result.hand_id || st.hand_id || "";
-  if (!key || settleHold.key === key) return;
-  clearSettleHold();
-  const waitMs = Math.max(0, Number(st.show_remaining) || 0) * 1000;
-  settleHold = { key, until: performance.now() + waitMs, timer: null };
+function clearSettleClock() {
+  if (settleClock.timer) { clearTimeout(settleClock.timer); settleClock.timer = null; }
+  settleClock = { key: "", until: 0, timer: null, mode: "normal" };
+}
+
+function maybeStartSettleClock(st) {
+  if (!st || st.hand_state !== "idle" || !st.result) return;
+  const key = resultKey(st);
+  if (!key || settleClock.key === key) return;
+  clearSettleClock();
+  const isRunout = !!(st.runout || st.two_runs ||
+    (st.board2 && st.board2.length));
+  const mode = isRunout ? "runout" : "normal";
+  const raw = st.settle_remaining;
+  const sec = raw == null ? 0 : Number(raw);
+  const waitMs = Math.max(0, Number.isFinite(sec) ? sec * 1000 : 0);
+  settleClock = { key, until: performance.now() + waitMs, timer: null, mode };
   if (waitMs > 0) {
-    settleHold.timer = setTimeout(() => {
-      settleHold.timer = null;
+    settleClock.timer = setTimeout(() => {
+      settleClock.timer = null;
       const cur = rt.STATE;
-      if (cur && ((cur.result && cur.result.hand_id) || cur.hand_id || "") === key) {
-        onUpdate();
-      }
-    }, waitMs + 30);
+      if (resultKey(cur) === key) onUpdate();
+    }, waitMs + 20);
   }
 }
 
 export function showHoldActive() {
-  return showHold.until > performance.now();
-}
-
-function maybeStartShowHold(st) {
-  if (!st || st.hand_state !== "idle" || !st.result) return;
-  const res = st.result;
-  const isNormalShowdown = !!res.showdown && !st.runout && !st.two_runs &&
-    !(st.board2 && st.board2.length);
-  if (!isNormalShowdown) return;
-  const ms = Number((timing().show || {}).river_to_show_ms) || 0;
-  if (ms <= 0) return;
-  const key = res.hand_id || st.hand_id || "";
-  if (showHold.key === key) return;
-  showHold.key = key;
-  showHold.until = performance.now() + ms;
-  if (showHold.timer) clearTimeout(showHold.timer);
-  const handKey = boardView.hand;
-  showHold.timer = setTimeout(() => {
-    showHold.timer = null;
-    showHold.until = 0;
-    if (rt.STATE && (rt.STATE.hand_id || "") === handKey) onUpdate();
-  }, ms);
+  // 仅常规摊牌结算前隐藏对手底牌;跑马发牌阶段保持原有展示
+  return settleClock.mode === "normal" && settleClockActive(rt.STATE);
 }
 
 /* 发牌/跑马时长全部来自 core/timing.js(即 game/web/timing.json) */
@@ -99,8 +86,7 @@ export function boardReveal() {
 }
 
 function boardsRevealing(st) {
-  if (showHoldActive()) return true;
-  if (settleHoldActive(st)) return true;
+  if (settleClockActive(st)) return true;
   if (boardView.finalizing) return true;
   if (boardView.back1 >= 0 || boardView.back2 >= 0) return true;
   if (boardView.shown < (st.board || []).length) return true;
@@ -109,7 +95,6 @@ function boardsRevealing(st) {
 }
 
 function renderBoard(st) {
-  maybeStartShowHold(st);
   const handKey = st.hand_id || "";
   const target = (st.board || []).length;
   const target2 = (st.board2 || []).length;
@@ -127,7 +112,7 @@ function renderBoard(st) {
   } else if (handKey !== boardView.hand) {
     if (boardView.timer) { clearTimeout(boardView.timer); boardView.timer = null; }
     clearLiveTimers();
-    clearSettleHold();
+    clearSettleClock();
     boardView.finalizing = false;
     boardView.hand = handKey;
     boardView.shown = 0;
@@ -145,7 +130,8 @@ function renderBoard(st) {
       playSfx("chips", 0, 0.45);
     }
   }
-  maybeStartSettleHold(st);
+  // 必须在本手 key 初始化/重置之后再建立结算时钟(否则重连/直达结算态会被清掉)
+  maybeStartSettleClock(st);
   if (target < boardView.shown) boardView.shown = target;
   if (target2 < boardView.board2Shown) boardView.board2Shown = target2;
   if (target < boardView.liveShown) boardView.liveShown = target;
@@ -225,7 +211,6 @@ function scheduleRunout() {
   const WAIT_BEFORE_BACK = Number(rCfg.back_wait_ms) || 3000;
   const BACK_HOLD = Number(rCfg.back_hold_ms) || 1000;
   const RUN_GAP = Number(rCfg.run_gap_ms) || 3000;
-  const RIVER_TO_SHOW_MS = Number(rCfg.river_to_show_ms) || FLIP_MS;
   const target1 = (st.board || []).length;
   const target2 = (st.board2 || []).length;
   const common = target2
@@ -245,9 +230,9 @@ function scheduleRunout() {
     const pending = [];
     for (let i = from; i < target; i++) pending.push(i);
     if (!pending.length) return null;
-    // 河牌揭晓动画(放慢 + 中心扩散)属于可关闭的「发牌特效」;
-    // 普通发牌与转/河牌背是日常效果,不受开关影响
-    const slowIdx = (dealFxOn() && target === 5 && pending.includes(4)) ? 4 : -1;
+    // 河牌揭晓节奏固定,保证多端与服务端结算开始时间一致;
+    // 是否播放中心扩散特效只由 dealFxOn() 决定(见 applyEvent)
+    const slowIdx = (target === 5 && pending.includes(4)) ? 4 : -1;
     const flop = pending.filter((i) => i < 3);
     if (flop.length) {
       flop.forEach((idx, k) => push(t + k * FLOP_STAGGER, "flip", which, idx));
@@ -346,9 +331,9 @@ function scheduleRunout() {
     if (idx < events.length) {
       boardView.timer = setTimeout(step, Math.max(0, events[idx].at - ev.at));
     } else {
-      // 河牌翻完后等待配置的 river_to_show_ms 再重绘结算态
-      const tail = ev.kind === "flip" && ev.slow
-        ? Math.max(RIVER_TO_SHOW_MS, IRIS_MS) : RIVER_TO_SHOW_MS;
+      // 最后一张牌翻完(等待翻牌动画结束);停顿 3s 进入结算由 settleClock 控制
+      const tail = ev.kind === "flip"
+        ? (ev.slow ? Math.max(FLIP_MS, IRIS_MS) : FLIP_MS) : 0;
       boardView.timer = setTimeout(finishRunout, tail);
     }
   };
@@ -373,8 +358,8 @@ function finishRunout() {
   boardView.iris1 = -1;
   boardView.iris2 = -1;
   drawBoard(cur);
-  // 跑马/摊牌的最后等待未结束时先保持派彩前状态;settleHold 定时器到点后再重绘结算
-  if (!settleHoldActive(cur)) onUpdate();
+  // settleClock 未到点时 render 仍保持派彩前状态;到点由 settleClock 定时器触发结算画面
+  onUpdate();
 }
 
 /* 结算高亮:赢家最佳牌型用到的公共牌保持原色,其余淡出。 */

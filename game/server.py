@@ -302,6 +302,8 @@ class Room:
         self.closed = False               # 已结束的牌桌:阻止异步任务再开下一手
         self.session = "waiting"          # waiting|running|paused
         self.turn_task: asyncio.Task | None = None
+        self.street_task: asyncio.Task | None = None
+        self.last_action_at = 0.0
         self.auto_task: asyncio.Task | None = None
         self.rit_task: asyncio.Task | None = None
         self.show_task: asyncio.Task | None = None
@@ -333,6 +335,7 @@ class Room:
         self.last_show_button = 0
         self.show_deadline = 0.0
         self.show_delay = 0.0
+        self.settle_at = 0.0
         self.rit_common_len = 0
         self.last_was_rit = False
         self.last_runout = False
@@ -517,7 +520,7 @@ class Room:
             elif p.pid in self.last_hole:
                 # 本手结束后:自己可见完整底牌;其他人只看到已 Show 的牌
                 shown_hole = list(self.last_shown.get(p.pid, []))
-                if p.pid == pid and in_show:
+                if p.pid == pid and (in_show or self.last_folded.get(p.pid)):
                     shown_hole = list(self.last_hole[p.pid])
             seats.append({
                 "seat": seat, "pid": p.pid, "name": p.name,
@@ -613,6 +616,8 @@ class Room:
             "rit_pending": rit_pending,
             "show_choices": show_choices,
             "show_remaining": max(0.0, self.show_deadline - now) if in_show else 0,
+            "settle_remaining": (max(0.0, self.settle_at - now)
+                                 if (hand is None and self.settle_at) else 0.0),
             "ledger": ledger,
             "turn_deadline": (self.turn_deadline - time.time())
             if self.turn_deadline else 0,
@@ -828,7 +833,8 @@ class Room:
                         act = "fold" if offline_actor else (
                             "check" if legal.get("check") else "fold")
                         try:
-                            self.hand.act(pid, act)
+                            self.last_action_at = time.time()
+                            self.hand.act(pid, act, defer_street=True)
                         except HandError:
                             pass
                         if offline_actor:
@@ -841,10 +847,70 @@ class Room:
         except Exception:                              # noqa: BLE001
             log.exception("turn loop failed table=%s", self.id)
 
+    def _cancel_street_task(self):
+        task = self.street_task
+        self.street_task = None
+        if task is not None and task is not asyncio.current_task():
+            task.cancel()
+
+    def _schedule_street_advance(self):
+        self._cancel_street_task()
+        if self.closed or self.hand is None or not getattr(self.hand, "street_pending", False):
+            return
+        delay = float(TIMING.get("deal", {}).get("street_end_pause_ms", 700)) / 1000.0
+        self.street_task = asyncio.create_task(self._advance_street_later(delay))
+
+    async def _advance_street_later(self, delay: float):
+        try:
+            await asyncio.sleep(max(0.0, delay))
+            while not self.closed and self.session == "paused":
+                await asyncio.sleep(0.2)
+            if (self.closed or self.hand is None
+                    or not getattr(self.hand, "street_pending", False)):
+                return
+            self.street_task = None
+            self.hand.finish_pending_street()
+            await self.after_action()
+        except asyncio.CancelledError:
+            pass
+
+    def _active_players(self):
+        return [p for p in self.table.players.values()
+                if p.seat is not None and p.stack > 0 and not p.sitting_out]
+
+    def _enter_waiting_after_settle(self):
+        """结算展示结束且不足 2 人可继续时:回收牌面/结果,回到待开始界面。"""
+        if self.closed:
+            return
+        self.session = "waiting"
+        self._cancel_auto()
+        self._cancel_show_timer()
+        self.show_deadline = 0.0
+        self.show_delay = 0.0
+        self.settle_at = 0.0
+        self.last_result = None
+        self.last_board = []
+        self.last_board2 = []
+        self.last_hole = {}
+        self.last_folded = {}
+        self.last_shown = {}
+        self.last_pot = 0
+        self.last_show_button = 0
+        self.last_action = None
+        self.last_text_log = []
+        self.rit_common_len = 0
+        self.last_runout = False
+        self.last_was_rit = False
+        self._last_board_len = 0
+        self.pending_chip.clear()
+        beta_event("session_waiting", table=self.id)
+
     def _cancel_auto(self):
-        if self.auto_task:
-            self.auto_task.cancel()
-            self.auto_task = None
+        # 与 turn timer 同理:自动开桌任务自己调用时不要 cancel 当前任务
+        task = self.auto_task
+        self.auto_task = None
+        if task is not None and task is not asyncio.current_task():
+            task.cancel()
 
     def _cancel_show_timer(self):
         task = self.show_task
@@ -873,8 +939,14 @@ class Room:
                 # 暂停期间不强行收 Show;恢复后再继续计时
                 return
             self.show_deadline = 0.0
+            self.settle_at = 0.0
             if self.show_task is asyncio.current_task():
                 self.show_task = None
+            if (self.session == "running" and self.hand is None
+                    and len(self._active_players()) < 2):
+                self._enter_waiting_after_settle()
+                await self.broadcast()
+                return
             await self.broadcast()
             self._schedule_next()
         except asyncio.CancelledError:
@@ -884,8 +956,7 @@ class Room:
         if self.closed or self.session != "running" or self.hand is not None:
             self._cancel_auto()
             return
-        active = [p for p in self.table.players.values()
-                  if p.seat is not None and p.stack > 0 and not p.sitting_out]
+        active = self._active_players()
         if len(active) < 2:
             self._cancel_auto()
             return
@@ -911,10 +982,13 @@ class Room:
             if not self.closed and self.session == "running" and self.hand is None:
                 # 间隔结束:Show 窗口同时结束,随后开下一手
                 self.show_deadline = 0.0
+                self.settle_at = 0.0
                 self._cancel_show_timer()
                 try:
                     self.start_hand()
                 except HandError:
+                    if self.session == "running" and len(self._active_players()) < 2:
+                        self._enter_waiting_after_settle()
                     await self.broadcast()
                     return
                 await self._after_start()
@@ -934,6 +1008,8 @@ class Room:
             raise HandError(f"Show 还可进行 {int(left) + 1} 秒")
         self._cancel_rit_timer()
         self._cancel_show_timer()
+        self._cancel_street_task()
+        self.last_action_at = 0.0
         self.last_result = None
         self.last_action = None
         self.action_seq = 0
@@ -949,6 +1025,7 @@ class Room:
         self.last_board2 = []
         self.last_shown = {}
         self.show_deadline = 0.0
+        self.settle_at = 0.0
         self.hand = self.table.start_hand()
         self.next_hand_pids.clear()
         self.pending_chip.clear()
@@ -991,8 +1068,12 @@ class Room:
                 self._cancel_rit_timer()
         elif hand.state == "betting":
             self._cancel_rit_timer()
-            self._start_turn_timer()
-            await self._maybe_bot_turn()
+            if getattr(hand, "street_pending", False):
+                self._cancel_turn_timer()
+                self._schedule_street_advance()
+            else:
+                self._start_turn_timer()
+                await self._maybe_bot_turn()
         else:
             self._cancel_rit_timer()
             await self._finish_hand()
@@ -1013,11 +1094,15 @@ class Room:
             act = {}
             buyin = int(ent.get("buyin") or 0)
             if buyin > 0:
-                try:
-                    self.table.buyin(pid, buyin)
-                    act["buyin"] = buyin
-                except HandError:
-                    pass
+                # 后手上限约束:若本手赢牌导致当前后手已接近上限,只补到上限
+                allowed = max(0, self.settings.buy_cap - p.stack)
+                apply_amt = min(buyin, allowed)
+                if apply_amt >= self.settings.min_buy:
+                    try:
+                        self.table.buyin(pid, apply_amt)
+                        act["buyin"] = apply_amt
+                    except HandError:
+                        pass
             if "buyout" in ent:
                 bo = ent.get("buyout")
                 amt = p.stack if bo == "all" else min(int(bo or 0), p.stack)
@@ -1102,7 +1187,9 @@ class Room:
         self.show_delay = 0.0
         show_cfg = TIMING["show"]
         min_show = int(show_cfg["min_show_seconds"])
+        # show_wait 既是 Show 窗口,也是结算画面持续时长(由房主设置控制)
         show_wait = max(min_show, int(self.settings.show_seconds))
+        now = time.time()
         if self.last_runout:
             two_runs = bool(hand.board2)
             common = max(0, min(self.rit_common_len, len(hand.board),
@@ -1116,14 +1203,16 @@ class Room:
             start_s = float(r_cfg["start_wait_ms"]) / 1000.0
             wait_s = float(r_cfg["back_wait_ms"]) / 1000.0
             hold_s = float(r_cfg["back_hold_ms"]) / 1000.0
+            iris_s = float(r_cfg.get("iris_duration_ms", 1600)) / 1000.0
             # 河牌揭晓比普通街更久(前端 RIVER_SLOW_HOLD/IRIS_MS),估算也要用这个停留
-            slow_hold_s = max(hold_s, float(r_cfg.get("iris_duration_ms", 1600)) / 1000.0)
+            slow_hold_s = max(hold_s, iris_s)
             gap_s = float(r_cfg["run_gap_ms"]) / 1000.0
-            # 前端末张牌翻完后等 max(river_to_show, iris) 再重绘结算态
-            show_gap_s = max(float(r_cfg["river_to_show_ms"]),
-                             float(r_cfg.get("iris_duration_ms", 1600))) / 1000.0
+            # 河牌翻完后等待 rit.river_to_show_ms(=3s) 才进入结算画面
+            river_wait_s = float(r_cfg.get("river_to_show_ms", 3000)) / 1000.0
+            reveal_s = max(flip_s, iris_s)
+            show_gap_s = reveal_s + river_wait_s
             if common >= 5:
-                runout = 0.0
+                runout = river_wait_s
             else:
                 if common >= 4:
                     run_sec = slow_hold_s
@@ -1135,13 +1224,17 @@ class Room:
                     runout = start_s + run_sec + gap_s + run_sec + show_gap_s
                 else:
                     runout = start_s + run_sec + show_gap_s
-            self.show_delay = runout + show_wait
-        elif hand.went_to_showdown:
-            # 普通(非跑马)河牌摊牌:先停留 river_to_show_ms 再亮牌/展示结果
+            pre_settle = runout
+        else:
+            # 常规手牌:最后一家决策后 1s 进入结算画面(已包含街末展示停顿)
             river_gap_ms = float(show_cfg.get("river_to_show_ms", 0) or 0)
-            if river_gap_ms > 0:
-                self.show_delay = river_gap_ms / 1000.0 + show_wait
-        self.show_deadline = time.time() + (self.show_delay or show_wait)
+            pre_settle = river_gap_ms / 1000.0 if river_gap_ms > 0 else 0.0
+            if self.last_action_at and pre_settle > 0:
+                elapsed = max(0.0, now - self.last_action_at)
+                pre_settle = max(0.0, pre_settle - elapsed)
+        self.settle_at = now + pre_settle
+        self.show_deadline = now + pre_settle + show_wait
+        self.show_delay = pre_settle + show_wait
         self._start_show_timer()
         try:
             self.last_text_log = build_text_log(hist, names)
@@ -1173,10 +1266,22 @@ class Room:
         # ---- 连胜:赢家 +1,其他人清零;达到 3 之后每赢一手都播报
         awards = interactions.awards_by_pid(hist.get("pots") or [])
         winner_pids = [pid for pid, amt in awards.items() if amt > 0]
+        all_pids = set(self.table.players.keys())
+        hand_pids = {p.pid for p in hand.players.values()}
+        # 热点判定:是否在本手损失了筹码。
+        # 未投入任何筹码就弃牌(或本手未参与)不打断连胜;
+        # 投入过盲注/下注后弃牌,或参与摊牌落败,都会清零连胜。
+        folded_free_pids = {
+            p.pid for p in hand.players.values()
+            if p.folded and int(getattr(p, "committed", 0) or 0) == 0
+        }
+        protected_pids = folded_free_pids | (all_pids - hand_pids)
         self.win_streak = entertainment.update_streaks(
-            self.win_streak, winner_pids, self.table.players.keys())
+            self.win_streak, winner_pids, all_pids,
+            protected_pids=protected_pids)
         names_map = {p.pid: p.name for p in self.table.players.values()}
-        for ev in entertainment.streak_events(self.win_streak, names_map):
+        for ev in entertainment.streak_events(
+                self.win_streak, names_map, only_pids=winner_pids):
             self.event_queue.append(ev)
         # ---- 天塌了:底池 > 阈值且 turn 领先者被反超
         bb = entertainment.detect_bad_beat(
@@ -1243,7 +1348,7 @@ class Room:
             p = self.table.players.get(pid)
             if p and p.stack == 0:
                 amt = min(self.settings.bb * 100,
-                          self.settings.buy_cap - p.total_buyin)
+                          max(0, self.settings.buy_cap - p.stack))
                 if amt >= self.settings.min_buy:
                     try:
                         self.table.buyin(pid, amt)
@@ -1317,12 +1422,15 @@ class Room:
                 act = "call" if legal.get("call") else "fold"
             if act == "call" and legal.get("call", 0) <= 0:
                 act = "check" if legal.get("check") else "fold"
+            self.last_action_at = time.time()
             if act == "raise_to":
                 lo = legal["raise"]["min_to"]
                 hi = legal["raise"]["max_to"]
-                self.hand.act(pid, "raise_to", random.choice([lo, min(hi, lo * 2)]))
+                self.hand.act(pid, "raise_to",
+                              random.choice([lo, min(hi, lo * 2)]),
+                              defer_street=True)
             else:
-                self.hand.act(pid, act)
+                self.hand.act(pid, act, defer_street=True)
             await self.after_action()
         except asyncio.CancelledError:
             pass
@@ -1334,6 +1442,7 @@ class Room:
             try:
                 if (self.hand is not None and self.hand.state == "betting"
                         and self.hand.action_on == pid):
+                    self.last_action_at = time.time()
                     self.hand.act(pid, "fold")
                     await self.after_action()
             except Exception:                          # noqa: BLE001
@@ -1372,7 +1481,8 @@ class Room:
         self.table.sit(pid, name, f"bot{self.bot_seq}")
         self.table.assign_seats([pid])
         amt = min(self.settings.bb * 100,
-                  self.settings.buy_cap - self.table.players[pid].total_buyin)
+                  max(0, self.settings.buy_cap
+                      - self.table.players[pid].stack))
         if amt >= self.settings.min_buy:
             self.table.buyin(pid, amt)
         self.bots.add(pid)
@@ -1413,6 +1523,7 @@ class Room:
         self._cancel_auto()
         # 对局中暂停:停掉行动计时,所有玩家与机器人均禁止操作
         self._cancel_turn_timer()
+        self._cancel_street_task()
         beta_event("game_pause", table=self.id)
 
     async def resume(self):
@@ -1421,8 +1532,7 @@ class Room:
         self.session = "running"
         beta_event("game_resume", table=self.id)
         if self.hand is None:
-            active = [p for p in self.table.players.values()
-                      if p.seat is not None and p.stack > 0 and not p.sitting_out]
+            active = self._active_players()
             if len(active) < 2:
                 raise HandError("可行动玩家不足 2 人")
             if self.show_deadline > time.time():
@@ -1434,8 +1544,11 @@ class Room:
             await self._after_start()
         else:
             if self.hand.state == "betting":
-                self._start_turn_timer()
-                await self._maybe_bot_turn()
+                if getattr(self.hand, "street_pending", False):
+                    self._schedule_street_advance()
+                else:
+                    self._start_turn_timer()
+                    await self._maybe_bot_turn()
             elif self.hand.state == "rit":
                 await self._maybe_bots_rit()
                 if self.hand is not None and self.hand.state == "rit":
@@ -1480,6 +1593,8 @@ class Room:
         self._cancel_turn_timer()
         self._cancel_rit_timer()
         self._cancel_show_timer()
+        self._cancel_street_task()
+        self.settle_at = 0.0
         if self.bot_task:
             self.bot_task.cancel()
             self.bot_task = None
@@ -1652,11 +1767,10 @@ class Room:
                 raise HandError("买入金额需 > 0")
             if amount < self.settings.min_buy:
                 raise HandError(f"单次买入不得低于 {self.settings.min_buy}")
-            staged = int(ent.get("buyin") or 0)
-            if p.total_buyin + staged + amount > self.settings.buy_cap:
+            if amount > self.settings.buy_cap:
                 raise HandError(
-                    f"超出买入上限:累计已买 {p.total_buyin + staged},"
-                    f"上限 {self.settings.buy_cap}")
+                    f"单次买入不得超过后手上限 {self.settings.buy_cap}")
+            staged = int(ent.get("buyin") or 0)
             ent["buyin"] = staged + amount
             ent.pop("applied", None)
             await self.send_notice(pid, "买入已提交,下一手生效", "buyin")
@@ -1728,7 +1842,9 @@ class Room:
             elif kind == "action":
                 if not self.hand or pid != self.hand.action_on:
                     raise HandError("未轮到你行动")
-                self.hand.act(pid, msg.get("action"), msg.get("amount"))
+                self.last_action_at = time.time()
+                self.hand.act(pid, msg.get("action"), msg.get("amount"),
+                              defer_street=True)
                 await self.after_action()
             elif kind == "rit":
                 if not self.hand or self.hand.state != "rit":

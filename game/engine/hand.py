@@ -73,6 +73,7 @@ class Hand:
         self.min_raise = bb
         self.last_full_raise = bb
         self.action_on: int | None = None
+        self.street_pending = False  # 本街最后行动完成,等待短暂展示下注后再发下一街
         self.state = "init"          # init|betting|rit|done
         self.actions: list[dict] = []
         self.results: dict | None = None
@@ -111,6 +112,11 @@ class Hand:
                 return s
         return None
 
+    def _next_pid(self, after_seat: int, pred) -> int | None:
+        """按顺时针找 after_seat 之后第一个满足条件的玩家,返回 pid(action_on 统一为 pid)。"""
+        nxt = self._next_seat(after_seat, pred)
+        return self.seats[nxt] if nxt is not None else None
+
     def pot_total(self) -> int:
         return sum(p.committed for p in self.players.values())
 
@@ -136,7 +142,7 @@ class Hand:
         self.current_bet = max(p.bet for p in self.players.values())
         self.min_raise = self.last_full_raise = self.bb
         self.street = 0
-        self.action_on = self._next_seat(self.bb_seat, lambda p: (not p.folded and not p.all_in and p.stack > 0))
+        self.action_on = self._next_pid(self.bb_seat, lambda p: (not p.folded and not p.all_in and p.stack > 0))
         self.state = "betting"
         self._log("start", blind_seats=[sb_seat, bb_seat])
 
@@ -176,7 +182,8 @@ class Hand:
         return out
 
     # ---------------- 动作 ----------------
-    def act(self, pid: int, action: str, amount: int | None = None) -> list[dict]:
+    def act(self, pid: int, action: str, amount: int | None = None,
+            defer_street: bool = False) -> list[dict]:
         if self.state != "betting":
             raise HandError("当前不可行动")
         if pid != self.action_on:
@@ -235,18 +242,21 @@ class Hand:
                    "street": STREETS[self.street], "all_in": p.all_in,
                    "open_bet": bool(is_open_bet)})
         self.actions.extend(ev)
-        self._advance()
+        self._advance(defer_street=defer_street)
         return ev
 
     # ---------------- 推进 ----------------
-    def _advance(self):
+    def _advance(self, defer_street: bool = False):
         alive = self.active()
         if len(alive) == 1:
             self._end_single(alive[0])
             return
         to_act = [p for p in alive if not p.all_in]
         if not to_act:
-            self._finish_betting()
+            if defer_street:
+                self._defer_street()
+            else:
+                self._finish_betting()
             return
         # 本街是否结束:所有可行动者已行动且注额追平
         pending = [p for p in to_act
@@ -257,13 +267,33 @@ class Hand:
                                              and q.stack > 0
                                              and (not q.acted or q.bet < self.current_bet)))
             if nxt is None:
-                self._finish_betting()
+                if defer_street:
+                    self._defer_street()
+                else:
+                    self._finish_betting()
             else:
                 self.action_on = self.seats[nxt]
             return
+        if defer_street:
+            self._defer_street()
+        else:
+            self._finish_betting()
+
+    def _defer_street(self):
+        """保留本街最终下注画面,等待房主侧短暂停顿后再发下一街/摊牌。"""
+        self.action_on = None
+        self.street_pending = True
+
+    def finish_pending_street(self) -> bool:
+        """停顿结束:真正进入下一街/跑马/摊牌。"""
+        if self.state != "betting" or not self.street_pending:
+            return False
+        self.street_pending = False
         self._finish_betting()
+        return True
 
     def _finish_betting(self):
+        self.street_pending = False
         if self.street >= 3:
             self._begin_showdown()
             return
@@ -283,7 +313,7 @@ class Hand:
             p.acted = False
         self.current_bet = 0
         self.min_raise = self.last_full_raise = self.bb
-        self.action_on = self._next_seat(self.button_seat, lambda p: (not p.folded and not p.all_in and p.stack > 0))
+        self.action_on = self._next_pid(self.button_seat, lambda p: (not p.folded and not p.all_in and p.stack > 0))
         # 若 action_on 恰好是唯一可行动的一人,补位
         if self.action_on is None:
             self._pond_all_in()
@@ -359,6 +389,7 @@ class Hand:
         self._begin_showdown(two_runs)
 
     def _end_single(self, winner: HandPlayer):
+        self.street_pending = False
         amount = self.pot_total()
         winner.stack += amount
         self._log("win", pid=winner.pid, amount=amount, reason="others_folded")

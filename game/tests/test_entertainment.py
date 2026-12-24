@@ -82,6 +82,16 @@ class TestStreak(unittest.TestCase):
         ev = E.streak_events(s, {3: "A", 4: "B", 5: "C"})
         self.assertEqual([e["pid"] for e in ev], [3])
 
+    def test_03b_fold_does_not_break_streak(self):
+        # 1 弃牌保留 3 连胜,2 赢牌 +1,3 参战落败清零,4 未参与保留
+        s = E.update_streaks({1: 3, 2: 2, 3: 4, 4: 3}, [2],
+                             [1, 2, 3, 4], protected_pids=[1, 4])
+        self.assertEqual(s, {1: 3, 2: 3, 3: 0, 4: 3})
+        # 仅播报本手赢家,弃牌/未参与玩家不会重复触发火焰动画
+        ev = E.streak_events(s, {1: "A", 2: "B", 3: "C", 4: "D"},
+                             only_pids=[2])
+        self.assertEqual([e["pid"] for e in ev], [2])
+
 
 class TestBadBeat(unittest.TestCase):
     def test_01_detects_turn_leader_losing(self):
@@ -235,6 +245,29 @@ class TestRoomIntegration(unittest.TestCase):
         # state 里座位带连胜数,客户端据此常驻展示
         seat = [s for s in room._view(1)["seats"] if s["pid"] == 1][0]
         self.assertEqual(seat["streak"], 3)
+
+    def test_08b_fold_without_investment_keeps_streak(self):
+        room = self.make_room()
+        room.win_streak = {1: 3, 2: 2}
+        # Alice 未投入筹码直接弃牌,Bob 收池
+        p1 = HandPlayer(1, "As Ad", folded=True)
+        p2 = HandPlayer(2, "Qc Jc")
+        self.finish(room, "Kc 9d 7h 2s 3c", [p1, p2], 300, {2: 300}, "h-free")
+        self.assertEqual(room.win_streak[1], 3)
+        self.assertEqual(room.win_streak[2], 3)
+        streaks = [e for e in room.event_queue if e["t"] == "streak"]
+        self.assertEqual([e["pid"] for e in streaks], [2])
+
+    def test_08c_fold_after_blind_investment_breaks_streak(self):
+        room = self.make_room()
+        room.win_streak = {1: 3, 2: 2}
+        # Alice 已投入盲注后弃牌,属于损失筹码,连胜打断
+        p1 = HandPlayer(1, "As Ad", folded=True)
+        p1.committed = 10
+        p2 = HandPlayer(2, "Qc Jc")
+        self.finish(room, "Kc 9d 7h 2s 3c", [p1, p2], 300, {2: 300}, "h-paid")
+        self.assertEqual(room.win_streak[1], 0)
+        self.assertEqual(room.win_streak[2], 3)
 
     def test_09_bad_beat_queued_with_big_pot(self):
         room = self.make_room()
