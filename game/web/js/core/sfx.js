@@ -17,7 +17,7 @@ const SFX_VOL = {
 };
 let lastSfx = { name: "", t: 0 };
 // 音频也加版本号,避免 WebView 缓存住旧音效
-const SFX_VER = "20261225";
+const SFX_VER = "20261226";
 let ready = false;
 let master = 1;
 
