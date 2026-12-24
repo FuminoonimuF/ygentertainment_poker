@@ -24,6 +24,12 @@
 
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const pickDoc = (doc) => {
+    if (!doc) return "";
+    if (typeof doc === "string") return doc;
+    const lang = (window.I18N && I18N.lang) || "zh";
+    return doc[lang] || doc.zh || "";
+  };
   const num = (v, d = 1) => (v == null || v === "" ? "-" :
     Number(v).toLocaleString("zh-CN", { maximumFractionDigits: d }));
   const signed = (v) => (v == null || v === "" ? "-" :
@@ -1592,57 +1598,11 @@
   /* ---------------------------------------------------------------- */
   /* Rank 页签:PN-Rank 水平分排行 + 算法简介                            */
   /* ---------------------------------------------------------------- */
-  const RANK_DOC = [
-    /* 页面卡片头已有「PNPP 水平分」标题,此处不再重复大标题 */
-    "**PNPP = 历史最佳 50 场的加权总和(osu! 式 PP)**:每场先按下方规则算出**单场 PNPP**(= 经验 PP + 技术 PP),再把历史所有场次**从高到低排序**,取**前 50 场**,第 k 高场次乘权重 **0.95^(k-1)** 求和——**前 10 场权重最高,之后依次递减**(第 1 场 100%、第 2 场 95%、第 10 场约 63%、第 50 场约 8%)。**50 场以外的场次不参与计数**:堆局数不再线性涨分,只有打出更高分的对局才能提升总分。只统计**有手牌日志**的局;每局入库后从日志全量重算,结果确定、可回溯。",
-    "",
-    "> PNPP = Σ(k=1..min(50, 场数)) 单场 PNPP_k × 0.95^(k-1)",
-    "",
-    "> 单场 PNPP = 经验 PP(按局阶梯) + 技术 PP(GQ × 折扣/加成)",
-    "",
-    "### 最佳场次加权(osu! PP 式)",
-    "",
-    "- 每场得分 = 该局的经验 PP + 技术 PP;按得分降序排列;**前 10 场是权重最高的一档**(权重 100%→63%),第 11~50 场继续依次下降(60%→8%);",
-    "- 超过 50 场的老对局不再计入;新对局只有打进前 50 才会提升总分(可能把旧的低分局挤出去);",
-    "- 「查看详情」列出入选场次的日期、单场分、权重与加权贡献。",
-    "",
-    "### 经验 PP(出勤,按局计)",
-    "",
-    "- 第 1~10 局每局 +15、第 11~25 局每局 +10、第 26 局起每局 +6——边际递减,出勤不主导分数;",
-    "- v1.0 按手数计(每满 10 手 +2),深筹长局的差距被手数放大;v1.1 起改为按局。",
-    "",
-    "### 每局技术 PP(指标驱动,与手量/盈亏解耦)",
-    "",
-    "每局由六个组件合成 0~100 的局技术分 GQ(括号内为权重),再乘折扣/加成因子,满标尺度 60:",
-    "",
-    "- **入池纪律 VPIP(20%)**:25~45% 带内满分,带外线性衰减——**入池率越高,这项分越低**;",
-    "- **摊牌胜率 W$SD(20%)**:30%→0 分、60%→满分,**摊牌胜率越高分越高**;",
-    "- **EV 决策(20%)**:每个全下时刻用牌面+亮牌重建各方权益(能精确枚举就精确算,组合过多用 300 次定种子模拟),取该局**全下时刻平均权益**入分——看钱打进去得对不对,不看结算结果;",
-    "- **翻前攻击 PFR(15%)**:12~26% 带内满分;",
-    "- **翻后攻击系数 AF(15%)**:1.5~3.5 带内满分;",
-    "- **C-Bet 率(10%)**:35~65% 带内满分;无机会记中性 0.5,不惩罚。",
-    "",
-    "折扣/加成因子(乘在该局技术分上,以此类推):",
-    "",
-    "- **入池过高折扣**:VPIP > 50% 起每 +1% ×(1−0.012),最低 ×0.70;",
-    "- **摊牌胜率加成**:W$SD > 50% 起每 +1% ×(1+0.015),最高 ×1.25;",
-    "- **跟注站折扣**:WTSD > 35%(什么牌都跟到摊牌)起每 +1% ×(1−0.012),最低 ×0.80;",
-    "- **翻前攻击加成**:PFR > 18% 起每 +1% ×(1+0.012),最高 ×1.15。",
-    "",
-    "其他约定:局技术分按手数**向中性 50 收缩**(先验 12 手),防 5 手短局刷极端分;净盈亏(bb)**不进**技术分,只保留「运气调整 bb/100」展示列供对照运气成分。",
-    "",
-    "### 表格字段",
-    "",
-    "- **暂定**:计分局数 < 5 时分数带 ? 号,样本太少仅供参考;",
-    "- 点「查看详情」:加权分数两项分解(可加和)、**最佳场次加权明细**(日期/单场分/权重/贡献)、入选场次的六组件/四因子均值、能力六维多边形图;",
-    "- 管理员调筹码、无日志的账本局,均不计入分数。",
-    "",
-    "### 版本 Changelog",
-    "",
-    "- **v1.2(2026-12-22)**:改为 **osu! 式最佳场次加权**——不再把所有局线性累加,只取历史最高分的 50 场,按 0.95^(k-1) 从高到低加权求和;50 场以外不计数;",
-    "- **v1.1(2026-11-26)**:局本位重构。经验 PP 由「按手数」(每满 10 手 +2)改为**按局阶梯**;废除逐手表现分、K 权重带与狗运折扣,改为**每局六项技术指标 + EV 全下权益**合成;新增 VPIP/WTSD 折扣与 W$SD/PFR 加成因子;净盈亏降为展示列;暂定标记改为 <5 局;",
-    "- **v1.0(旧,代码内编号 pnpp-2.0)**:逐手累加制——表现分 = K×max(0, EV 调整净 bb ÷ A)、每满 10 手 +2、狗运手 ×0.8。问题:分数差距被手数放大,且「赢得越多分越高」,技术指标不进分。",
-  ].join("\n");
+  const RANK_DOC_I18N = {
+    zh: "**PNPP = 历史最佳 50 场的加权总和(osu! 式 PP)**:每场先按下方规则算出**单场 PNPP**(= 经验 PP + 技术 PP),再把历史所有场次**从高到低排序**,取**前 50 场**,第 k 高场次乘权重 **0.95^(k-1)** 求和——**前 10 场权重最高,之后依次递减**(第 1 场 100%、第 2 场 95%、第 10 场约 63%、第 50 场约 8%)。**50 场以外的场次不参与计数**:堆局数不再线性涨分,只有打出更高分的对局才能提升总分。只统计**有手牌日志**的局;每局入库后从日志全量重算,结果确定、可回溯。\n\n> PNPP = Σ(k=1..min(50, 场数)) 单场 PNPP_k × 0.95^(k-1)\n\n> 单场 PNPP = 经验 PP(按局阶梯) + 技术 PP(GQ × 折扣/加成)\n\n### 最佳场次加权(osu! PP 式)\n\n- 每场得分 = 该局的经验 PP + 技术 PP;按得分降序排列;**前 10 场是权重最高的一档**(权重 100%→63%),第 11~50 场继续依次下降(60%→8%);\n- 超过 50 场的老对局不再计入;新对局只有打进前 50 才会提升总分(可能把旧的低分局挤出去);\n- 「查看详情」列出入选场次的日期、单场分、权重与加权贡献。\n\n### 经验 PP(出勤,按局计)\n\n- 第 1~10 局每局 +15、第 11~25 局每局 +10、第 26 局起每局 +6——边际递减,出勤不主导分数;\n- v1.0 按手数计(每满 10 手 +2),深筹长局的差距被手数放大;v1.1 起改为按局。\n\n### 每局技术 PP(指标驱动,与手量/盈亏解耦)\n\n每局由六个组件合成 0~100 的局技术分 GQ(括号内为权重),再乘折扣/加成因子,满标尺度 60:\n\n- **入池纪律 VPIP(20%)**:25~45% 带内满分,带外线性衰减——**入池率越高,这项分越低**;\n- **摊牌胜率 W$SD(20%)**:30%→0 分、60%→满分,**摊牌胜率越高分越高**;\n- **EV 决策(20%)**:每个全下时刻用牌面+亮牌重建各方权益(能精确枚举就精确算,组合过多用 300 次定种子模拟),取该局**全下时刻平均权益**入分——看钱打进去得对不对,不看结算结果;\n- **翻前攻击 PFR(15%)**:12~26% 带内满分;\n- **翻后攻击系数 AF(15%)**:1.5~3.5 带内满分;\n- **C-Bet 率(10%)**:35~65% 带内满分;无机会记中性 0.5,不惩罚。\n\n折扣/加成因子(乘在该局技术分上,以此类推):\n\n- **入池过高折扣**:VPIP > 50% 起每 +1% ×(1−0.012),最低 ×0.70;\n- **摊牌胜率加成**:W$SD > 50% 起每 +1% ×(1+0.015),最高 ×1.25;\n- **跟注站折扣**:WTSD > 35%(什么牌都跟到摊牌)起每 +1% ×(1−0.012),最低 ×0.80;\n- **翻前攻击加成**:PFR > 18% 起每 +1% ×(1+0.012),最高 ×1.15。\n\n其他约定:局技术分按手数**向中性 50 收缩**(先验 12 手),防 5 手短局刷极端分;净盈亏(bb)**不进**技术分,只保留「运气调整 bb/100」展示列供对照运气成分。\n\n### 表格字段\n\n- **暂定**:计分局数 < 5 时分数带 ? 号,样本太少仅供参考;\n- 点「查看详情」:加权分数两项分解(可加和)、**最佳场次加权明细**(日期/单场分/权重/贡献)、入选场次的六组件/四因子均值、能力六维多边形图;\n- 管理员调筹码、无日志的账本局,均不计入分数。\n\n### 版本 Changelog\n\n- **v1.2(2026-12-22)**:改为 **osu! 式最佳场次加权**——不再把所有局线性累加,只取历史最高分的 50 场,按 0.95^(k-1) 从高到低加权求和;50 场以外不计数;\n- **v1.1(2026-11-26)**:局本位重构。经验 PP 由「按手数」(每满 10 手 +2)改为**按局阶梯**;废除逐手表现分、K 权重带与狗运折扣,改为**每局六项技术指标 + EV 全下权益**合成;新增 VPIP/WTSD 折扣与 W$SD/PFR 加成因子;净盈亏降为展示列;暂定标记改为 <5 局;\n- **v1.0(旧,代码内编号 pnpp-2.0)**:逐手累加制——表现分 = K×max(0, EV 调整净 bb ÷ A)、每满 10 手 +2、狗运手 ×0.8。问题:分数差距被手数放大,且「赢得越多分越高」,技术指标不进分。",
+    en: "**PNPP = weighted sum of your best 50 games (osu!-style PP)**: Each game first gets a **single-game PNPP** (= Experience PP + Skill PP). All games are **sorted from highest to lowest**, the **top 50** are taken, and the k-th highest is weighted by **0.95^(k-1)** and summed — **the top 10 carry the highest weight, decreasing thereafter** (1st 100%, 2nd 95%, 10th ≈63%, 50th ≈8%). **Games outside the top 50 do not count**: grinding more games no longer raises the score linearly; only a higher-scoring game can improve your total. Only games **with hand logs** count; each game is fully recalculated from logs after import, so results are deterministic and reproducible.\n\n> PNPP = Σ(k=1..min(50, games)) single-game PNPP_k × 0.95^(k-1)\n\n> single-game PNPP = Experience PP (per-game tiers) + Skill PP (GQ × discounts/bonuses)\n\n### Best-game weighting (osu! PP style)\n\n- Each game's score = its Experience PP + Skill PP; sorted descending; **the top 10 are the highest-weighted tier** (weights 100%→63%), games 11–50 continue declining (60%→8%);\n- Games beyond 50 are dropped; a new game only raises the total if it enters the top 50 (and may push out an older low score);\n- “View details” lists the date, score, weight and weighted contribution of selected games.\n\n### Experience PP (participation, per game)\n\n- Games 1–10: +15 each; 11–25: +10 each; 26+: +6 each — diminishing returns; attendance does not dominate the score;\n- v1.0 counted hands (+2 per 10 hands), which amplified differences in deep-stack long games; v1.1 switched to per-game tiers.\n\n### Per-game Skill PP (metric-driven, decoupled from volume/P&L)\n\nEach game combines six components into a 0–100 Skill score GQ (weights in parentheses), then applies discount/bonus factors; full scale is 60:\n\n- **VPIP discipline (20%)**: full marks in the 25–45% band, linear decay outside — **higher VPIP lowers this component**;\n- **Showdown win rate W$SD (20%)**: 30%→0, 60%→full marks; **higher showdown win rate scores higher**;\n- **EV decisions (20%)**: at each all-in moment, rebuild each side's equity from board + revealed cards (exact enumeration when possible, otherwise 300 seeded simulations); score the game's **average all-in equity** — rewards getting money in well, not results;\n- **Preflop aggression PFR (15%)**: full marks in the 12–26% band;\n- **Postflop aggression factor AF (15%)**: full marks in the 1.5–3.5 band;\n- **C-Bet rate (10%)**: full marks in the 35–65% band; no opportunity = neutral 0.5, no penalty.\n\nDiscount/bonus factors (multiplied onto the game's skill score):\n\n- **High VPIP discount**: above 50% VPIP, each +1% ×(1−0.012), min ×0.70;\n- **Showdown win bonus**: above 50% W$SD, each +1% ×(1+0.015), max ×1.25;\n- **Calling-station discount**: above 35% WTSD (calling everything to showdown), each +1% ×(1−0.012), min ×0.80;\n- **Preflop aggression bonus**: above 18% PFR, each +1% ×(1+0.012), max ×1.15.\n\nOther rules: skill score shrinks toward neutral 50 by hands (**prior 12 hands**) to prevent extreme scores from 5-hand samples; Net P/L (bb) does **not** enter skill score and is shown only as “Luck-adjusted bb/100” for reference.\n\n### Table fields\n\n- **Provisional**: fewer than 5 counted games shows a ? after the score; small samples are for reference only;\n- “View details” shows the two-term weighted breakdown (summable), **top-game weighting details** (date/score/weight/contribution), selected-game six-component/four-factor averages, and the six-axis ability radar;\n- Admin chip adjustments and ledger-only games without logs do not count.\n\n### Version Changelog\n\n- **v1.2 (2026-12-22)**: switched to **osu!-style best-game weighting** — no longer sums all games linearly; takes only the 50 highest-scoring games and weights by 0.95^(k-1); games outside the top 50 do not count;\n- **v1.1 (2026-11-26)**: per-game redesign. Experience PP changed from hand-based (+2 per 10 hands) to **per-game tiers**; removed per-hand performance score, K weighting band and luck discount; combined **six per-game skill metrics + EV all-in equity**; added VPIP/WTSD discounts and W$SD/PFR bonuses; Net P/L became display-only; provisional threshold changed to <5 games;\n- **v1.0 (legacy, internal id pnpp-2.0)**: hand-accumulation model — performance = K×max(0, EV-adjusted net bb ÷ A), +2 per 10 hands, lucky hands ×0.8. Issues: hand volume amplified score gaps and “winning more = higher score”; skill metrics were not included.",
+    ja: "**PNPP = 過去最高の50対局の加重合計(osu! 式 PP)**:各対局はまず**1対局 PNPP**(= 経験 PP + 技術 PP)を算出します。全対局を**高得点順に並べ**、**上位50対局**を取り、k番目の対局に重み **0.95^(k-1)** を掛けて合計します——**上位10対局の重みが最も高く、以降は漸減**(1位 100%、2位 95%、10位 約63%、50位 約8%)。**50位外の対局は集計されません**:対局数を増やしても線形に加点されず、より高得点の対局だけが総合点を上げます。集計対象は**ハンドログのある**対局のみ;各対局は登録後にログから全量再計算され、結果は決定的で再現可能です。\n\n> PNPP = Σ(k=1..min(50, 対局数)) 1対局 PNPP_k × 0.95^(k-1)\n\n> 1対局 PNPP = 経験 PP(対局段階制) + 技術 PP(GQ × 割引/ボーナス)\n\n### 上位対局の加重(osu! PP 式)\n\n- 各対局の得点 = その対局の経験 PP + 技術 PP。得点降順に並べ、**上位10対局が最も重みの高い帯**(重み 100%→63%)、11〜50位はさらに減少(60%→8%);\n- 50対局を超える古い対局は対象外。新しい対局が上位50位に入った場合だけ総合点が上がります(古い低得点を追い出すこともあります);\n- 「詳細を見る」で採用対局の日付、得点、重み、加重寄与を確認できます。\n\n### 経験 PP(出場、対局単位)\n\n- 1〜10対局は各 +15、11〜25対局は各 +10、26対局目以降は各 +6——限界効用は逓減し、出場頻度が得点を支配しません;\n- v1.0 はハンド数制(10ハンドごとに +2)で、深スタックの長期対局の差がハンド数で拡大されていました。v1.1 から対局段階制に変更。\n\n### 1対局の技術 PP(指標駆動、ハンド数/損益と分離)\n\n1対局は6つの要素から0〜100の技術点 GQ(括弧内は重み)を合成し、割引/ボーナス係数を乗じます。満点尺度は60:\n\n- **入池規律 VPIP(20%)**:25〜45%の帯で満点、帯外は線形減点——**入池率が高いほどこの項目は低くなります**;\n- **ショーダウン勝率 W$SD(20%)**:30%→0点、60%→満点、**勝率が高いほど高得点**;\n- **EV 判断(20%)**:各オールイン時点でボード+公開カードから双方の権益を再構築(可能なら厳密列挙、組合せ過多なら300回のシード付きシミュレーション)。その対局の**オールイン時点平均権益**を加点——結果ではなく、お金を正しく入れられたかを見ます;\n- **プリフロップ攻撃 PFR(15%)**:12〜26%の帯で満点;\n- **ポストフロップ攻撃係数 AF(15%)**:1.5〜3.5の帯で満点;\n- **C-Bet 率(10%)**:35〜65%の帯で満点。機会なしは中立0.5で減点なし。\n\n割引/ボーナス係数(その対局の技術点に乗算):\n\n- **入池過多割引**:VPIP > 50% から +1%ごとに ×(1−0.012)、最低 ×0.70;\n- **ショーダウン勝率ボーナス**:W$SD > 50% から +1%ごとに ×(1+0.015)、最高 ×1.25;\n- **コールステーション割引**:WTSD > 35%(何でもショーダウンまでコール)から +1%ごとに ×(1−0.012)、最低 ×0.80;\n- **プリフロップ攻撃ボーナス**:PFR > 18% から +1%ごとに ×(1+0.012)、最高 ×1.15。\n\nその他:技術点はハンド数に応じて**中立50へ収縮**(事前12ハンド)し、5ハンドの短期間で極端な点になるのを防ぎます。純損益(bb)は技術点に**算入せず**、「運調整 bb/100」表示列のみ参考として残します。\n\n### 表の項目\n\n- **暫定**:集計対局数 < 5 のとき得点に ? を付けます。小標本は参考のみ;\n- 「詳細を見る」:加重得点の2項内訳(合算可能)、**上位対局の加重明細**(日付/対局得点/重み/寄与)、採用対局の6要素/4係数平均、能力6軸レーダー;\n- 管理者によるチップ調整や、ログのない台帳のみの対局は集計されません。\n\n### バージョン履歴\n\n- **v1.2(2026-12-22)**:**osu! 式の上位対局加重**に変更——全対局の線形累積をやめ、過去最高得点の50対局のみを 0.95^(k-1) で加重合計。50位外は集計外;\n- **v1.1(2026-11-26)**:対局単位に再設計。経験 PP を「ハンド数」(10ハンドごと +2)から**対局段階制**へ変更。ハンド別パフォーマンス、K 重み帯、運割引を廃止し、**毎対局6指標 + EV オールイン権益**で合成。VPIP/WTSD 割引と W$SD/PFR ボーナス、純損益は表示列のみ、暫定条件を <5対局に;\n- **v1.0(旧、コード内番号 pnpp-2.0)**:ハンド累積制——パフォーマンス = K×max(0, EV調整純bb ÷ A)、10ハンドごと +2、ラッキーハンド ×0.8。問題:ハンド数で得点差が拡大し、「勝つほど高得点」で技術指標が反映されない。",
+  };
 
   async function loadRank() {
     let d;
@@ -1679,7 +1639,7 @@
             ` title="查看分数构成与能力多边形">查看详情</button>`,
         ];
       })) : `<tr><td class="l pn-empty">暂无 Rank 数据(需先抓取手牌日志)</td></tr>`;
-    $("#rankDoc").innerHTML = md(RANK_DOC);
+    $("#rankDoc").innerHTML = md(pickDoc(RANK_DOC_I18N));
   }
 
   /* ---------------- Rank 详情:能力多边形(SVG)+ 分数分解 ---------------- */
@@ -2004,7 +1964,7 @@
     const box = $("#changelogBody");
     if (!box || box.dataset.done) return;
     box.dataset.done = "1";
-    box.innerHTML = md(window.PN_CHANGELOG_MD || "");
+    box.innerHTML = md(pickDoc(window.PN_CHANGELOG_MD));
   }
 
   function inline(s) {
@@ -2063,7 +2023,7 @@
   function renderHelp() {
     const box = $("#helpBody");
     if (box.dataset.done) return;
-    box.innerHTML = md(window.PN_HELP_MD || "");
+    box.innerHTML = md(pickDoc(window.PN_HELP_MD));
     box.dataset.done = "1";
   }
 

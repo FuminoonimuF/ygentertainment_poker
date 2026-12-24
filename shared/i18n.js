@@ -986,6 +986,55 @@
     ["。", ".", "。", "d"],
     ["场快照:", " snapshots: ", " スナップショット: ", "d"],
     ["(bb/100=", " (bb/100=", "(bb/100=", "d"],
+    ["PNPP · 近5局得分", "PNPP · Last 5 games score", "PNPP · 直近5対局スコア", "d"],
+    ["(暂定分)", "(provisional)", "(暫定)", "d"],
+    ["分数构成(最佳 ", "Score breakdown (top ", "スコア構成(上位 ", "d"],
+    [" 场加权,两项可加和)", " games weighted; both terms add up)", " 対局加重、2項は合算可能)", "d"],
+    ["加权经验 PP(单场:", "Weighted Experience PP (per game: ", "加重経験 PP(1対局: ", "d"],
+    ["加权技术 PP(单场 GQ×折扣/加成,按权重求和)", "Weighted Skill PP (per-game GQ×discount/bonus, weighted sum)", "加重技術 PP(1対局 GQ×割引/ボーナス、重み付き合計)", "d"],
+    ["当前 PNPP", "Current PNPP", "現在の PNPP", "d"],
+    ["(入选 ", " (included ", "(採用 ", "d"],
+    [" 场)", " games)", " 対局)", "d"],
+    ["入选场次均值 · 六组件(0~100)", "Selected games average · Six components (0–100)", "採用対局平均 · 6コンポーネント(0〜100)", "d"],
+    ["入选场次均值技术分 GQ", "Selected games average Skill GQ", "採用対局平均の技術 GQ", "d"],
+    ["入选场次均值 · 折扣/加成因子", "Selected games average · Discount/bonus factors", "採用対局平均 · 割引/ボーナス係数", "d"],
+    ["入池过高折扣(VPIP>50%)", "High-VPIP discount (VPIP>50%)", "入池過多割引(VPIP>50%)", "d"],
+    ["跟注站折扣(WTSD>35%)", "Calling-station discount (WTSD>35%)", "コールステーション割引(WTSD>35%)", "d"],
+    ["摊牌胜率加成(W$SD>50%)", "Showdown-win bonus (W$SD>50%)", "ショーダウン勝率ボーナス(W$SD>50%)", "d"],
+    ["翻前攻击加成(PFR>18%)", "Preflop-aggression bonus (PFR>18%)", "プリフロップ攻撃ボーナス(PFR>18%)", "d"],
+    ["全下时刻平均权益(EV 决策原始数据)", "Average all-in equity (raw EV decision data)", "オールイン時点平均権益(EV 判断の元データ)", "d"],
+    ["单局满标尺度 / 小样本收缩先验", "Full game scale / small-sample shrink prior", "1対局満点尺度 / 小標本収縮事前分布", "d"],
+    [" 分 / ", " pts / ", " 点 / ", "d"],
+    [" 次)", " times)", " 回)", "d"],
+    ["最佳场次加权明细(第 k 场 × ", "Top-game weighting details (k-th game × ", "上位対局の加重明細(k番目 × ", "d"],
+    ["最佳场次加权明细", "Top-game weighting details", "上位対局の加重明細", "d"],
+    ["第 ", "", "第", "d"],
+    ["/局", "/game", "/局", "d"],
+    [" 局 +", " games +", " 対局 +", "d"],
+    ["第 11~50 场加权合计 ", "Games 11–50 weighted total ", "第11〜50対局の加重合計 ", "d"],
+    ["(已计入总分)", " (included in total)", "(総合計に算入済み)", "d"],
+    ["暂无可计入的对局", "No countable games yet", "集計可能な対局はありません", "d"],
+    ["能力六维(0~100,全部由库内数据客观计算)", "Six ability axes (0–100, computed objectively from stored data)", "能力6軸(0〜100、保存データから客観計算)", "d"],
+    ["能力六维", "Six ability axes", "能力6軸", "d"],
+    ["盈利", "Profit", "収益", "d"],
+    ["攻击", "Attack", "攻撃", "d"],
+    ["选牌", "Hand Selection", "選牌", "d"],
+    ["稳定", "Stability", "安定", "d"],
+    ["经验", "Experience", "経験", "d"],
+    ["调整后 ", "Adjusted ", "調整後 ", "d"],
+    ["计分 ", "Counted: ", "集計: ", "d"],
+    ["局胜率 ", "Game win rate ", "対局勝率 ", "d"],
+    ["正收益", "profitable", "プラス収支", "d"],
+    [" · 入池纪律组件", " · VPIP discipline component", " · 入池規律コンポーネント", "d"],
+    ["入池纪律 VPIP", "VPIP discipline", "入池規律 VPIP", "d"],
+    ["摊牌胜率 W$SD", "Showdown win rate W$SD", "ショーダウン勝率 W$SD", "d"],
+    ["EV 决策(全下时刻权益)", "EV decisions (all-in equity)", "EV 判断(オールイン時点権益)", "d"],
+    ["翻前攻击 PFR", "Preflop aggression PFR", "プリフロップ攻撃 PFR", "d"],
+    ["翻后攻击系数 AF", "Postflop aggression factor AF", "ポストフロップ攻撃係数 AF", "d"],
+    ["C-Bet 率", "C-Bet rate", "C-Bet 率", "d"],
+    ["、", ", ", "、", "d"],
+    [" 权重 ", " weight ", " 重み ", "d"],
+    ["分 / ", " pts / ", " 点 / ", "d"],
   ];
 
   const PAGE_SCOPE = (location.pathname === "/game" || location.pathname.startsWith("/game/")) ? "g" : "d";
@@ -1009,7 +1058,7 @@
       if (!r || !r[0]) continue;
       const sc = r[3] || "g";
       if (sc !== "a" && sc !== PAGE_SCOPE) continue;
-      if (r[idx] && r[0] !== r[idx]) map.set(r[0], r[idx]);
+      if (r[idx] !== undefined && r[idx] !== null && r[0] !== r[idx]) map.set(r[0], r[idx]);
     }
     const pairs = [];
     for (const [src, dst] of map) pairs.push([src, dst]);
@@ -1055,15 +1104,17 @@
 
   const SKIP_CLASSES = new Set([
     "nm", "st", "seat-no", "tid", "tc-id", "timer", "bet-chip", "pot",
-    "lg-name", "no-i18n", "pid", "ident", "gid", "pname", "pl-name", "md",
+    "lg-name", "no-i18n", "pid", "ident", "gid", "pname", "pl-name",
   ]);
   const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "TEXTAREA", "CODE", "PRE"]);
   const SKIP_SELECTOR = ".no-i18n,[data-no-i18n],[translate='no'],[translate=\"no\"]";
 
   function skipped(el) {
     if (!el || el.nodeType !== 1) return false;
+    const allowInMd = !!(el.closest && el.closest(".pn-empty"));
     for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
       if (SKIP_TAGS.has(e.tagName)) return true;
+      if (e.classList && e.classList.contains("md") && !allowInMd) return true;
       if (e.hasAttribute && e.hasAttribute("data-no-i18n")) return true;
       for (const c of e.classList || []) if (SKIP_CLASSES.has(c)) return true;
       if (e.matches && e.matches(SKIP_SELECTOR)) return true;
@@ -1180,6 +1231,11 @@
     apply,
     set: setLang,
     setLang,
+    pickDoc(doc) {
+      if (!doc) return "";
+      if (typeof doc === "string") return doc;
+      return doc[lang] || doc.zh || "";
+    },
   };
 
   if (document.readyState === "loading" && !document.body) {

@@ -1446,7 +1446,12 @@
 
     /* 说明文档 */
     const doc = $("#gtoDoc");
-    if (doc && MD && global.PN_GTO_DOC) doc.innerHTML = MD(global.PN_GTO_DOC);
+    if (doc && MD && global.PN_GTO_DOC) {
+      const d = global.PN_GTO_DOC;
+      const txt = typeof d === "string" ? d
+        : (d[(global.I18N && I18N.lang) || "zh"] || d.zh || "");
+      doc.innerHTML = MD(txt);
+    }
   }
 
   global.PNGto = {
