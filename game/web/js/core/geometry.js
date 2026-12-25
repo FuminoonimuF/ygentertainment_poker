@@ -31,21 +31,35 @@ const DESKTOP_SEAT_SLOTS = [
   { left: 80.0, top: 38.0 },   // 8 右
   { left: 78.0, top: 64.0 },   // 9 右下
 ];
+/* 宽屏(≥1180,配合 47-seat-max.css 的极限尺寸):座位贴向四角与外沿,
+   同排保留 1vw 左右间隔,左侧牌位避开工具列与公共牌区。 */
+const DESKTOP_SEAT_SLOTS_MAX = [
+  { left: 60.4, top: 75.2 },   // 0 自己:下右
+  { left: 39.6, top: 75.2 },   // 1 下左
+  { left: 23.5, top: 63.0 },   // 2 左下
+  { left: 14.5, top: 45.5 },   // 3 左
+  { left: 23.8, top: 20.5 },   // 4 左上
+  { left: 39.6, top: 8.2 },    // 5 上左
+  { left: 60.4, top: 8.2 },    // 6 上右
+  { left: 76.2, top: 20.5 },   // 7 右上
+  { left: 85.5, top: 45.5 },   // 8 右
+  { left: 76.5, top: 63.0 },   // 9 右下
+];
 const isDesktopTable = (w, h) => w >= 900 && w > h;
 
 /* 竖屏手机端(PokerNow 移动端布局):10 个环形槽位按屏幕顺时针排列
    (自己下方居中 → 左侧由下往上 → 顶部 → 右侧由上往下);下注顺序与引擎座位号递增一致。 */
 const PORTRAIT_RING = [
   { left: 49.5, top: 86.0 },   // 0 自己:下方居中
-  { left: 14.0, top: 76.0 },   // 1 左下
-  { left: 14.0, top: 62.0 },   // 2 左中下
-  { left: 14.0, top: 31.0 },   // 3 左中上
-  { left: 14.0, top: 16.0 },   // 4 左上
-  { left: 49.5, top: 5.5 },    // 5 顶部居中
-  { left: 86.0, top: 16.0 },   // 6 右上
-  { left: 86.0, top: 31.0 },   // 7 右中上
-  { left: 86.0, top: 62.0 },   // 8 右中下
-  { left: 86.0, top: 76.0 },   // 9 右下
+  { left: 16.5, top: 78.0 },   // 1 左下
+  { left: 16.5, top: 64.0 },   // 2 左中下
+  { left: 16.5, top: 33.5 },   // 3 左中上
+  { left: 16.5, top: 20.0 },   // 4 左上
+  { left: 49.5, top: 13.5 },   // 5 顶部居中
+  { left: 83.5, top: 20.0 },   // 6 右上
+  { left: 83.5, top: 33.5 },   // 7 右中上
+  { left: 83.5, top: 64.0 },   // 8 右中下
+  { left: 83.5, top: 78.0 },   // 9 右下
 ];
 /* 按人数选槽:保持左右对称,并且顺时针依次递增;满 10 人时正好占满整圈。 */
 function portraitSlotsFor(n) {
@@ -88,7 +102,7 @@ export function tableMetrics() {
   if (stage) stage.style.setProperty("--ui", String(s));
 
   let cardW = 54, cardH = 66, gap = 5, runShift = 24;
-  let seatW = 84, seatH = 36, holeW = 86, holeH = 60;
+  let seatW = 84, seatH = 36, holeW = 86, holeH = 60, miniW = 0;
   if (stage) {
     const boardProbe = document.createElement("div");
     boardProbe.className = "board";
@@ -122,19 +136,21 @@ export function tableMetrics() {
       '<div class="info"><div class="nm">W</div><div class="st">0</div></div></div>' +
       '<div class="hole-wrap"><div class="hole">' +
       '<div class="card mini"></div><div class="card mini"></div></div></div>';
-    stage.appendChild(seatProbe);
+    ($("#seats") || stage).appendChild(seatProbe);
     // 座位带 --ui 缩放,取变换后的实际尺寸
     seatW = seatProbe.getBoundingClientRect().width || seatW;
     seatH = (seatProbe.querySelector(".pbox") || seatProbe).getBoundingClientRect().height || seatH;
     const holeRect = (seatProbe.querySelector(".hole-wrap") || seatProbe).getBoundingClientRect();
     holeW = holeRect.width || holeW;
     holeH = holeRect.height || holeH;
+    const miniProbe = seatProbe.querySelector(".card.mini");
+    miniW = miniProbe ? parseFloat(getComputedStyle(miniProbe).width) || 0 : 0;
     seatProbe.remove();
   }
 
   const reserveH = cardH + runShift;
   const value = {
-    w, h, cardW, cardH, gap, seatW, seatH, holeW, holeH, ui: s,
+    w, h, cardW, cardH, gap, seatW, seatH, holeW, holeH, miniW, ui: s,
     cx: w / 2, cy: h / 2,
     reserveTop: h / 2 - reserveH / 2,
     reserveBottom: h / 2 + reserveH / 2,
@@ -164,7 +180,10 @@ const SEAT_SLOT_COUNT = SEAT_SLOTS.length;
 let slotCache = { key: "", value: null };
 export function seatSlots() {
   const m = tableMetrics();
-  if (isDesktopTable(m.w, m.h)) return DESKTOP_SEAT_SLOTS;
+  if (isDesktopTable(m.w, m.h)) {
+    return (m.w >= 1180 && m.w / m.h >= 1.55)
+      ? DESKTOP_SEAT_SLOTS_MAX : DESKTOP_SEAT_SLOTS;
+  }
   if (isPortraitTable(m.w, m.h)) return PORTRAIT_RING;
   const key = m.w + "x" + m.h;
   if (slotCache.key === key) return slotCache.value;
@@ -250,42 +269,95 @@ export function betPositions(seatList, youSeat = 1) {
   const list = (seatList || []).slice().sort((a, b) => a.seat - b.seat);
   const anchor = Number(youSeat) || 1;
   if (isDesktopTable(m.w, m.h)) {
-    // 桌面端:下注筹码放在座位与桌心之间(靠近椭圆桌沿)
+    // 桌面端:下注筹码放在自身手牌外侧(朝桌心方向),按实测手牌高度避让铭牌与公共牌
     const seats = seatPositionsFor(list, anchor);
+    const chipH = Math.max(34, Math.min(46, m.h * 0.044));
+    const gap = Math.max(4, Math.min(8, m.h * 0.006));
+    const holeHalf = (m.holeH || 60) / 2;
+    const info = new Map(list.map((s) => [Number(s.seat), s]));
+    let rightUpper = null;
+    seats.forEach((p, seat) => {
+      if (anchorOffset(seat, anchor) === 8) rightUpper = p;
+    });
     const map = new Map();
     seats.forEach((p, seat) => {
+      const s = info.get(Number(seat));
+      let cx = p.left / 100 * m.w;
+      const cy = p.top / 100 * m.h;
+      const by = p.top < 43
+        ? cy + holeHalf + gap + chipH / 2
+        : cy - holeHalf - gap - chipH / 2;
+      // 右下座位(槽位 9)向上摆筹码时,避开右上座位向左伸出的手牌
+      if (anchorOffset(seat, anchor) === 9 && rightUpper) {
+        const font = Math.max(14, Math.min(19, m.w * 0.011));
+        const pad = Math.max(8, Math.min(14, m.w * 0.008));
+        const minW = Math.max(42, Math.min(58, m.w * 0.035));
+        const digits = String(Math.max(0, Math.round(Number(s && s.bet) || 0))).length;
+        const chipW = Math.max(minW, digits * font * 0.74 + 2 * pad);
+        const rx = rightUpper.left / 100 * m.w;
+        const holeExt = 0.2 * (m.miniW || (m.holeW || 0) * 0.6);
+        const holeLeft = rx - (m.seatW || 0) / 2 - holeExt;
+        cx = Math.min(cx, holeLeft - gap - chipW / 2);
+      }
       map.set(seat, {
-        left: 50 + (p.left - 50) * 0.66,
-        top: 43 + (p.top - 43) * 0.60,
+        left: cx / m.w * 100,
+        top: Math.max(8, Math.min(m.h - 8, by)) / m.h * 100,
       });
     });
     return map;
   }
   if (isPortraitTable(m.w, m.h)) {
-    // 竖屏:沿用座位与桌心之间 0.62/0.68 的聚拢方式,再向桌心靠近 8px 避免压铭牌
+    // 竖屏:左右列座位沿各自外列横向向内摆筹码(避开上下相邻座位),
+    // 上半区中段避开底池,顶部两席放到顶部居中手牌下方,自己则放在手牌上方。
     const seats = seatPositionsFor(list, anchor);
+    const info = new Map(list.map((s) => [Number(s.seat), s]));
+    const chipH = 30;
+    const gap = 3;
+    const seatW = m.seatW || 125;
+    const seatH = m.seatH || 42;
+    const holeH = m.holeH || 57;
+    const topY = (PORTRAIT_RING[5].top / 100) * m.h;
+    const belowHoleTop = (PORTRAIT_RING[3].top / 100) * m.h -
+      seatH / 2 - holeH / 2;
+    const selfCx = (PORTRAIT_RING[0].left / 100) * m.w;
+    const selfHoleTop = (PORTRAIT_RING[0].top / 100) * m.h -
+      seatH / 2 + 6 - holeH;
+    const holeW = m.holeW || seatW * 0.87;
     const map = new Map();
-    const centerX = m.w / 2;
-    const centerY = m.h * 0.45;
-    const extraPull = 8;
     seats.forEach((p, seat) => {
-      let x = (50 + (p.left - 50) * 0.62) / 100 * m.w;
-      let y = (45 + (p.top - 45) * 0.68) / 100 * m.h;
-      const dx = centerX - x;
-      const dy = centerY - y;
-      const dist = Math.hypot(dx, dy);
-      if (dist > 1) {
-        const k = Math.min(1, extraPull / dist);
-        x += dx * k;
-        y += dy * k;
+      const slot = anchorOffset(seat, anchor);
+      const s = info.get(Number(seat));
+      const cx = p.left / 100 * m.w;
+      const cy = p.top / 100 * m.h;
+      const side = p.left < 50 ? 1 : -1;
+      const digits = String(Math.max(0, Math.round(Number(s && s.bet) || 0))).length;
+      const chipW = Math.max(36, 22 + digits * 7.5);
+      const innerX = cx + side * (seatW / 2 + gap + chipW / 2);
+      let bx = cx, by = cy;
+      if (slot === 5) {
+        by = cy + seatH / 2 + 3 + holeH + gap + chipH / 2;
+      } else if (slot === 0) {
+        by = cy - seatH / 2 - (holeH - 6) - gap - chipH / 2;
+      } else if (p.top < 26) {
+        // 顶部两侧:放在上下两席之间的空带中央(空间不足时略压两侧边缘但保持可见)
+        by = (cy + seatH / 2 + belowHoleTop) / 2;
+      } else if (p.top < 45) {
+        // 上半区两侧:向桌心一侧探出,略微上移避开底池
+        bx = innerX;
+        by = cy - 7;
+      } else {
+        // 下半区两侧:横向探出;若与自己手牌在横向上重叠,抬到整张手牌上方
+        bx = innerX;
+        const halfChip = chipW / 2;
+        const xHit = bx + halfChip > selfCx - holeW / 2 &&
+          bx - halfChip < selfCx + holeW / 2;
+        if (xHit && Math.abs(by - selfHoleTop) < holeH + chipH) {
+          by = Math.min(by, selfHoleTop - gap - chipH / 2);
+        }
       }
-      // 左右下角(R1/R9)下移避开上方座位铭牌;左右上角(R4/R6)上移避开下方手牌
-      const sideSeat = Math.abs(p.left - 50) >= 25;
-      if (sideSeat && p.top >= 70 && p.top < 82) y += 22;
-      else if (sideSeat && p.top <= 20) y -= 46;
       map.set(seat, {
-        left: x / m.w * 100,
-        top: Math.max(8, Math.min(m.h - 8, y)) / m.h * 100,
+        left: Math.max(8, Math.min(m.w - 8, bx)) / m.w * 100,
+        top: Math.max(8, Math.min(m.h - 8, by)) / m.h * 100,
       });
     });
     return map;

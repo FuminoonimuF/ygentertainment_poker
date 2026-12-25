@@ -37,7 +37,7 @@ export function render(silent) {
     el.style.left = pos.left + "%";
     el.style.top = pos.top + "%";
     el.classList.toggle("upper", pos.top < 50);
-    el.classList.toggle("topmost", pos.top < 12);
+    el.classList.toggle("topmost", pos.top < 15);
     el.classList.toggle("folded", p.folded);
     el.classList.toggle("allin", p.allin);
     el.classList.toggle("winner", p.winner);

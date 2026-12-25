@@ -117,7 +117,7 @@ function renderSeats(st) {
     el.style.top = pos.top + "%";
     el.classList.remove("empty");
     el.classList.toggle("upper", pos.top < 50);
-    el.classList.toggle("topmost", pos.top < 12);
+    el.classList.toggle("topmost", pos.top < 15);
     el.classList.toggle("actor", st.actor === s.pid);
     el.classList.toggle("folded", !!s.folded);
     el.classList.toggle("allin", !!s.all_in);
@@ -247,7 +247,7 @@ function renderSeats(st) {
     ph.style.left = pos.left + "%";
     ph.style.top = pos.top + "%";
     ph.classList.toggle("upper", pos.top < 50);
-    ph.classList.toggle("topmost", pos.top < 12);
+    ph.classList.toggle("topmost", pos.top < 15);
   }
   emptyEls.forEach((ph, seat) => {
     if (!emptySeen.has(seat)) { ph.remove(); emptyEls.delete(seat); }

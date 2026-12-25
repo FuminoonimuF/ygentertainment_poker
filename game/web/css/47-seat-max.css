@@ -1,0 +1,177 @@
+/* 座位视觉最大化:空位、铭牌与手牌放大到不与相邻座位/桌面元素相撞的极限;
+   桌面端只在宽屏(≥1180 且宽高比≥1.55)启用,竖屏手机按屏宽自适应,短屏按高度回收避免重叠。 */
+
+@media (min-width: 1180px) and (min-aspect-ratio: 31/20) {
+  #tableView {
+    --pn-seat-w: min(calc(20.8vw - clamp(10px, 1vw, 16px)), 400px);
+    --pn-seat-h: clamp(58px, 9.5vh, 104px);
+    --pn-mini-w: clamp(54px, 5.7vw, 100px);
+    --pn-seat-av: clamp(40px, 3.5vw, 56px);
+  }
+  #tableView #seats .seat {
+    width: var(--pn-seat-w);
+    --av: var(--pn-seat-av);
+  }
+  #tableView #seats .seat .pbox {
+    height: var(--pn-seat-h);
+    padding: 8px clamp(8px, .8vw, 14px) 8px calc(var(--pn-mini-w) * 1.56);
+    gap: clamp(6px, .55vw, 9px);
+    border-radius: clamp(7px, .7vw, 12px);
+  }
+  #tableView #seats .seat:not(.has-cards) .pbox {
+    padding-left: clamp(10px, 1vw, 18px);
+    justify-content: center;
+  }
+  #tableView #seats .seat .av {
+    width: var(--pn-seat-av); height: var(--pn-seat-av);
+    font-size: clamp(16px, 1.3vw, 23px);
+  }
+  #tableView #seats .seat .nm {
+    font-size: clamp(12.5px, 1.05vw, 19px); line-height: 1.22;
+  }
+  #tableView #seats .seat .st {
+    font-size: clamp(14px, 1.2vw, 22px); line-height: 1.2;
+  }
+  #tableView #seats .seat .hole-wrap,
+  #tableView #seats .seat.upper .hole-wrap {
+    left: calc(var(--pn-mini-w) * -0.20);
+  }
+  #tableView #seats .seat .hole .card.mini {
+    border-radius: calc(var(--pn-mini-w) * .075);
+  }
+  #tableView #seats .seat .hole .card.mini:nth-child(1) {
+    margin-right: calc(var(--pn-mini-w) * -0.30);
+  }
+  #tableView #seats .seat .hole .card.mini:nth-child(2) { margin-left: 0; }
+  #tableView #seats .seat > .hand-types,
+  #tableView #seats .seat > .hand-types.own {
+    top: calc(100% + 6px);
+    font-size: clamp(11px, .82vw, 14px);
+  }
+  #tableView #seats .seat.has-status > .hand-types,
+  #tableView #seats .seat.has-status > .chip-pending {
+    top: calc(100% + 34px);
+  }
+  #tableView #seats .seat.has-pending > .hand-types { top: calc(100% + 52px); }
+  #tableView #seats .seat.has-status.has-pending > .hand-types {
+    top: calc(100% + 76px);
+  }
+  #tableView #seats .seat .dealer {
+    width: 28px; height: 28px; font-size: 15px;
+    right: 14px; top: -14px;
+  }
+  #tableView #seats .seat .seat-no {
+    min-width: 20px; height: 20px; line-height: 18px; font-size: 11px;
+    left: -8px; top: -8px;
+  }
+  #tableView #seats .seat .badge {
+    top: auto; bottom: -11px; right: 6px;
+    font-size: 11px; padding: 2px 9px;
+  }
+  #tableView #seats .seat .status-badge,
+  #tableView #seats .seat .away-badge,
+  #tableView #seats .seat .offline-badge {
+    top: calc(100% + 6px); font-size: 11px; padding: 2px 9px;
+  }
+  #tableView #seats .seat .chip-pending {
+    top: calc(100% + 5px); font-size: 11px; padding: 3px 10px;
+  }
+  #tableView #seats .seat .turn-timer span { font-size: 13px; }
+  #tableView #seats .seat.empty .pbox {
+    height: var(--pn-seat-h);
+    padding: 8px clamp(10px, 1vw, 18px);
+    align-items: center; justify-content: center;
+    border-radius: clamp(7px, .7vw, 12px);
+  }
+  #tableView #seats .seat.empty .av {
+    font-size: clamp(14px, 1.2vw, 20px);
+    align-items: center; justify-content: center;
+  }
+}
+
+@media (max-width: 899px) and (orientation: portrait) {
+  /* 筹码压在边缘时仍保持可见,不被手牌完全盖住 */
+  #tableView .bets { z-index: 5; }
+  #tableView {
+    --pn-m-mini-w: clamp(42px, min(14vw, 7.2vh), 80px);
+    --pn-m-mini-h: calc(var(--pn-m-mini-w) * 162 / 132);
+    --pn-m-seat-w: clamp(96px, 32vw, 240px);
+    --pn-m-seat-h: clamp(42px, min(12vw, 8vh), 58px);
+    --pn-m-av: clamp(30px, 8.8vw, 44px);
+  }
+  #tableView #seats .seat {
+    width: var(--pn-m-seat-w);
+    --av: var(--pn-m-av);
+  }
+  #tableView #seats .seat .pbox {
+    height: var(--pn-m-seat-h);
+    padding: 5px 8px 5px 5px;
+    gap: clamp(5px, 1.4vw, 8px);
+    border-radius: 7px;
+  }
+  #tableView #seats .seat .av {
+    width: var(--pn-m-av); height: var(--pn-m-av);
+    font-size: clamp(12px, 3vw, 15px);
+  }
+  #tableView #seats .seat .nm {
+    font-size: clamp(11.5px, 3.1vw, 14px); line-height: 1.2;
+  }
+  #tableView #seats .seat .st {
+    font-size: clamp(12.5px, 3.4vw, 15px); line-height: 1.2;
+  }
+  #tableView #seats .seat .hole-wrap,
+  #tableView #seats .seat.upper .hole-wrap {
+    margin-bottom: calc(var(--pn-m-mini-h) * -0.5);
+  }
+  #tableView #seats .seat.me .hole-wrap,
+  #tableView #seats .seat.faces-up .hole-wrap,
+  #tableView #seats .seat.faces-up.upper .hole-wrap {
+    margin-bottom: -6px;
+  }
+  #tableView #seats .seat.topmost .hole-wrap,
+  #tableView #seats .seat.topmost.upper .hole-wrap,
+  #tableView #seats .seat.topmost.faces-up .hole-wrap {
+    margin: 3px 0 0;
+  }
+  #tableView #seats .seat.has-pending:not(.upper) .hole-wrap { margin-bottom: 20px; }
+  #tableView #seats .seat .hole .card.mini {
+    border-radius: calc(var(--pn-m-mini-w) * .075);
+  }
+  #tableView #seats .seat .hole .card.mini:nth-child(1) {
+    margin-right: calc(var(--pn-m-mini-w) * -0.20);
+  }
+  #tableView #seats .seat > .hand-types,
+  #tableView #seats .seat > .hand-types.own {
+    font-size: clamp(10px, 2.7vw, 12px);
+  }
+  #tableView #seats .seat .dealer {
+    width: 22px; height: 22px; font-size: 12px;
+    left: -4px; top: -10px;
+  }
+  #tableView #seats .seat .seat-no {
+    min-width: 17px; height: 17px; line-height: 15px; font-size: 9px;
+    right: -6px; top: -6px;
+  }
+  #tableView #seats .seat .badge {
+    top: auto; bottom: -10px; font-size: 9.5px; padding: 1px 7px;
+  }
+  #tableView #seats .seat .status-badge,
+  #tableView #seats .seat .away-badge,
+  #tableView #seats .seat .offline-badge {
+    top: calc(100% + 5px); font-size: 9.5px; padding: 2px 7px;
+  }
+  #tableView #seats .seat .chip-pending {
+    top: calc(100% + 4px); font-size: 9.5px; padding: 2px 7px;
+  }
+  #tableView #seats .seat .turn-timer span { font-size: 10px; }
+  #tableView #seats .seat.empty .pbox {
+    height: var(--pn-m-seat-h);
+    padding: 5px 8px;
+    align-items: center; justify-content: center;
+    border-radius: 7px;
+  }
+  #tableView #seats .seat.empty .av {
+    font-size: clamp(12px, 3.2vw, 15px);
+    align-items: center; justify-content: center;
+  }
+}
