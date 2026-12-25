@@ -128,11 +128,6 @@
   #tableView #seats .seat.faces-up.upper .hole-wrap {
     margin-bottom: -6px;
   }
-  #tableView #seats .seat.topmost .hole-wrap,
-  #tableView #seats .seat.topmost.upper .hole-wrap,
-  #tableView #seats .seat.topmost.faces-up .hole-wrap {
-    margin: 3px 0 0;
-  }
   #tableView #seats .seat.has-pending:not(.upper) .hole-wrap { margin-bottom: 20px; }
   #tableView #seats .seat .hole .card.mini {
     border-radius: calc(var(--pn-m-mini-w) * .075);

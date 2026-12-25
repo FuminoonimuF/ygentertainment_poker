@@ -30,31 +30,3 @@
   #tableView #seats .seat.has-pending > .hand-types { top: calc(100% + 50px); }
   #tableView #seats .seat.has-status.has-pending > .hand-types { top: calc(100% + 74px); }
 }
-
-@media (max-width: 899px) and (orientation: portrait) {
-  #tableView #seats .seat.topmost > .hand-types,
-  #tableView #seats .seat.topmost .hand-types.own,
-  #tableView #seats .seat.topmost.faces-up > .hand-types,
-  #tableView #seats .seat.topmost.faces-up .hand-types.own {
-    top: calc(100% + var(--pn-m-mini-h) + 6px);
-    bottom: auto; margin: 0;
-  }
-  #tableView #seats .seat.topmost.has-status > .hand-types,
-  #tableView #seats .seat.topmost.faces-up.has-status > .hand-types {
-    top: calc(100% + var(--pn-m-mini-h) + 28px);
-  }
-  #tableView #seats .seat.topmost.has-pending > .chip-pending {
-    top: calc(100% + var(--pn-m-mini-h) + 6px);
-  }
-  #tableView #seats .seat.topmost.has-status > .chip-pending {
-    top: calc(100% + var(--pn-m-mini-h) + 28px);
-  }
-  #tableView #seats .seat.topmost.has-pending > .hand-types,
-  #tableView #seats .seat.topmost.faces-up.has-pending > .hand-types {
-    top: calc(100% + var(--pn-m-mini-h) + 44px);
-  }
-  #tableView #seats .seat.topmost.has-status.has-pending > .hand-types,
-  #tableView #seats .seat.topmost.faces-up.has-status.has-pending > .hand-types {
-    top: calc(100% + var(--pn-m-mini-h) + 68px);
-  }
-}
